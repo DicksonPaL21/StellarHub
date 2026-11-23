@@ -128,9 +128,27 @@ class MainWindowApi:
         self.quit()
         return "quit"
 
+    _ask_lock = threading.Lock()   # one "still running, quit anyway?" box at a time
+    _quit_lock = threading.Lock()
+    _quit_started = False
+    _declined_at = -1e9
+
     def _confirm_quit(self):
         """The user asked to quit while engine jobs run (a driver or winget install, a backup, a restore point):
-        say so and let them back out. True = go ahead (the jobs are cancelled and given a moment to stop)."""
+        say so and let them back out. True = go ahead (the jobs are cancelled and given a moment to stop).
+        Only one box at a time: more close requests while it is up (the X again, the taskbar, the tray) wait for its
+        answer instead of queueing a box each, which made "Yes" seem not to work (the next box came up)."""
+        with self._ask_lock:
+            if self._quitting or self._quit_started:
+                return True  # an earlier box already said yes
+            if time.monotonic() - self._declined_at < 1.0:
+                return False  # it said no a moment ago: requests made while it was up get the same answer
+            if not self._confirm_quit_ask():
+                self._declined_at = time.monotonic()
+                return False
+            return True
+
+    def _confirm_quit_ask(self):
         try:
             from ..engine import jobs
             busy = jobs.running()
@@ -160,6 +178,10 @@ class MainWindowApi:
         """force: the update, the installer or the administrator relaunch asked for it: never ask."""
         if not force and not self._quitting and not self._confirm_quit():
             return False
+        with self._quit_lock:  # several requests (X, taskbar, tray) end the app once
+            if self._quit_started:
+                return True
+            self._quit_started = True
         self._quitting = True
         if self._sampler:
             self._sampler.stop()
