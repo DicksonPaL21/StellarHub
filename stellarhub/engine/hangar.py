@@ -27,8 +27,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 from ..i18n import tr
 from . import updater as U
+from .wingetfail import open_log, close_held  # noqa: F401  (the failed row's Details and "Close X and retry")
 
-EXPORTS = {"status", "cached", "icons_cached", "history", "history_clear", "history_restore", "export_kit", "import_kit"}
+EXPORTS = {"status", "cached", "icons_cached", "history", "history_clear", "history_restore", "export_kit", "import_kit",
+           "open_log", "close_held"}
 JOBS = {"scan_installed", "search", "fetch_icons", "install"}
 
 ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._+\-]{0,127}$")
@@ -466,10 +468,16 @@ def _hexc(code):
     return f"0x{code & 0xFFFFFFFF:08X}" if isinstance(code, int) else "?"
 
 
+def _source(it):
+    return it.get("source") if it.get("source") in ("winget", "msstore") else ("msstore" if STORE_RE.match(it["id"]) else "winget")
+
+
 def install_command(it, opts, scope=True):
     wid = it["id"]
-    src = it.get("source") if it.get("source") in ("winget", "msstore") else ("msstore" if STORE_RE.match(wid) else "winget")
-    cmd = [U._exe("winget") or "winget", "install", "--id", wid, "--exact", "--source", src, "--silent",
+    src = _source(it)
+    # "Open the installer" (after a failed silent run): the installer shows its own windows and questions
+    cmd = [U._exe("winget") or "winget", "install", "--id", wid, "--exact", "--source", src,
+           "--interactive" if opts.get("interactive") else "--silent",
            "--accept-package-agreements", "--accept-source-agreements", "--disable-interactivity"]
     if opts.get("skipInstalled", True):
         cmd.append("--no-upgrade")
@@ -538,10 +546,13 @@ def _install_one(job, it, opts, report):
         return "skip", tr("Already installed"), extra
     if hexc in UP_TO_DATE:
         return "skip", tr("Already installed and up to date"), extra
-    if hexc in U.WINGET_CODES:
-        return "fail", tr(U.WINGET_CODES[hexc]), extra
-    tail = ([ln for ln in (out or "").splitlines() if ln.strip()][-1:] or [""])[0].strip()
-    return "fail", tr("The installer returned {code}.", code=hexc) + (" " + tail[:120] if tail else ""), extra
+    # why it failed, in plain words; the codes and the installer's log go to the row's Details
+    info = U.describe(code, out, str(it.get("name") or ""), interactive_ok=_source(it) != "msstore")
+    if info.pop("reboot"):
+        extra["reboot"] = True
+        return "done", info["msg"], extra
+    extra["info"] = info
+    return "fail", info["text"], extra
 
 
 def install(job, items, opts=None):
@@ -576,6 +587,8 @@ def install(job, items, opts=None):
         except Exception as e:
             st, msg, extra = "fail", str(e)[:160], {}
         cur["st"], cur["msg"], cur["note"] = st, msg, None
+        if extra.get("info"):
+            cur["info"] = extra["info"]   # the codes, the installer's log and what can be done (the row's Details)
         if extra.get("mb"):
             cur["mb"] = round(extra["mb"], 1)
         if st == "done":

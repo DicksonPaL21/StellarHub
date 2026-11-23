@@ -20,8 +20,10 @@ from concurrent.futures import ThreadPoolExecutor
 
 from ..i18n import tr
 from .ps import ps_json, gather, NO_WINDOW, kill_tree, run as _run, ToolError
+from .wingetfail import WINGET_CODES, WINGET_REBOOT_OK, describe, hexcode, open_log, close_held  # noqa: F401
 
-EXPORTS = {"status", "notes", "pin", "unpin", "set_pause", "store_auto", "set_store_auto", "icon_for"}
+EXPORTS = {"status", "notes", "pin", "unpin", "set_pause", "store_auto", "set_store_auto", "icon_for", "open_log",
+           "close_held"}
 JOBS = {"scan_apps", "scan_windows", "scan_dev", "install"}
 
 # ---------------------------------------------------------------- helpers
@@ -749,7 +751,9 @@ def download_sizes(line):
 
 def _winget_upgrade(job, it, report):
     exe = _exe("winget")
-    cmd = [exe, "upgrade", "--id", it["wid"], "--exact", "--silent", "--accept-package-agreements",
+    # "Open the installer" (after a failed silent run): the installer shows its own windows and questions
+    cmd = [exe, "upgrade", "--id", it["wid"], "--exact", "--interactive" if it.get("interactive") else "--silent",
+           "--accept-package-agreements",
            "--accept-source-agreements", "--disable-interactivity"]
     if (it.get("source") or "").lower() == "msstore":
         cmd += ["--source", "msstore"]
@@ -782,41 +786,18 @@ def _winget_upgrade(job, it, report):
     # success text in English and Spanish
     if code == 0 or re.search(r"Successfully installed|Instalado correctamente|se instaló correctamente", out, re.I):
         return "done", None
-    hexc = f"0x{code & 0xFFFFFFFF:08X}" if code is not None else "?"
-    if hexc in WINGET_REBOOT_OK:
+    if hexcode(code) in WINGET_REBOOT_OK:
         return "done", tr("Installed. Restart the PC to finish."), True
-    tail = [ln for ln in out.splitlines() if ln.strip()][-1:] or [""]
-    if hexc in WINGET_CODES:
-        return "fail", tr(WINGET_CODES[hexc])
-    return "fail", tr("The installer returned {code}.", code=hexc) + (" " + tail[0][:120] if tail[0].strip() else "")
+    # why it failed, in plain words; the codes and the installer's log go to the row's Details
+    info = describe(code, out, it.get("name") or "", interactive_ok=(it.get("source") or "").lower() != "msstore")
+    if info.pop("reboot"):
+        return "done", info["msg"], True
+    return "fail", info["text"], False, info
 
 
 # winget return codes, from the official table (English keys; translated with tr() where they are shown):
 # https://github.com/microsoft/winget-cli/blob/master/doc/windows/package-manager/winget/returnCodes.md
-WINGET_REBOOT_OK = {"0x8A150109", "0x8A15010B"}  # installed, a restart finishes it / Windows will restart
-WINGET_CODES = {
-    "0x8A150010": "No installer fits this PC (architecture or Windows version).",
-    "0x8A150011": "The downloaded installer didn't match its expected hash, so it wasn't run.",
-    "0x8A150014": "winget can't find this package anymore.",
-    "0x8A15002B": "There's no newer version to install anymore.",
-    "0x8A15004F": "The available version isn't newer than the installed one.",
-    "0x8A150056": "This installer refuses to run as administrator. Open StellarHub in normal mode to update it.",
-    "0x8A150061": "This version is already installed.",
-    "0x8A150077": "The sign-in was cancelled.",
-    "0x8A150101": "The program is open: close it and try again.",
-    "0x8A150102": "Another installation is running. Try again when it finishes.",
-    "0x8A150103": "Some of its files are in use: close the program and try again.",
-    "0x8A150104": "It needs a component that's missing on this PC.",
-    "0x8A150105": "There isn't enough free disk space.",
-    "0x8A150106": "There isn't enough free memory: close some apps and try again.",
-    "0x8A150107": "It needs an internet connection.",
-    "0x8A150108": "The installer failed. The publisher's support may help.",
-    "0x8A15010A": "Restart the PC, then try again.",
-    "0x8A15010C": "The installation was cancelled.",
-    "0x8A15010D": "Another version of this app is already installed.",
-    "0x8A15010E": "A newer version is already installed.",
-    "0x80073D02": "The app is open: close it and try again.",
-}
+# They live in wingetfail.py with the installer's own codes and the log reading, shared with App Hangar.
 
 
 _WU_INSTALL = r"""
@@ -907,6 +888,8 @@ def install(job, items):
         except Exception as e:
             r = ("fail", str(e)[:160])
         cur["st"], cur["msg"] = r[0], r[1]
+        if len(r) > 3 and r[3]:
+            cur["info"] = r[3]   # the codes, the installer's log and what can be done (the row's Details)
         if len(r) > 2 and r[2]:
             reboot = True
         if cur["st"] == "done":

@@ -107,7 +107,9 @@ installer created); and a hunter mode (point at a window to find out which progr
 
 ### ↻ Program Updater
 App updates through **winget**, Windows Update, Microsoft Store, system components (.NET, Visual C++, WebView2…)
-and developer tools (pip, npm), with release notes and a queue that shows real progress.
+and developer tools (pip, npm), with release notes and a queue that shows real progress. When an update fails it
+says why in plain words (it reads the installer's log for the step that failed and the program that held its files),
+with Details, "Close X and retry" and "Open the installer"; App Hangar does the same for installs.
 
 ### ⇪ App Hangar
 Pick apps from a curated catalog of 150+ trusted programs (or search all of winget) and install them in one go,

@@ -219,6 +219,21 @@
 #v-hangar .hg-qmb{margin-left:auto;font-size:var(--fs-cap);color:var(--faint);white-space:nowrap}
 #v-hangar .hg-qs{display:block;font-size:var(--fs-sm);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
 #v-hangar .hg-qrow.st-fail .hg-qs{color:var(--bad);white-space:normal}
+/* a failed install: the sentence and the hint wrap inside the row (long app and process names too); the actions and
+   the technical details sit under them */
+#v-hangar .hg-qrow.st-fail{align-items:start}
+#v-hangar .hg-qrow.st-fail .hg-qi{padding-top:4px}
+#v-hangar .hg-qmsg,#v-hangar .hg-qhint{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:anywhere;line-height:1.4}
+#v-hangar .hg-qhint{color:var(--mute);margin-top:2px}
+#v-hangar .hg-qfx{display:flex;flex-wrap:wrap;align-items:center;gap:4px var(--sp-sm);margin-top:6px}
+#v-hangar .hg-qfx .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+#v-hangar .hg-qlink{background:none;border:0;padding:2px 0;font:inherit;font-size:var(--fs-sm);color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-decoration-color:transparent;transition:color calc(167ms*var(--f)),text-decoration-color calc(167ms*var(--f))}
+#v-hangar .hg-qlink:hover{color:var(--ink);text-decoration-color:currentColor}
+#v-hangar .hg-qdet{display:flex;flex-direction:column;gap:3px;margin-top:6px;padding:8px 10px;border-radius:var(--r-s);background:var(--raise);color:var(--mute);font-size:var(--fs-cap)}
+#v-hangar .hg-qdet>span:not(.hg-qfx){display:grid;grid-template-columns:minmax(80px,auto) minmax(0,1fr);gap:var(--sp-sm)}
+#v-hangar .hg-qdet em{font-style:normal;color:var(--faint)}
+#v-hangar .hg-qdet code{font-size:var(--fs-cap);color:var(--ink);overflow-wrap:anywhere;user-select:text}
+#v-hangar .hg-qdet .hg-qfx{margin-top:2px}
 #v-hangar .hg-qrow.st-done .hg-qs{color:var(--ok)}
 #v-hangar .hg-qrow.st-skip .hg-qs{color:var(--faint)}
 #v-hangar .hg-qbar{height:4px;border-radius:var(--r-xs);background:var(--raise2);margin-top:8px;overflow:hidden}

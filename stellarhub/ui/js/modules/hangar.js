@@ -232,6 +232,10 @@ const MOCK_INSTALLED = ['Google.Chrome', '7zip.7zip', 'Discord.Discord', 'Valve.
   'Microsoft.OneDrive', 'Microsoft.Teams', 'Spotify.Spotify', 'Microsoft.WindowsTerminal', 'Microsoft.DotNet.DesktopRuntime.8', 'Git.Git', 'Microsoft.VisualStudioCode', 'Python.Python.3.13'];
 const MOCK_SEL = ['Mozilla.Firefox', 'VideoLAN.VLC', 'OBSProject.OBSStudio', 'Bitwarden.Bitwarden', 'Microsoft.PowerToys', 'voidtools.Everything', 'ShareX.ShareX', 'Notepad++.Notepad++'];
 const MOCK_FAIL = { 'Ubisoft.Connect': t('The program is open: close it and try again.'), 'TeamViewer.TeamViewer': t('Another installation is running. Try again when it finishes.') };
+/* what the engine sends with a failure (wingetfail.describe): sample mode shows the same row */
+const MOCK_INFO = { 'Ubisoft.Connect': { code: '0x8A150101', icode: 1603, step: null, held: ['UbisoftConnect', 'UplayWebCore'], interactive: true,
+  log: 'C:\\Users\\you\\AppData\\Local\\Packages\\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\\LocalState\\DiagOutputDir\\Ubisoft.Connect.log',
+  msg: MOCK_FAIL['Ubisoft.Connect'], hint: t('Close {name} and {procs}, then try again. Restarting the PC can also help.', { name: 'Ubisoft Connect', procs: 'UbisoftConnect, UplayWebCore' }) } };
 const MOCK_SEARCH = [['Mozilla.Firefox.ESR', 'Firefox ESR', '140.5.0'], ['Google.Chrome.Beta', 'Google Chrome Beta', '143.0.7499.4'], ['Rainmeter.Rainmeter', 'Rainmeter', '4.5.23'],
   ['flux.flux', 'f.lux', '4.134'], ['rocksdanister.LivelyWallpaper', 'Lively Wallpaper', '2.1.0.8'], ['Krisp.Krisp', 'Krisp', '2.58.4'], ['Audacious.Audacious', 'Audacious', '4.5.1'],
   ['Hugo.Hugo.Extended', 'Hugo (extended)', '0.152.2'], ['JGraph.Draw', 'draw.io', '28.2.5'], ['9NBLGGH4NNS1', 'App Installer', '1.29.380'], ['Microsoft.Office', 'Microsoft 365 Apps', '16.0.19127'],
@@ -667,7 +671,7 @@ async function runQueueReal() {
     if (Q.paused) break;
     const cur = Q.list.find(q => q.st === 'queued'); if (!cur) break;
     cur.st = 'down'; cur.p = 0; updQRow(cur); scrollQ(cur);
-    const job = SH.job(ID, 'install', [[plain(cur.a)], { scope: cur.o.scope, skipInstalled: cur.o.skip, run: cur.run }], { sound: 'task', onProgress: m => {
+    const job = SH.job(ID, 'install', [[plain(cur.a)], { scope: cur.o.scope, skipInstalled: cur.o.skip, run: cur.run, ...(cur.interactive ? { interactive: true } : {}) }], { sound: 'task', onProgress: m => {
       const s = m.data && m.data.items && m.data.items[0]; if (!s) return;
       const st = s.st === 'queued' ? 'down' : s.st; if (s.mb) cur.mb = s.mb; cur.p = s.p || 0;
       if ((s.note || null) !== (cur.note || null)) { cur.note = s.note || null; cur.noteAt = Date.now() - (s.quiet || 0) * 1000; cur.st = st; updQRow(cur); clearInterval(cur.noteTimer); if (cur.note) cur.noteTimer = setInterval(() => { if (cur.note) updQRow(cur, true); else clearInterval(cur.noteTimer); }, 20000); return; }
@@ -676,8 +680,8 @@ async function runQueueReal() {
     cur.job = job;
     try {
       const res = await job; const s = (res && res.items && res.items[0]) || { st: 'fail', msg: t('No answer from the engine') };
-      cur.st = s.st === 'queued' ? 'fail' : s.st; cur.msg = s.msg; cur.note = null; clearInterval(cur.noteTimer); if (s.mb) cur.mb = s.mb; if (res && res.reboot) Q.reboot = true;
-    } catch (e) { cur.st = e.cancelled ? 'cancel' : 'fail'; cur.msg = e.cancelled ? null : e.message; }
+      cur.st = s.st === 'queued' ? 'fail' : s.st; cur.msg = s.msg; cur.info = s.info || null; cur.note = null; clearInterval(cur.noteTimer); if (s.mb) cur.mb = s.mb; if (res && res.reboot) Q.reboot = true;
+    } catch (e) { cur.st = e.cancelled ? 'cancel' : 'fail'; cur.msg = e.cancelled ? null : e.message; cur.info = null; }
     if (cur.cancelAfter && cur.st !== 'done') cur.st = 'cancel';
     onItemEnd(cur);
     if (cur.cancelAfter) { Q.list.forEach(q => { if (q.st === 'queued') { q.st = 'cancel'; updQRow(q); } }); break; }
@@ -696,7 +700,7 @@ function stepQueue() {
   }
   const w = cur.mb || 40;
   if (cur.st === 'down') { cur.p = Math.min(1, cur.p + .07 / Math.max(.6, Math.min(2.6, w / 70))); if (cur.p >= 1) { cur.st = 'inst'; cur.ph = 0; updQRow(cur); } }
-  else { cur.ph += .06 / Math.max(.6, Math.min(1.8, w / 160)); if (cur.ph >= 1) { const f = MOCK_FAIL[cur.a.id]; cur.st = f ? 'fail' : 'done'; cur.msg = f || null; onItemEnd(cur); } }
+  else { cur.ph += .06 / Math.max(.6, Math.min(1.8, w / 160)); if (cur.ph >= 1) { const f = MOCK_FAIL[cur.a.id]; cur.st = f ? 'fail' : 'done'; cur.msg = f || null; cur.info = f ? MOCK_INFO[cur.a.id] || null : null; onItemEnd(cur); } }
   updQRow(cur, true);
 }
 function onItemEnd(q) {
@@ -730,7 +734,7 @@ function counts() {
 function publishQ() { const c = counts(); if (ctxRef) ctxRef.setBadge('queue', c.queued + c.run); }
 function retryFailed() {
   const f = Q.list.filter(q => q.st === 'fail' || q.st === 'cancel'); if (!f.length) return;
-  f.forEach(q => { q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.cancelAfter = false; q.sp.set(0); updQRow(q); });
+  f.forEach(q => { q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.info = null; q.det = false; q.interactive = false; q.cancelAfter = false; q.sp.set(0); updQRow(q); });
   if (ctxRef) ctxRef.setTab('queue');
   finishedSummary(); startQueue(); publishQ();
 }
@@ -742,10 +746,52 @@ function qStateText(q) {
     return t('{state} · no news for {min} min', { state: q.st === 'inst' ? t('Installing') : t('Downloading'), min: Math.max(1, Math.round((Date.now() - (q.noteAt || Date.now())) / 60000)) });
   if (q.st === 'down') return q.mb ? t('Downloading, {got} of {total}', { got: mbTxt(q.mb * q.p), total: mbTxt(q.mb) }) : q.p ? t('Downloading, {pct}%', { pct: Math.round(q.p * 100) }) : t('Getting ready…');
   if (q.st === 'inst') return q.cancelAfter ? t('Installing; will stop when it finishes') : t('Installing…');
-  if (q.st === 'fail') return esc(q.msg || t('Error'));
+  if (q.st === 'fail') return failHTML(q);
   if (q.st === 'done' && q.msg) return esc(q.msg);
   if (q.st === 'skip') return esc(q.msg || QST.skip);
   return QST[q.st];
+}
+/* a failed install: the plain sentence (never a path), then what can be done; the codes and the installer's log stay
+   behind Details */
+function failHTML(q) {
+  const i = Q.list.indexOf(q), f = q.info;
+  if (!f) return `<span class="hg-qmsg">${esc(q.msg || t('Error'))}</span>`;
+  let h = `<span class="hg-qmsg" title="${esc(f.text || q.msg || '')}">${esc(f.msg || q.msg || t('Error'))}</span>${f.hint ? `<span class="hg-qhint">${esc(f.hint)}</span>` : ''}`;
+  const held = (f.held || []).join(', '), acts = [];
+  acts.push(`<button class="hg-qlink" data-qdet="${i}" aria-expanded="${q.det ? 'true' : 'false'}">${q.det ? t('Hide details') : t('Details')}</button>`);
+  if (held && f.log) acts.push(`<button class="btn sm sec" data-qclose="${i}">${t('Close {name} and retry', { name: esc(held) })}</button>`);
+  if (f.interactive && q.a.source !== 'msstore') acts.push(`<button class="btn sm ghost" data-qopen="${i}">${t('Open the installer')}</button>`);
+  h += `<span class="hg-qfx">${acts.join('')}</span>`;
+  if (q.det) {
+    const rows = [[t('winget code'), f.code], [t('Installer code'), f.icode], [t('Failed step'), f.step], [t('In use by'), held], [t('Log'), f.log]].filter(r => r[1] != null && r[1] !== '' && r[1] !== '?');
+    h += `<span class="hg-qdet">${rows.map(([k, v]) => `<span><em>${esc(k)}</em><code>${esc(String(v))}</code></span>`).join('')}${f.log ? `<span class="hg-qfx"><button class="hg-qlink" data-qlog="${i}">${t('Open the log')}</button><button class="hg-qlink" data-qdir="${i}">${t('Open folder')}</button></span>` : ''}</span>`;
+  }
+  return h;
+}
+function retryOne(q, interactive) {
+  q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.info = null; q.det = false; q.interactive = !!interactive; q.cancelAfter = false; q.sp.set(0); updQRow(q); finishedSummary(); startQueue(); publishQ();
+}
+/* "Close X and retry": only what the installer's log named; the engine checks that again and never closes Windows' or
+   security processes */
+function closeAndRetry(q) {
+  const f = q.info; if (!f || !(f.held || []).length || q.st !== 'fail') return;
+  const name = f.held.join(', ');
+  dialog(`<h3>${esc(t('Close {name}?', { name }))}</h3><p class="muted">${esc(t('StellarHub closes {name} so the installer can replace its files, then tries again. Anything unsaved in it is lost.', { name }))}</p>
+    <div class="hg-dbtns"><button class="btn ghost" data-no>${t('Cancel')}</button><button class="btn pri" data-yes>${t('Close and retry')}</button></div>`,
+  async (e, close) => {
+    if (!e.target.closest('[data-yes]')) return; close();
+    if (q.st !== 'fail') return;
+    let r = { closed: f.held, denied: [], gone: [] };
+    if (REAL) { try { r = await SH.engine(ID, 'close_held', f.log, f.held); } catch (er) { SH.toast(t("Couldn't do it: {error}", { error: er.message }), { kind: 'error' }); return; } }
+    if (r && r.denied && r.denied.length) { const n = r.denied.join(', '); SH.toast(state.admin ? t('Windows did not allow closing {name}.', { name: n }) : t('Windows did not allow closing {name}: try administrator mode.', { name: n }), { kind: 'error' }); return; }
+    retryOne(q);
+  });
+}
+async function openLog(q, folder) {
+  const f = q.info; if (!f || !f.log) return;
+  if (!REAL) { SH.toast(t('The log would open here.')); return; }
+  let ok = false; try { ok = await SH.engine(ID, 'open_log', f.log, !!folder); } catch { ok = false; }
+  if (!ok) SH.toast(t("Couldn't open the log."), { kind: 'error' });
 }
 function qIcon(q, i) {
   if (q.st === 'done') return `<svg class="i hg-okmark" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
@@ -867,7 +913,11 @@ function renderQueueTab(el) {
       renderQueueHead(); publishQ(); SH.toast(REAL && Q.list.some(q => q.cancelAfter) ? t('The app installing now will finish; the rest is cancelled.') : t('Queue cancelled. What was already installed stays.'), { group: 'hg-q' }); return;
     }
     if (e.target.closest('[data-qclear]')) { Q.list = Q.list.filter(q => QACTIVE.includes(q.st)); $('.hg-qlist', el).innerHTML = ''; renderQueue(true); publishQ(); return; }
-    const r = e.target.closest('[data-retry]'); if (r) { const q = Q.list[+r.dataset.retry]; if (!q) return; q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.cancelAfter = false; q.sp.set(0); updQRow(q); finishedSummary(); startQueue(); publishQ(); return; }
+    const r = e.target.closest('[data-retry]'); if (r) { const q = Q.list[+r.dataset.retry]; if (!q) return; retryOne(q); return; }
+    const qd = e.target.closest('[data-qdet]'); if (qd) { const q = Q.list[+qd.dataset.qdet]; if (q) { q.det = !q.det; updQRow(q); } return; }
+    const qc = e.target.closest('[data-qclose]'); if (qc) { const q = Q.list[+qc.dataset.qclose]; if (q) closeAndRetry(q); return; }
+    const qo = e.target.closest('[data-qopen]'); if (qo) { const q = Q.list[+qo.dataset.qopen]; if (q && q.st === 'fail') { retryOne(q, true); SH.toast(t('The installer will open: follow its steps.'), { group: 'hg-q' }); } return; }
+    const ql = e.target.closest('[data-qlog],[data-qdir]'); if (ql) { const q = Q.list[+(ql.dataset.qlog || ql.dataset.qdir)]; if (q) openLog(q, !!ql.dataset.qdir); return; }
     const rm = e.target.closest('[data-qrm]'); if (rm) { const q = Q.list[+rm.dataset.qrm]; if (q && q.st === 'queued') { q.st = 'cancel'; q.msg = null; updQRow(q); publishQ(); if (!Q.list.some(x => QACTIVE.includes(x.st))) queueEnded(); } return; }
     if (e.target.closest('[data-qretry]')) { retryFailed(); return; }
     if (e.target.closest('[data-qkit]')) { saveKitDialog(Q.list.filter(q => q.st !== 'cancel').map(q => q.a)); return; }

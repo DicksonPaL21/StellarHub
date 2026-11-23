@@ -307,7 +307,8 @@ async function runQueueReal() {
     const it = cur.it;
     if (it.admin && !state.admin) { cur.st = 'admin'; if (!Q.askedAdmin) { Q.askedAdmin = true; SH.requireAdmin(t('to install Windows updates.')); } updQRow(cur); continue; }
     cur.st = 'down'; cur.p = 0; updQRow(cur); scrollQ(cur);
-    const job = SH.job(ID, 'install', [[payload(it)]], { sound: 'task', onProgress: m => {
+    const pl = payload(it); if (cur.interactive && it.kind === 'winget') pl.interactive = true;
+    const job = SH.job(ID, 'install', [[pl]], { sound: 'task', onProgress: m => {
       const s = m.data && m.data.items && m.data.items[0]; if (!s) return;
       const st = s.st === 'queued' ? 'down' : s.st; if (s.mb) cur.mb = s.mb; cur.p = s.p || 0;
       if (st !== cur.st && ['down', 'inst'].includes(st)) { cur.st = st; updQRow(cur); } else updQRow(cur, true);
@@ -315,8 +316,8 @@ async function runQueueReal() {
     cur.job = job;
     try {
       const res = await job; const s = (res && res.items && res.items[0]) || { st: 'fail', msg: t('No answer from the engine') };
-      cur.st = s.st === 'queued' ? 'fail' : s.st; cur.msg = s.msg; if (res && res.reboot) S.reboot = true;
-    } catch (e) { cur.st = e.cancelled ? 'cancel' : 'fail'; cur.msg = e.message; }
+      cur.st = s.st === 'queued' ? 'fail' : s.st; cur.msg = s.msg; cur.info = s.info || null; if (res && res.reboot) S.reboot = true;
+    } catch (e) { cur.st = e.cancelled ? 'cancel' : 'fail'; cur.msg = e.message; cur.info = null; }
     if (cur.cancelAfter && cur.st !== 'done') cur.st = 'cancel';
     if (cur.st === 'done') { it.done = true; onItemDone(it); SH.logActivity(t('{name} updated', { name: dn(it.name) }), { sub: it.to && it.kind !== 'wu' ? t('to version {v}', { v: it.to }) : (it.kb || ''), ic: 'updater', go: ID, tab: 'apps' }); }
     /* a failed update stays in the history too, with the reason: nobody should believe it was installed */
@@ -375,8 +376,62 @@ function qStateText(q) {
   const tot = q.mb || q.it.mb;
   if (q.st === 'down') return tot ? t('Downloading, {got} of {total}', { got: mb(tot * q.p), total: mb(tot) }) : q.p ? t('Downloading, {pct}%', { pct: Math.round(q.p * 100) }) : t('Downloading…');
   if (q.st === 'inst') return q.cancelAfter ? t('Installing; will stop when it finishes') : t('Installing…');
-  if (q.st === 'fail') return esc(q.msg || t('Error'));
+  if (q.st === 'fail') return failHTML(q);
   return QST[q.st];
+}
+/* a failed update: the plain sentence (never a path), then what can be done; the codes and the installer's log stay
+   behind Details */
+function failHTML(q) {
+  const i = Q.list.indexOf(q), f = q.info;
+  if (!f) return `<span class="u-qmsg">${esc(q.msg || t('Error'))}</span>`;
+  let h = `<span class="u-qmsg" title="${esc(f.text || q.msg || '')}">${esc(f.msg || q.msg || t('Error'))}</span>${f.hint ? `<span class="u-qhint">${esc(f.hint)}</span>` : ''}`;
+  const held = (f.held || []).join(', '), acts = [];
+  acts.push(`<button class="u-qlink" data-qdet="${i}" aria-expanded="${q.det ? 'true' : 'false'}">${q.det ? t('Hide details') : t('Details')}</button>`);
+  if (held && f.log) acts.push(`<button class="btn sm sec" data-qclose="${i}">${t('Close {name} and retry', { name: esc(held) })}</button>`);
+  if (f.interactive && q.it.kind === 'winget' && q.it.source !== 'msstore') acts.push(`<button class="btn sm ghost" data-qopen="${i}">${t('Open the installer')}</button>`);
+  h += `<span class="u-qfx">${acts.join('')}</span>`;
+  if (q.det) {
+    const rows = [[t('winget code'), f.code], [t('Installer code'), f.icode], [t('Failed step'), f.step], [t('In use by'), held], [t('Log'), f.log]].filter(r => r[1] != null && r[1] !== '' && r[1] !== '?');
+    h += `<span class="u-qdet">${rows.map(([k, v]) => `<span><em>${esc(k)}</em><code>${esc(String(v))}</code></span>`).join('')}${f.log ? `<span class="u-qfx"><button class="u-qlink" data-qlog="${i}">${t('Open the log')}</button><button class="u-qlink" data-qdir="${i}">${t('Open folder')}</button></span>` : ''}</span>`;
+  }
+  return h;
+}
+function retryQ(q, interactive) {
+  q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.info = null; q.det = false; q.interactive = !!interactive; q.cancelAfter = false; q.told = false; q.sp.set(0); updQRow(q); startQueue();
+}
+/* our own confirmation (no confirm()), in the queue's dialog style */
+function askUpd(title, text, yes) {
+  return new Promise(res => {
+    const v = $(`#v-${ID}`); let d = $('.u-confirm', v); if (d) { if (d._off) d._off(); d.remove(); }
+    d = document.createElement('div'); d.className = 'u-confirm';
+    d.innerHTML = `<div class="u-cbox pan" role="dialog" aria-modal="true"><h3>${esc(title)}</h3><p class="muted">${esc(text)}</p>
+      <div class="u-cbtns"><button class="btn ghost" data-cno>${t('Cancel')}</button><button class="btn pri" data-cyes>${esc(yes)}</button></div></div>`;
+    v.appendChild(d);
+    anim(d, [{ opacity: 0 }, { opacity: 1 }], { d: 200 }); anim($('.u-cbox', d), [{ opacity: 0, transform: 'translate3d(0,14px,0) scale(.96)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.spring });
+    let shut = false;
+    const close = yes => { if (shut) return; shut = true; removeEventListener('keydown', key, true); anim(d, [{ opacity: 1 }, { opacity: 0 }], { d: 160 }).finished.then(() => d.remove()).catch(() => d.remove()); res(yes); };
+    const key = e => { if (e.key === 'Escape' && d.isConnected && !shut) { e.preventDefault(); e.stopImmediatePropagation(); close(false); } };
+    addEventListener('keydown', key, true); d._off = () => removeEventListener('keydown', key, true);
+    d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-cno]')) close(false); else if (e.target.closest('[data-cyes]')) close(true); });
+  });
+}
+/* "Close X and retry": only what the installer's log named; the engine checks that again and never closes Windows' or
+   security processes */
+async function closeAndRetry(q) {
+  const f = q.info; if (!f || !(f.held || []).length || q.st !== 'fail') return;
+  const name = f.held.join(', ');
+  if (!await askUpd(t('Close {name}?', { name }), t('StellarHub closes {name} so the installer can replace its files, then tries again. Anything unsaved in it is lost.', { name }), t('Close and retry'))) return;
+  if (q.st !== 'fail') return;
+  let r = { closed: f.held, denied: [], gone: [] };
+  if (REAL) { try { r = await SH.engine(ID, 'close_held', f.log, f.held); } catch (e) { SH.toast(t("Couldn't do it: {error}", { error: e.message }), { kind: 'error' }); return; } }
+  if (r && r.denied && r.denied.length) { const n = r.denied.join(', '); SH.toast(state.admin ? t('Windows did not allow closing {name}.', { name: n }) : t('Windows did not allow closing {name}: try administrator mode.', { name: n }), { kind: 'error' }); return; }
+  retryQ(q);
+}
+async function openLog(q, folder) {
+  const f = q.info; if (!f || !f.log) return;
+  if (!REAL) { SH.toast(t('The log would open here.')); return; }
+  let ok = false; try { ok = await SH.engine(ID, 'open_log', f.log, !!folder); } catch { ok = false; }
+  if (!ok) SH.toast(t("Couldn't open the log."), { kind: 'error' });
 }
 function qIcon(q) {
   if (q.st === 'done') return `<svg class="i u-okmark" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
@@ -471,7 +526,11 @@ function queueClicks(e) {
     renderQueueHead(); rerenderAll(); SH.toast(REAL && Q.list.some(q => q.cancelAfter) ? t('What is installing now will finish; the rest is cancelled.') : t('Queue cancelled. What was already installed stays.'), { group: 'upd-q' }); return true;
   }
   if (e.target.closest('[data-qclear]')) { Q.list = Q.list.filter(q => ['down', 'inst'].includes(q.st)); $(`#v-${ID} .u-qlist`).innerHTML = ''; renderQueue(); return true; }
-  const r = e.target.closest('[data-retry]'); if (r) { const q = Q.list[+r.dataset.retry]; q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.cancelAfter = false; q.told = false; q.sp.set(0); updQRow(q); startQueue(); return true; }
+  const r = e.target.closest('[data-retry]'); if (r) { const q = Q.list[+r.dataset.retry]; if (q) retryQ(q); return true; }
+  const qd = e.target.closest('[data-qdet]'); if (qd) { const q = Q.list[+qd.dataset.qdet]; if (q) { q.det = !q.det; updQRow(q); } return true; }
+  const qc = e.target.closest('[data-qclose]'); if (qc) { const q = Q.list[+qc.dataset.qclose]; if (q) closeAndRetry(q); return true; }
+  const qo = e.target.closest('[data-qopen]'); if (qo) { const q = Q.list[+qo.dataset.qopen]; if (q && q.st === 'fail') { retryQ(q, true); SH.toast(t('The installer will open: follow its steps.'), { group: 'upd-q' }); } return true; }
+  const ql = e.target.closest('[data-qlog],[data-qdir]'); if (ql) { const q = Q.list[+(ql.dataset.qlog || ql.dataset.qdir)]; if (q) openLog(q, !!ql.dataset.qdir); return true; }
   if (e.target.closest('[data-admin]')) { SH.go('admin'); return true; }
   return false;
 }
