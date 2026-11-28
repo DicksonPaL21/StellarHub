@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import unittest
 
-from tests.test_ui_dialogs import js_function, read
+from tests.test_ui_dialogs import js_function, js_line, read
 
 HARNESS = r"""
 const out = x => { process.stdout.write(JSON.stringify(x)); process.exit(0); };
@@ -153,6 +153,30 @@ class ParallelQueue(unittest.TestCase):
         """)
         self.assertEqual(r["started"], ["Foxit", "Git", "Git"])
         self.assertEqual(r["sts"], ["done", "done"])
+
+    def test_an_update_listed_again_by_a_check_is_not_queued_twice(self):
+        """Check for updates while the queue runs makes new objects for the same updates: Update all must not queue
+        what is already installing (two winget runs of one package), and one that ends is done in the new list too."""
+        src = read("js", "modules", "updater.js")
+        code = "\n".join([js_line(src, "const inQueue"), js_function(src, "enqueue"), js_function(src, "onItemDone")])
+        r = self.run_js("""
+          let renders = 0; const renderQueue = () => renders++, $$ = () => [], refreshBadge = () => {}, updateOverviewCounts = () => {}, updateSelBars = () => {};
+          const CSS = { escape: s => s }, Spring = function () { this.set = () => {}; };
+          """ + code + """
+          const mk = () => ({ a: { id: 'a', name: 'A', kind: 'winget', wid: 'A' }, b: { id: 'b', name: 'B', kind: 'winget', wid: 'B' } });
+          S.sel = new Set(); S.byId = mk();
+          enqueue(['a', 'b']);
+          await until(() => started.length === 2);
+          S.byId = mk();                       /* the check's new list: the same two updates, new objects */
+          const again = enqueue(['a', 'b']);
+          await until(() => !Q.running);
+          Q.list.forEach(q => onItemDone(q.it));  /* (the harness's workers call a stub: the real one, on the old objects) */
+          out({ again, started, n: Q.list.length, doneNow: !!S.byId.a.done && !!S.byId.b.done });
+        """)
+        self.assertEqual(r["again"], 0)
+        self.assertEqual(r["started"], ["A", "B"])
+        self.assertEqual(r["n"], 2)
+        self.assertTrue(r["doneNow"])
 
     def test_an_error_after_an_update_still_ends_the_queue(self):
         r = self.run_js("""

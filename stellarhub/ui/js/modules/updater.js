@@ -280,9 +280,12 @@ function rowBusy(id, label) {
 
 /* ---------------- install queue ---------------- */
 const Q = { list: [], running: false, paused: false, timer: 0, total: new Spring(0, 80, 17) };
+/* by id, not by object: a check while the queue runs makes new objects for the same updates, and the rows then offered
+   Update again for what was installing, and Update all queued it a second time (two winget runs of one package) */
+const inQueue = it => Q.list.some(q => q.it.id === it.id && ['queued', 'down', 'inst'].includes(q.st));
 function enqueue(ids) {
   let added = 0;
-  ids.forEach(id => { const it = typeof id === 'object' ? id : S.byId[id]; if (!it || it.done || Q.list.some(q => q.it === it && ['queued', 'down', 'inst'].includes(q.st))) return;
+  ids.forEach(id => { const it = typeof id === 'object' ? id : S.byId[id]; if (!it || it.done || inQueue(it)) return;
     Q.list.push({ it, st: 'queued', p: 0, ph: 0, sp: new Spring(0, 140, 20) }); added++; });
   if (added) { renderQueue(true); startQueue(); }
   return added;
@@ -384,6 +387,7 @@ function finishedToast() {
   SH.toast(msg.join(' '), S.reboot ? { kind, action: { label: t('Restart now'), run: () => SH.toast(t('Save your work and restart from the Start menu when you can.')) }, group: 'upd-done' } : { kind, group: 'upd-done' });
 }
 function onItemDone(it) {
+  const now = S.byId[it.id]; if (now) now.done = true;  /* the same update, listed again by a check meanwhile */
   S.sel.delete(it.id);
   $$(`#v-${ID} [data-item="${CSS.escape(it.id)}"]`).forEach(row => markDone(row));
   refreshBadge(); updateOverviewCounts(); updateSelBars();
@@ -586,12 +590,13 @@ function confirmRun(ids, label, go) {
   addEventListener('keydown', key, true); d._off = () => removeEventListener('keydown', key, true);
   d.addEventListener('click', e => { if (e.target === d || e.target.closest('[data-cno]')) close(); if (e.target.closest('[data-cyes]') && close()) go(); });
 }
-function updateAll() { const ids = pending().filter(i => !i.optional).map(i => i.id); if (!ids.length) { SH.toast(t('Everything is up to date.')); return; } confirmRun(ids, t('Update all'), () => { goOverview(); enqueue(ids); }); }
+/* what is already in the queue is not asked about (nor counted) again: everything pending is queued, the queue shows */
+function updateAll() { const all = pending().filter(i => !i.optional), ids = all.filter(i => !inQueue(i)).map(i => i.id); if (!ids.length) { if (all.length) goOverview(); else SH.toast(t('Everything is up to date.')); return; } confirmRun(ids, t('Update all'), () => { goOverview(); enqueue(ids); }); }
 function goOverview() { if (ctxRef) ctxRef.setTab('overview'); }
 
 /* ---------------- shared pieces ---------------- */
 function itemRow(it, o = {}) {
-  const done = it.done; const queued = Q.list.some(q => q.it === it && ['queued', 'down', 'inst'].includes(q.st));
+  const done = it.done; const queued = inQueue(it);
   const notes = it.notes && it.notes.length ? it.notes : null;
   return `<div class="u-row${done ? ' is-done' : ''}" data-item="${esc(it.id)}">
     ${o.check !== false ? `<button class="check${S.sel.has(it.id) ? ' on' : ''}" data-sel="${esc(it.id)}" aria-label="${t('Select {name}', { name: esc(dn(it.name)) })}">${ic('check')}</button>` : ''}
@@ -1143,7 +1148,7 @@ function bindCommon(el) {
     if (queueClicks(e)) return;
     if (e.target.closest('[data-all]')) { updateAll(); return; }
     const one = e.target.closest('[data-one]'); if (one) { if (enqueue([one.dataset.one])) { one.disabled = true; one.innerHTML = `<span class="u-spin"></span>${t('Queued')}`; SH.toast(t('{name} added to the queue.', { name: S.byId[one.dataset.one].name }), { action: { label: t('See the queue'), run: goOverview }, group: 'upd-add' }); } return; }
-    const grp = e.target.closest('[data-grp]'); if (grp) { const ids = pendingIn(grp.dataset.grp).map(i => i.id); if (!ids.length) { SH.toast(t('That group is already up to date.')); return; } confirmRun(ids, CATS[grp.dataset.grp].u, () => { enqueue(ids); goOverview(); }); return; }
+    const grp = e.target.closest('[data-grp]'); if (grp) { const all = pendingIn(grp.dataset.grp), ids = all.filter(i => !inQueue(i)).map(i => i.id); if (!ids.length) { if (all.length) goOverview(); else SH.toast(t('That group is already up to date.')); return; } confirmRun(ids, CATS[grp.dataset.grp].u, () => { enqueue(ids); goOverview(); }); return; }
     const ga = e.target.closest('[data-gall]'); if (ga) { toggleGroup(ga); return; }
     const sel = e.target.closest('[data-sel]'); if (sel) { toggleSel(sel.dataset.sel, sel); return; }
     if (e.target.closest('[data-selclear]')) { [...S.sel].forEach(id => toggleSel(id)); return; }
