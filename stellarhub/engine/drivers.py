@@ -127,7 +127,178 @@ def _inventory_wmi():
     return rows
 
 
+class _GUID(ctypes.Structure):
+    _fields_ = [("Data1", ctypes.c_uint32), ("Data2", ctypes.c_uint16), ("Data3", ctypes.c_uint16), ("Data4", ctypes.c_ubyte * 8)]
+
+
+class _DEVPROPKEY(ctypes.Structure):
+    _fields_ = [("fmtid", _GUID), ("pid", ctypes.c_uint32)]
+
+
+class _SP_DEVINFO_DATA(ctypes.Structure):
+    _fields_ = [("cbSize", ctypes.c_uint32), ("ClassGuid", _GUID), ("DevInst", ctypes.c_uint32), ("Reserved", ctypes.c_void_p)]
+
+
+def _devpkey(guid, pid):
+    import uuid
+    b = uuid.UUID(guid).bytes_le
+    g = _GUID.from_buffer_copy(b)
+    return _DEVPROPKEY(g, pid)
+
+
+_DEV = "a45c254e-df1c-4efd-8020-67d146a850e0"       # DEVPKEY_Device_*
+_DRV = "a8b865dd-2e3d-4094-ad97-e593a70c75d6"       # DEVPKEY_Device_Driver* (the installed driver package)
+_KEYS = {"desc": (_DEV, 2), "hwids": (_DEV, 3), "cls": (_DEV, 9), "mfg": (_DEV, 13), "friendly": (_DEV, 14),
+         "date": (_DRV, 2), "ver": (_DRV, 3), "inf": (_DRV, 5), "provider": (_DRV, 9)}
+
+
+def _inf_text(value):
+    """A device's DeviceDesc / Mfg as stored in its Enum key ("@oem12.inf,%desc%;NVIDIA High Definition Audio") ->
+    the INF's own text after the ";", which is what Win32_PnPSignedDriver reports (in English, whatever the Windows
+    language; the localized string costs ~1 ms per device to resolve). A plain value is returned as it is."""
+    if not isinstance(value, str):
+        return None
+    if value.startswith("@"):
+        return value.split(";", 1)[1] if ";" in value else None
+    return value
+
+
+def _enum_text(iid):
+    """(DeviceDesc, Mfg) of a device from HKLM\\SYSTEM\\CurrentControlSet\\Enum (readable without administrator)."""
+    import winreg
+    out = []
+    try:
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, "SYSTEM\\CurrentControlSet\\Enum\\" + iid) as k:
+            for name in ("DeviceDesc", "Mfg"):
+                try:
+                    out.append(_inf_text(winreg.QueryValueEx(k, name)[0]))
+                except OSError:
+                    out.append(None)
+    except OSError:
+        return None, None
+    return tuple(out)
+
+
+def _filetime_date(raw):
+    """A DEVPROP_TYPE_FILETIME (8 bytes) -> 'YYYY-MM-DD'. Driver dates are stored as midnight UTC of the INF's date, so
+    the UTC day is the date the INF names (the one Device Manager and pnputil show)."""
+    import datetime
+    ft = int.from_bytes(raw[:8], "little")
+    try:
+        return (datetime.datetime(1601, 1, 1) + datetime.timedelta(microseconds=ft // 10)).strftime("%Y-%m-%d") if ft else ""
+    except (OverflowError, ValueError):
+        return ""
+
+
+def present_devices():
+    """Every device that is present (connected), from the PnP manager through SetupAPI, read-only. Yields one object
+    per device: .iid (instance id), .problem (Device Manager's problem code, 0 = none, None if unknown) and
+    .prop(key) for the properties in _KEYS (strings, the first of a list, FILETIME dates as 'YYYY-MM-DD'). Strings are
+    in the interface language, as Device Manager shows them. Raises OSError when SetupAPI cannot list devices."""
+    from ctypes import wintypes
+    sa = ctypes.WinDLL("setupapi", use_last_error=True)
+    cm = ctypes.WinDLL("cfgmgr32")
+    sa.SetupDiGetClassDevsW.restype = ctypes.c_void_p
+    sa.SetupDiGetClassDevsW.argtypes = [ctypes.c_void_p, wintypes.LPCWSTR, wintypes.HWND, wintypes.DWORD]
+    sa.SetupDiEnumDeviceInfo.argtypes = [ctypes.c_void_p, wintypes.DWORD, ctypes.POINTER(_SP_DEVINFO_DATA)]
+    sa.SetupDiGetDeviceInstanceIdW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_SP_DEVINFO_DATA), ctypes.c_wchar_p,
+                                               wintypes.DWORD, ctypes.POINTER(wintypes.DWORD)]
+    sa.SetupDiGetDevicePropertyW.argtypes = [ctypes.c_void_p, ctypes.POINTER(_SP_DEVINFO_DATA), ctypes.POINTER(_DEVPROPKEY),
+                                             ctypes.POINTER(ctypes.c_uint32), ctypes.c_void_p, wintypes.DWORD,
+                                             ctypes.POINTER(wintypes.DWORD), wintypes.DWORD]
+    sa.SetupDiDestroyDeviceInfoList.argtypes = [ctypes.c_void_p]
+    cm.CM_Get_DevNode_Status.argtypes = [ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong), wintypes.DWORD,
+                                         ctypes.c_ulong]
+    keys = {k: _devpkey(*v) for k, v in _KEYS.items()}
+    h = sa.SetupDiGetClassDevsW(None, None, None, 0x2 | 0x4)  # DIGCF_PRESENT | DIGCF_ALLCLASSES
+    if not h or h == ctypes.c_void_p(-1).value:
+        raise OSError(ctypes.get_last_error(), "SetupDiGetClassDevs failed")
+    buf = [ctypes.create_string_buffer(2048)]
+
+    class Dev:
+        def __init__(self, info, iid):
+            self.info, self.iid = info, iid
+            status, problem = ctypes.c_ulong(0), ctypes.c_ulong(0)
+            self.problem = None
+            if cm.CM_Get_DevNode_Status(ctypes.byref(status), ctypes.byref(problem), info.DevInst, 0) == 0:
+                self.problem = problem.value if status.value & 0x400 else 0  # DN_HAS_PROBLEM
+
+        def prop(self, key):
+            t, need = ctypes.c_uint32(0), wintypes.DWORD(0)
+            for _ in range(2):
+                b = buf[0]
+                if sa.SetupDiGetDevicePropertyW(h, ctypes.byref(self.info), ctypes.byref(keys[key]), ctypes.byref(t), b,
+                                                ctypes.sizeof(b), ctypes.byref(need), 0):
+                    break
+                if ctypes.get_last_error() != 122 or need.value <= ctypes.sizeof(b):  # ERROR_INSUFFICIENT_BUFFER
+                    return None
+                buf[0] = ctypes.create_string_buffer(need.value)
+            else:
+                return None
+            raw = buf[0].raw[:need.value]
+            if t.value == 0x12:  # DEVPROP_TYPE_STRING
+                return raw.decode("utf-16-le", "replace").rstrip("\0") or None
+            if t.value == 0x2012:  # DEVPROP_TYPE_STRING_LIST: the first one (for hardware ids, the most specific)
+                return raw.decode("utf-16-le", "replace").split("\0")[0] or None
+            if t.value == 0x10 and len(raw) >= 8:  # DEVPROP_TYPE_FILETIME
+                return _filetime_date(raw)
+            return None
+
+    try:
+        i = 0
+        while True:
+            info = _SP_DEVINFO_DATA()
+            info.cbSize = ctypes.sizeof(info)
+            if not sa.SetupDiEnumDeviceInfo(h, i, ctypes.byref(info)):
+                break
+            i += 1
+            iid = ctypes.create_unicode_buffer(512)
+            if sa.SetupDiGetDeviceInstanceIdW(h, ctypes.byref(info), iid, 512, None):
+                yield Dev(info, iid.value)
+    finally:
+        sa.SetupDiDestroyDeviceInfoList(h)
+
+
+def device_problems():
+    """[{"Name", "ConfigManagerErrorCode"}] of the connected devices Device Manager marks with a problem: what
+    Win32_PnPEntity WHERE ConfigManagerErrorCode<>0 returns (its names are in the interface language too), in ~15 ms
+    instead of ~270 ms."""
+    out = []
+    for d in present_devices():
+        if d.problem:
+            out.append({"Name": d.prop("friendly") or d.prop("desc"), "ConfigManagerErrorCode": d.problem, "DeviceID": d.iid})
+    return out
+
+
+def _inventory_setupapi():
+    """The rows _INV returns, read from the PnP manager through SetupAPI, the source Win32_PnPSignedDriver reads too,
+    without its per-driver signature check (2.5-5 s for ~300 devices, against ~0.1 s here) and with the driver date
+    as the INF gives it: Win32_PnPSignedDriver reads the "M-D-YYYY" text with the day first on a day-first Windows, so
+    a driver of 8 November (11-8-2026) was dated 11 August, and an older offer could look newer than it. Present
+    devices only, as Win32_PnPSignedDriver lists them. The signature ("s") is not read: nothing uses it."""
+    rows = []
+    for d in present_devices():
+        ver = d.prop("ver")
+        if not ver:
+            continue
+        name, mfg = _enum_text(d.iid)
+        name = name or d.prop("desc")
+        if not name:
+            continue
+        cls = d.prop("cls")
+        rows.append({"n": name, "c": cls.upper() if cls else "", "p": d.prop("provider"), "v": ver,
+                     "d": d.prop("date") or "", "inf": d.prop("inf"), "hw": d.prop("hwids"), "id": d.iid,
+                     "m": mfg if mfg is not None else d.prop("mfg"), "e": d.problem})
+    return rows
+
+
 def _inventory():
+    try:
+        rows = _inventory_setupapi()
+        if rows:
+            return rows
+    except Exception as e:  # noqa: BLE001
+        print("[drivers] SetupAPI failed, using WMI:", e, flush=True)
     try:
         return _inventory_wmi()
     except Exception as e:
@@ -178,13 +349,19 @@ def _ver_from_title(t):
     return m[-1] if m else ""
 
 
+def _id_prefix(short, long):
+    """True when hardware id `short` is `long` or a less specific form of it ("PCI\\VEN_10DE&DEV_2D04" of
+    "PCI\\VEN_10DE&DEV_2D04&SUBSYS_..."), cut at a separator: "ACPI\\INT340" is not a form of "ACPI\\INT3400"."""
+    return long.startswith(short) and (len(long) == len(short) or long[len(short)] in "&\\_")
+
+
 def _match(update, drivers):
     hw = (update.get("hw") or "").lower()
     model = (update.get("model") or "").lower()
     best = None
     for d in drivers:
         dh = (d.get("hw") or "").lower()
-        if hw and dh and (dh.startswith(hw) or hw.startswith(dh)):
+        if hw and dh and (_id_prefix(hw, dh) or _id_prefix(dh, hw)):
             if best is None or len(dh) > len(best.get("hw") or ""):
                 best = d
     if not best and model:
