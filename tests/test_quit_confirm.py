@@ -61,7 +61,9 @@ class OneBox(unittest.TestCase):
             calls.append(a)
             time.sleep(0.2)
             return 6  # IDYES
-        with mock.patch.object(jobs, "running", return_value=[{"id": "j1", "text": "Visual Studio"}]),                 mock.patch.object(jobs, "cancel"), mock.patch.object(paths, "dialogs_allowed", return_value=True),                 mock.patch("ctypes.windll.user32.MessageBoxW", side_effect=box):
+        with mock.patch.object(jobs, "running", return_value=[{"id": "j1", "text": "Visual Studio"}]), \
+                mock.patch.object(jobs, "cancel"), mock.patch.object(paths, "dialogs_allowed", return_value=True), \
+                mock.patch("ctypes.windll.user32.MessageBoxW", side_effect=box):
             ts = [threading.Thread(target=lambda: out.append(w._confirm_quit())) for _ in range(2)]
             for t in ts:
                 t.start()
