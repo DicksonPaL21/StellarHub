@@ -419,7 +419,8 @@ class Dialog(unittest.TestCase):
           answer = (fn) => fn === 'trust_add' ? { ok: true, trusted: [entry], persistence: settlePs({ items: [item()], hooksOk: true }, [entry]) }
             : { ok: true, removed: [entry], trusted: [], persistence: settlePs({ items: [item()], hooksOk: true }, []) };
           const p = markSafe(D.persistence.items[0].id); await tick(5);
-          const yes = $('[data-d="yes"]', dlg()); yes.click(); yes.click(); await p;
+          const again = markSafe(D.persistence.items[0].id);  /* its other button while the dialog is up: nothing */
+          const yes = $('[data-d="yes"]', dlg()); yes.click(); yes.click(); await p; await again;
           const after = { calls: JSON.parse(JSON.stringify(calls)), risk: D.persistence.items[0].risk, findings: D.persistence.findings.length,
             list: state.settings.trustedAutostart.length, toast: toasts[0][0], kind: toasts[0][1].kind, undo: toasts[0][1].action.label, sound: toasts[0][1].action.sound };
           await toasts[0][1].action.run();

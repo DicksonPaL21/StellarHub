@@ -923,8 +923,8 @@ function paintPs(animate) {
    keeps starting, StellarHub just stops warning about it. The engine binds it to the exact file (privacy.trust_add) and
    applies the list to every result, so the findings, the score and the badges agree; here the dialog, the toast with
    Undo and the list in Settings > Privacy & Security. */
-const trustable = e => !!(e && e.ident && !e.trusted && e.risk !== 'low');
-let trusting = null;  /* the id being marked: its two buttons (the finding and the Auto-starts row) open one dialog, send one trust_add */
+/* trusting: the id being marked; its two buttons (the finding and the Auto-starts row) open one dialog, send one trust_add */
+const trustable = e => !!(e && e.ident && !e.trusted && e.risk !== 'low'); let trusting = null;
 function setTrustList(list) {
   if (!Array.isArray(list)) return;
   if (REAL) { state.settings.trustedAutostart = list; SH.emit('setting', { key: 'trustedAutostart', val: list }); }  /* the engine saved it */
