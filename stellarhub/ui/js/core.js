@@ -279,14 +279,19 @@ const tickers = new Set(); let last = performance.now();
    fans, the floating 3D model, the live bars), and ~20 a second is plenty for it (every frame there is a composite of the whole
    window: ~1 % of a core each second it runs at 1 fps more). Modules keep their rate: a benchmark or a
    test runs without input. */
-const calm = () => state.view === 'home' && !state.palOpen && !state.setOpen && !SH.homeAnimating && !!SH.isIdle && SH.isIdle();
+/* Live Monitor left alone: its charts glide ~17 px a second, which at ~30 ticks a second is still under a pixel a step,
+   so it looks the same at less than half the work (the charts redraw every canvas each tick). */
+const calmGap = () => {
+  if (state.palOpen || state.setOpen || !SH.isIdle || !SH.isIdle()) return 0;
+  return state.view === 'home' ? (SH.homeAnimating ? 0 : 48) : state.view === 'monitor' ? 33 : 0;
+};
 /* At that pace (and ~30 a second in lighter effects) the loop sleeps on a timer between two ticks instead of asking for every frame (on a 134 Hz screen an empty
    frame every 7 ms still woke the page and the compositor for nothing). At full rate it asks for every frame as before: a
    timer that short may wait 15 ms on Windows. */
 let slept = false;
 const later = (ms, gap) => { if (gap > 12 && ms > 8) { slept = true; setTimeout(() => requestAnimationFrame(loop), ms - 2); } else requestAnimationFrame(loop); };
 function loop(t) {
-  const gap = calm() ? 48 : state.lite ? 28 : 12;
+  const cg = calmGap(), gap = cg ? Math.max(cg, state.lite ? 28 : 0) : state.lite ? 28 : 12;
   /* the frame right after a timer sleep ticks (the timer already waited: asking for one more frame made two frames a tick) */
   const need = slept ? gap - 8 : gap; slept = false;
   if (t - last < need) { later(gap - (t - last), gap); return; }
