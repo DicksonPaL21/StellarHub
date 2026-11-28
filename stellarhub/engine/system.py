@@ -434,8 +434,10 @@ def _gpu_vram(name):
     # Any other card (AMD, Intel Arc): the dedicated memory the kernel reports for the adapter (D3DKMT), which does not
     # wake a sleeping GPU (issue #10: Home showed an AMD card's memory in use but not its total)
     try:
-        from .telemetry import adapter_vram, nvml_once
-        if "nvidia" in name.lower():
+        from .telemetry import adapter_vram, nvidia_asleep, nvml_once
+        # a card that is powered down is not woken for the PC sheet (measured again every 30 minutes): its memory
+        # total is in the kernel's adapter info too
+        if "nvidia" in name.lower() and not nvidia_asleep():
             v = (nvml_once() or {}).get("vramTotal")
             if v:
                 return v

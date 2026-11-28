@@ -219,7 +219,14 @@ class HomeVideoMemory(unittest.TestCase):
             self.assertEqual(system._gpu_vram(RX), 16)
 
     def test_nvidia_still_asks_nvml_first(self):
-        with mock.patch.object(telemetry, "nvml_once", return_value={"vramTotal": 8}):
+        with mock.patch.object(telemetry, "nvml_once", return_value={"vramTotal": 8}), \
+                mock.patch.object(telemetry, "nvidia_asleep", return_value=False):
+            self.assertEqual(system._gpu_vram("NVIDIA GeForce RTX 5070 Laptop GPU"), 8)
+
+    def test_a_sleeping_nvidia_card_is_not_woken_for_the_pc_sheet(self):
+        with mock.patch.object(telemetry, "nvml_once", side_effect=AssertionError("NVML would wake the card")), \
+                mock.patch.object(telemetry, "nvidia_asleep", return_value=True), \
+                mock.patch.object(telemetry, "adapter_vram", return_value=8):
             self.assertEqual(system._gpu_vram("NVIDIA GeForce RTX 5070 Laptop GPU"), 8)
 
 
