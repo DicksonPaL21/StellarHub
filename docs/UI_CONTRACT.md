@@ -356,4 +356,50 @@ Every sentence the user reads is written in English and wrapped: `SH.t('Scan the
 `SH.t('{n} files', { n })`. Static text in HTML files uses `data-t` (text) and `data-t-attr="title aria-label"`
 (attributes). Engine code that produces visible text uses `tr()` from `stellarhub/i18n.py`. The dictionaries, the
 rules and the glossary are in [`stellarhub/ui/i18n/`](../stellarhub/ui/i18n/README.md). Never compare displayed text
-in code, and format numbers with `SH.fmt1` / `SH.fmtInt`, which follow the interface language.
+in code, and format numbers with `SH.fmt1` / `SH.fmtInt` and percentages with `SH.fmtPct(v, dec)` ("80 %" in Spanish,
+French and Russian, "80%" elsewhere), which follow the interface language.
+
+## 3.0.0 (Orion): the places the four features build on
+
+Light mode (WP1), Health over time (WP2), Profiles (WP3) and the Weekly report (WP4) add no module, dock icon or Home
+panel: each lives in a place that already exists. The scaffold froze these contracts; while a feature's package is
+missing, StellarHub behaves as in 2.x.
+
+**Settings** (`core.js` DEFAULTS/ENUM/SHAPE, `settings.py` for the engine):
+- `colorMode`: `'system'` (Match Windows) | `'light'` | `'dark'`. Not `lightMode`, which is "Lighter effects".
+  `settings.color_mode(s)`.
+- `healthHistory` (true), `weeklyReport` (true; it starts off for someone who had Scheduled Tasks' weekly notification
+  off: `settings.weekly_report_on(s)`, the day is `settings.weekly_day(s)` from Scheduled Tasks' picker).
+- `profiles`: `{gaming: {power, apps, reopen, mute, gameMode, calm, lite}, quiet: {...}}`, kept on Reset;
+  `settings.profiles_config(s)` checks every field (at most 30 apps, bare `.exe` names).
+
+**State and events**:
+- `SH.state.profile` (`'normal'|'gaming'|'quiet'`), `SH.state.fxPaused` (Calm StellarHub: `SH.effInt()` is `'min'`),
+  `SH.state.profileLite` (the Quiet profile's Lighter effects, `telemetry.js`). The engine tells every window
+  `SH.emit('profile', { active, calm, lite })`; core.js applies it to `SH.state` before any other listener.
+- `SH.emit('weekly', { kind: 'ready', id })`: a new weekly report. `SH.emit('opensheet', { kind })`: the engine opened the
+  window from a notification and wants that sheet.
+- Color mode: `SH.resolveMode()`, `SH.applyMode()`, `SH.tone(hex, mode)` live in core.js's marked block (WP1);
+  `html[data-mode]` is set before the first paint by `index.html`'s head script (`index.html?mode=light` previews it).
+  Tokens `--shade`, `--scrim`, `--paper`: use them through `color-mix` instead of `rgba(0,0,0,…)` and dark scrims.
+
+**Mini sheet** (`js/minisheet.js`, `css/minisheet.css`): the one small dialog the features use.
+`SH.minisheet.open({ id, icon, title, sub, head(el), body(el), actions: [{ label, pri, ghost, icon, keep, run(h) }],
+origin, onClose(why) })` returns `{ el, update(fn | { title, sub, actions }), close(), open }`. One at a time (a new
+one replaces the open one, without a second sound); an action closes it, then runs (`keep: true` leaves it open);
+`<div class="ms-row" data-go="storage" data-tab="map" role="button" tabindex="0">` in the body opens a module. It is in
+the controller's and the sounds' dialog lists (`.ms-o.on`), so the focus trap, B, Esc and `panel_open`/`panel_close`
+come with it. Building blocks: `.ms-p`, `.ms-list`, `.ms-row`.
+
+**Where each feature plugs in** (its own files: `js/<f>.js`, `css/<f>.css`, `ui/i18n/<lang>/<area>.json` with the areas
+`appearance`, `health`, `profiles`, `weekly`, `engine/<f>.py`):
+- Settings: a whole section through `SH.settingsSections[id] = { html(), mount(el) }` (Profiles: listed only once
+  registered); a row inside General or Data through `SH.settingsRows.add('general' | 'data', { html(), mount(el) })`,
+  with `SH.settingsKit.tog / seg / rng` for rows that save a setting like the built-in ones.
+- Engine (`SH.engine(mod, fn)`): `health` summary, alert, ack, clear, status; `profiles` state, candidates, restore and
+  the job `apply`; `weekly` latest, dismiss, preview. App-side: `feed(sample)` (every telemetry sample), `tick()` (every
+  10 s on the Scheduled Tasks loop, `autopilot.on_tick`), `attach(emit, notify, is_shown, open_sheet)`,
+  `profiles.active()`, `profiles.calm()`, `profiles.restore()` (quit and session end), `profiles.restore_left_over()`
+  (start), `health.headline(days)`.
+- Marked places in shared files, one per package: comments `WP1: …` (core.js, shell.js, base.css), `/* weekly x (WP4) */`
+  (core.js `logActivity`), `WP2`/`WP4` (shell.js, at the rows hooks).
