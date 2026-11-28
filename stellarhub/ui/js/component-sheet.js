@@ -65,7 +65,11 @@ async function displaysHTML() {
   const internalIdx = disp.findIndex(d => Math.abs(d.w / d.h - 1.6) < .02);
   const guess = i => (i === internalIdx ? mons.find(x => x.internal) : mons.filter(x => !x.internal)[i > internalIdx && internalIdx >= 0 ? i - 1 : i]) || mons[i] || {};
   const ided = disp.some(own);
-  const named = disp.map((d, i) => { const m = ided ? (own(d) || {}) : guess(i); return { ...d, ...m, idx: i }; });
+  /* a display whose monitor has no id (WmiMonitorID sometimes leaves out the laptop panel's) takes one of the monitors
+     no other display claimed: the internal one if it is the 16:10 one, the others in order */
+  const left = mons.filter(m => !disp.some(d => own(d) === m));
+  const rest = i => (i === internalIdx && left.find(x => x.internal)) || left.filter(x => !x.internal).shift() || left[0] || {};
+  const named = disp.map((d, i) => { let m = ided ? own(d) : guess(i); if (!m) { m = rest(i); left.splice(left.indexOf(m), left.indexOf(m) < 0 ? 0 : 1); } return { ...d, ...m, idx: i }; });
   const maxW = Math.max(...named.map(d => d.w));
   return `<div class="cs-screens">${named.map(d => {
     const scale = .55 + .45 * d.w / maxW; const name = [d.vendor, d.name || d.code].filter(Boolean).join(' ') || (d.internal ? t('Laptop screen') : t('Monitor'));

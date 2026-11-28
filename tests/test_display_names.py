@@ -100,6 +100,17 @@ displaysHTML().then(h => {
         self.assertEqual(out[0][0], 'BOE NE160QDM, 16"')
         self.assertEqual(out[1][0], 'HKC 24E4, 24"')
 
+    def test_a_display_whose_monitor_has_no_id_takes_the_one_left(self):
+        """WmiMonitorID may leave out the laptop panel's instance: the external monitor pairs by id and the panel, with
+        no id, is still the laptop screen with its name and size (it read "External monitor, Monitor")."""
+        mons = [{"vendor": "BOE", "name": "NE160QDM", "inches": 16, "internal": True},
+                {"vendor": "Samsung", "name": "S24F350", "inches": 23, "internal": False, "inst": SAMSUNG}]
+        disp = [{"w": 2560, "h": 1600, "hz": 165, "primary": True, "mons": []},
+                {"w": 1920, "h": 1080, "hz": 60, "primary": False, "mons": [SAMSUNG]}]
+        out = self.run_sheet(mons, disp)
+        self.assertEqual(out[0][0], 'BOE NE160QDM, 16"')
+        self.assertEqual(out[1][0], 'Samsung S24F350, 23"')
+
 
 if __name__ == "__main__":
     unittest.main()
