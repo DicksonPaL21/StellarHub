@@ -917,6 +917,7 @@
   "Check what it is": "Узнайте, что это",
   "Administrator": "Администратор",
   "Open": "Открыть",
+  "optimizer|Open": "Открыто",
   "to create the restore point and change services. Without it, those steps are skipped.": "чтобы создать точку восстановления и изменить службы. Без этого такие шаги пропускаются.",
   "Checking which programs have files open… {i} of {n}": "Проверка программ с открытыми файлами… {i} из {n}",
   "Reading {name}… {i} of {n} folders": "Чтение {name}… папок: {i} из {n}",

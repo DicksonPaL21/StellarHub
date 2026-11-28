@@ -523,7 +523,7 @@ def defender_running(mode):
     ("ejecución normal", "Modo pasivo", "No se está ejecutando"...): any mode counts except a passive or not running
     one, in the languages StellarHub speaks (a Spanish "Modo pasivo" used to count as on: only English was checked)."""
     low = str(mode or "").strip().lower()
-    return bool(low) and not re.search(r"pass?i[vf]|\bnot?\b|\bnon\b|\bpas\b|nicht|未|停止|無効|关闭|пассивн|не выполня", low)
+    return bool(low) and not re.search(r"pass?i[vf]|\bnot?\b|\bnon\b|\bpas\b|nicht|未|停止|無効|关闭|пассив|\bне\b|отключ|останов", low)
 
 
 def _pretty_title(t):
