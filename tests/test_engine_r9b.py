@@ -318,6 +318,89 @@ class BusyWaitFlagTests(unittest.TestCase):
         self.assertFalse(r["items"][0]["wait"])
 
 
+class AutopilotRestartTests(unittest.TestCase):
+    """start() right after stop() (a Windows shutdown that was called off): the scheduler runs again, with one checking
+    thread and one worker taking routines. No routine of the user's runs: the check and the run are stand-ins."""
+
+    def setUp(self):
+        import threading
+        from stellarhub.engine import autopilot as A
+        self.A = A
+        self.saved = (A._thread, A._worker_thread, A._stop, list(A._queue))
+        self.ticks, self.runs, self.release = [], [], threading.Event()
+        A._queue.clear()
+        A._thread, A._worker_thread, A._stop = None, None, threading.Event()
+        for p in (mock.patch.object(A, "_tick", lambda: self.ticks.append(1)),
+                  mock.patch.object(A, "restore_mute", lambda: None),
+                  mock.patch.object(A, "TICK", 0.05),
+                  mock.patch.object(A, "run", self.fake_run)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(self.restore)
+
+    def fake_run(self, job, rid, manual, routine, reason):
+        self.runs.append(rid)
+        if rid == "slow":
+            self.release.wait(10)
+        return {}
+
+    def restore(self):
+        A = self.A
+        A.stop()
+        self.release.set()
+        for t in (A._thread, A._worker_thread):
+            if t:
+                t.join(3)
+        A._thread, A._worker_thread, A._stop = self.saved[:3]
+        A._queue[:] = self.saved[3]
+
+    def alive(self, name):
+        import threading
+        return [t for t in threading.enumerate() if t.name == name and t.is_alive()]
+
+    def test_start_right_after_stop_runs_again(self):
+        import time
+        A = self.A
+        A.start()
+        A.stop()
+        A.start()                               # at once: the old threads may not have seen the stop yet
+        self.assertTrue(A.status()["running"])
+        self.assertFalse(A._stop.is_set())
+        n = len(self.ticks)
+        time.sleep(0.3)
+        self.assertGreater(len(self.ticks), n)  # it really checks again
+        self.assertEqual(len(self.alive("autopilot")), 1)
+        self.assertEqual(len(self.alive("autopilot-worker")), 1)
+        A.start()                               # a second start while running changes nothing
+        self.assertEqual(len(self.alive("autopilot")), 1)
+
+    def test_a_worker_busy_with_a_routine_never_takes_another_after_the_restart(self):
+        import time
+        A = self.A
+        A.start()
+        with A._lock:
+            A._queue.append(("slow", {}, True, "", 1))
+        for _ in range(100):
+            if self.runs:
+                break
+            time.sleep(0.02)
+        old_worker = A._worker_thread
+        A.stop()
+        A.start()
+        with A._lock:
+            A._queue.append(("next", {}, True, "", 1))
+        for _ in range(100):                     # the new worker takes it while the old one is still busy
+            if "next" in self.runs:
+                break
+            time.sleep(0.02)
+        self.assertEqual(self.runs, ["slow", "next"])
+        self.release.set()
+        old_worker.join(5)
+        self.assertFalse(old_worker.is_alive())  # it ended after its routine instead of taking another one
+        self.assertEqual(len(self.alive("autopilot-worker")), 1)
+        self.assertEqual(self.runs.count("next"), 1)
+
+
 class DgpuPowerStateTests(unittest.TestCase):
     def test_the_state_of_a_card_named_differently_by_device_manager(self):
         from stellarhub.engine import telemetry as t

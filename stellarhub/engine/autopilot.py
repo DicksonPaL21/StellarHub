@@ -55,6 +55,10 @@ CATCH_UP = 12 * 3600  # missed scheduled runs younger than this still run
 
 _lock = threading.RLock()
 _thread = None
+_worker_thread = None
+# The stop flag of the threads running now. start() after stop() gives the new threads a fresh one and leaves the old
+# ones their own (set) flag: they end when they can (the worker after the routine it is running), never take another
+# routine, and the new ones never see a flag that stop() set for the old ones.
 _stop = threading.Event()
 _running = set()          # routine ids running right now
 _queue = []               # (rid, routine, manual, reason)
@@ -1561,14 +1565,15 @@ def _enqueue(rid, routine, manual, reason):
     return True
 
 
-def _worker():
-    while not _stop.is_set():
+def _worker(stop=None):
+    stop = stop or _stop
+    while not stop.is_set():
         item = None
         with _lock:
-            if _queue:
+            if _queue and not stop.is_set():
                 item = _queue.pop(0)
         if not item:
-            _stop.wait(1)
+            stop.wait(1)
             continue
         rid, routine, manual, reason, _pr = item
         done = threading.Event()
@@ -1692,29 +1697,38 @@ def _weekly(st, nt, now):
     _say_notify(tc("autopilot", "Scheduled tasks this week"), _sep().join(_txt(x) for x in parts))
 
 
-def _loop():
-    while not _stop.is_set():
+def _loop(stop=None):
+    stop = stop or _stop
+    while not stop.is_set():
         try:
             _tick()
         except Exception as e:
             print("[autopilot]", e)
-        _stop.wait(TICK)
+        stop.wait(TICK)
 
 
-def start():
-    """Starts the scheduler once (safe to call many times)."""
-    global _thread
+def start(join=2.0):
+    """Starts the scheduler once (safe to call many times, also right after stop()). After a stop() the old checking
+    thread is given up to `join` seconds to end (outside the lock: its last check takes it); whether it has or not, the
+    new threads run on a fresh stop flag, so there is only ever one scheduler and one worker taking routines."""
+    global _thread, _worker_thread, _stop
+    old = _thread
+    if old is not None and old.is_alive() and _stop.is_set() and old is not threading.current_thread():
+        old.join(join)
     with _lock:
-        if _thread and _thread.is_alive():
+        if _thread and _thread.is_alive() and not _stop.is_set():
             return status()
-        _stop.clear()
+        if _stop.is_set():
+            _stop = threading.Event()  # the old threads keep the set one
+        stop = _stop
         try:
             restore_mute()      # a mute left over from a previous run (the app closed before it ended)
         except Exception as e:
             print("[autopilot]", e)
-        _thread = threading.Thread(target=_loop, daemon=True, name="autopilot")
+        _thread = threading.Thread(target=_loop, args=(stop,), daemon=True, name="autopilot")
         _thread.start()
-        threading.Thread(target=_worker, daemon=True, name="autopilot-worker").start()
+        _worker_thread = threading.Thread(target=_worker, args=(stop,), daemon=True, name="autopilot-worker")
+        _worker_thread.start()
     return status()
 
 
