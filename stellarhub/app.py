@@ -146,6 +146,20 @@ def main():
     except Exception as e:
         print("autopilot:", e)
 
+    # 3.0.0: Health over time, Profiles and the Weekly report. How they reach the windows and the tray (attach), their
+    # checks on the Scheduled Tasks loop (not in an isolated test copy: its scheduler does not run), and a profile left
+    # on by a crash or a quit undone before the window shows.
+    try:
+        from .engine import autopilot, health, profiles, weekly
+        hooks = api._feature_hooks()
+        for m in (health, profiles, weekly):
+            m.attach(**hooks)
+            if not ISOLATED:
+                autopilot.on_tick(m.tick)
+        profiles.restore_left_over()
+    except Exception as e:
+        print("features:", e)
+
     # freeze detector: if the window or the page stops answering, every thread's stack goes to the log once
     winmgr.watch_ui(window, lambda: max([s.busy_for() for s in list(api._senders.values())] or [0]))
     window.events.loaded += lambda: _phase("page loaded")

@@ -60,6 +60,13 @@ class EngineApi:
     def _tele_push(self, data):
         """Each telemetry sample goes to the main window (if visible) and to the widget (if open).
         Called from the sampler thread, never from the window thread."""
+        try:  # Health over time adds it to the current minute (O(1)); it never holds up the live data
+            from ..engine import health
+            health.feed(data)
+        except Exception as e:
+            if not getattr(self, "_feed_failed", False):
+                self._feed_failed = True
+                print("health feed:", e)
         payload = json.dumps(data)
         code = f"window.SH && SH.tele.push && SH.tele.push({payload})"
         targets = []

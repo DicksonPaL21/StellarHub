@@ -188,6 +188,11 @@ class MainWindowApi:
                 return True
             self._quit_started = True
         self._quitting = True
+        try:  # a profile that is on (Gaming, Quiet) puts everything back first (3.0.0)
+            from ..engine import profiles
+            profiles.restore()
+        except Exception as e:
+            print("[quit] profile:", e)
         if self._sampler:
             self._sampler.stop()
         try:

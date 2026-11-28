@@ -64,6 +64,10 @@ _running = set()          # routine ids running right now
 _queue = []               # (rid, routine, manual, reason)
 _notify = None            # set by attach(): function(title, text)
 _mute_timer = None
+# other parts of StellarHub that check something every TICK seconds on this thread (3.0.0: Health over time, Profiles,
+# the Weekly report; app.py registers them). They run while the app is open, also hidden in the tray, never in an
+# isolated test copy (the scheduler does not start there). Each must be quick: it holds this module's lock.
+_TICK_HOOKS = []
 
 
 # =============================================================== small helpers
@@ -136,6 +140,22 @@ def attach(notify=None):
     if notify:
         _notify = notify
     start()
+
+
+def on_tick(fn):
+    """Runs fn() at every check (every TICK s), right after a leftover notification mute is undone; an error in it is
+    logged and never stops the check. Registering the same function twice adds it once."""
+    if callable(fn) and fn not in _TICK_HOOKS:
+        _TICK_HOOKS.append(fn)
+    return fn
+
+
+def _run_tick_hooks():
+    for fn in list(_TICK_HOOKS):
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001  one feature's check must never stop the routines
+            print(f"[autopilot tick {getattr(fn, '__module__', '')}.{getattr(fn, '__name__', '')}]", e)
 
 
 def _say_notify(title, text):
@@ -1637,6 +1657,7 @@ def _tick():
 
 def _tick_locked():
     restore_mute()
+    _run_tick_hooks()
     s = _settings()
     routines = [r for r in (s.get("autopilotRoutines") or []) if isinstance(r, dict)]
     if s.get("autopilotSchema") not in (None, 2):

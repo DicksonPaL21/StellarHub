@@ -176,5 +176,163 @@ class InterfaceSettings(unittest.TestCase):
         self.assertEqual(out, ["dark", "#FF7A66", "undefined"])   # dark until WP1, as in 2.x
 
 
+class EngineStubs(unittest.TestCase):
+    """The frozen contracts: names the UI may call, and safe answers until each package writes the bodies."""
+
+    def test_exports_and_jobs(self):
+        from stellarhub import engine as E
+        from stellarhub.engine import health, profiles, weekly
+        self.assertEqual(health.EXPORTS, {"summary", "alert", "ack", "clear", "status"})
+        self.assertEqual(health.JOBS, set())
+        self.assertEqual(profiles.EXPORTS, {"state", "candidates", "restore"})
+        self.assertEqual(profiles.JOBS, {"apply"})
+        self.assertEqual(weekly.EXPORTS, {"latest", "dismiss", "preview"})
+        self.assertEqual(weekly.JOBS, set())
+        for mod, fns in (("health", health.EXPORTS), ("profiles", profiles.EXPORTS), ("weekly", weekly.EXPORTS)):
+            for fn in fns:
+                json.dumps(E.resolve(mod, fn, "call")())             # callable from SH.engine, JSON answers
+        self.assertIs(E.resolve("profiles", "apply", "job"), profiles.apply)
+        for mod, fn in (("health", "feed"), ("health", "tick"), ("health", "headline"), ("profiles", "active"),
+                        ("profiles", "restore_left_over"), ("weekly", "tick"), ("health", "attach"), ("profiles", "apply")):
+            with self.assertRaises(PermissionError):                 # the app's own hooks are not the UI's
+                E.resolve(mod, fn, "call")
+
+    def test_safe_answers(self):
+        from stellarhub.engine import health, profiles, weekly
+        self.assertEqual(health.summary(), {"days": 0, "since": None, "range": "30d", "rows": [], "alert": None})
+        self.assertEqual(health.summary("1y")["range"], "1y")
+        self.assertEqual(health.summary("forever")["range"], "30d")
+        self.assertIsNone(health.alert())
+        self.assertIsNone(health.headline(7))
+        self.assertFalse(health.ack("D1"))
+        self.assertTrue(health.clear())
+        with mock.patch.object(settings, "read", return_value={"healthHistory": False}):
+            self.assertEqual(health.status(), {"enabled": False, "days": 0, "bytes": 0})
+        self.assertIsNone(health.feed({"cpu": 12}))
+        self.assertIsNone(health.tick())
+        self.assertEqual(profiles.active(), "normal")
+        self.assertFalse(profiles.calm())
+        self.assertEqual(profiles.state()["active"], "normal")
+        self.assertEqual(profiles.candidates(), [])
+        self.assertEqual(profiles.restore(), {"ok": True, "active": "normal", "steps": []})
+        self.assertEqual(profiles.restore(), profiles.restore())     # again and again: nothing to put back
+        self.assertIsNone(profiles.restore_left_over())
+        self.assertEqual(profiles.apply(None, "gaming")["active"], "normal")   # nothing changes before WP3
+        with self.assertRaises(ValueError):
+            profiles.apply(None, "turbo")
+        self.assertIsNone(weekly.latest())
+        self.assertIsNone(weekly.preview())
+        self.assertFalse(weekly.dismiss("2026-W48"))
+        with mock.patch.object(settings, "read", return_value={"autopilotNotify": {"weekly": False}}):
+            self.assertFalse(weekly.enabled())
+
+    def test_attach_keeps_the_hooks(self):
+        from stellarhub.engine import health, profiles, weekly
+        for m in (health, profiles, weekly):
+            with mock.patch.dict(m._hooks, clear=True):
+                m.attach(emit=print, notify=None, is_shown=bool, open_sheet=None)
+                self.assertIs(m._hooks["emit"], print)
+
+    def test_scheduled_tasks_tick_runs_the_hooks(self):
+        from stellarhub.engine import autopilot
+        ran = []
+
+        def bad():
+            ran.append("bad")
+            raise RuntimeError("boom")
+
+        def good():
+            ran.append("good")
+        with mock.patch.object(autopilot, "_TICK_HOOKS", []), \
+                mock.patch.object(autopilot, "restore_mute", side_effect=lambda: ran.append("mute")), \
+                mock.patch.object(autopilot, "_settings", return_value={"autopilotSchema": 99}):
+            autopilot.on_tick(bad)
+            autopilot.on_tick(good)
+            autopilot.on_tick(good)                                    # once
+            autopilot.on_tick("not callable")
+            autopilot._tick_locked()
+            self.assertEqual(autopilot._TICK_HOOKS, [bad, good])
+        self.assertEqual(ran, ["mute", "bad", "good"])                 # after the mute is undone; an error stops nothing
+
+    def test_quit_and_session_end_restore_the_profile_first(self):
+        from stellarhub import startup
+        from stellarhub.api.main_window import MainWindowApi
+        from stellarhub.engine import autopilot, profiles
+
+        class W(MainWindowApi):
+            def __init__(self):
+                self._quitting = False
+        order = []
+        w = W()
+        w._sampler = mock.Mock(stop=lambda: order.append("sampler"))
+        w._panel = None
+        w._tray = None
+        w._visible = False
+        w.widget_close = mock.Mock()
+        w._window = mock.Mock()
+        with mock.patch.object(profiles, "restore", side_effect=lambda: order.append("restore")), \
+                mock.patch.object(autopilot, "stop", side_effect=lambda: order.append("autopilot")):
+            self.assertTrue(w.quit(True))
+        self.assertEqual(order[:2], ["restore", "sampler"])
+        order.clear()
+        with mock.patch.object(profiles, "restore", side_effect=lambda: order.append("restore")), \
+                mock.patch.object(autopilot, "stop", side_effect=lambda: order.append("autopilot")):
+            startup.session_ending(W(), after=60).cancel()
+        self.assertEqual(order, ["restore", "autopilot"])
+        with mock.patch.object(profiles, "restore", side_effect=OSError("held")), mock.patch.object(autopilot, "stop") as stop:
+            startup.session_ending(W(), after=60).cancel()            # a failure there never stops the session end
+        stop.assert_called_once()
+
+    def test_every_telemetry_sample_feeds_the_health_history(self):
+        from stellarhub.api.engine_api import EngineApi
+        from stellarhub.engine import health
+
+        class A(EngineApi):
+            _visible = False
+            _minimized = False
+            _widget = None
+            _panel = None
+            _window = None
+        a = A()
+        with mock.patch.object(health, "feed") as feed:
+            a._tele_push({"cpu": 7})
+        feed.assert_called_once_with({"cpu": 7})
+        with mock.patch.object(health, "feed", side_effect=ValueError("x")):
+            a._tele_push({"cpu": 7})                                   # never holds up the live data
+            a._tele_push({"cpu": 8})
+
+    def test_feature_hooks(self):
+        from stellarhub.api import Api
+        api = Api()
+        api._window, api._widget = "main", "widget"
+        sent = []
+        api._js = lambda code, target=None, lossy=False: sent.append((target, code))
+        api._tray = mock.Mock()
+        api.show_main = mock.Mock()
+        h = api._feature_hooks()
+        self.assertEqual(set(h), {"emit", "notify", "is_shown", "open_sheet"})
+        h["emit"]("profile", {"active": "gaming"})
+        code = 'window.SH && SH.emit && SH.emit("profile", {"active": "gaming"})'
+        self.assertEqual(sent, [("main", code), ("widget", code)])        # every open window (no tray panel yet)
+        cb = object()
+        h["notify"]("6 apps updated", "Your week with StellarHub", on_click=cb)
+        api._tray.notify.assert_called_once_with("6 apps updated", "Your week with StellarHub", on_click=cb)
+        sent.clear()
+        h["open_sheet"]("weekly")
+        api.show_main.assert_called_once()
+        self.assertEqual(sent, [(None, "window.SH && SH.emit && SH.emit('opensheet', {\"kind\": \"weekly\"})")])
+        api._visible, api._minimized = True, True
+        self.assertFalse(h["is_shown"]())
+        api._minimized = False
+        self.assertTrue(h["is_shown"]())
+
+    def test_the_app_attaches_them(self):
+        with open(os.path.join(ROOT, "stellarhub", "app.py"), encoding="utf-8") as fh:
+            app = fh.read()
+        self.assertIn("for m in (health, profiles, weekly):\n            m.attach(**hooks)\n            if not ISOLATED:\n"
+                      "                autopilot.on_tick(m.tick)\n        profiles.restore_left_over()", app)
+        self.assertLess(app.index("profiles.restore_left_over()"), app.index("webview.start("))   # before the window shows
+
+
 if __name__ == "__main__":
     unittest.main()

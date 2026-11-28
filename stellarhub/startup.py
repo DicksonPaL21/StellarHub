@@ -431,6 +431,11 @@ def session_ending(api, after=SESSION_END_CANCELLED_AFTER):
     """SessionEnding (on .NET's SystemEvents thread: returns at once). Every close goes through from now on and the
     Autopilot stops; a timer undoes both if this process is still running a minute later (session_end_cancelled)."""
     api._quitting = True
+    try:  # a profile that is on puts everything back before Windows ends the session (3.0.0)
+        from .engine import profiles
+        profiles.restore()
+    except Exception as e:
+        print("[session] profile:", e)
     gen = api._session_end_gen = getattr(api, "_session_end_gen", 0) + 1
     was_on = _autopilot_alive()
     try:

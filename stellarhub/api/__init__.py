@@ -2,6 +2,7 @@
 
 The methods live in one mixin per area (settings, main window, widget, tray panel, engine and telemetry); this class
 holds the state they share (the windows, the tray, the sampler) and the way to talk to the UI without waiting."""
+import json
 import threading
 import time
 
@@ -99,6 +100,33 @@ class Api(SettingsApi, MainWindowApi, WidgetApi, TrayPanelApi, EngineApi):
             if sd is None:
                 sd = self._senders[w] = Sender(w)
         sd.put(code, lossy)
+
+    def _emit_all(self, event, data=None):
+        """SH.emit(event, data) in every window that is open (main window, widget, tray panel), without waiting: what
+        the engine tells the whole interface (3.0.0: 'profile', 'weekly')."""
+        code = f"window.SH && SH.emit && SH.emit({json.dumps(str(event))}, {json.dumps(data)})"
+        for w in (self._window, self._widget, self._panel):
+            if w is not None:
+                self._js(code, w)
+
+    def _feature_hooks(self):
+        """How Health over time, Profiles and the Weekly report (engine/health.py, profiles.py, weekly.py) reach the user:
+        their attach(**hooks). emit(event, data) to every window; notify(text, title, on_click) a Windows notification
+        from the tray icon (on_click: what a click on it does); is_shown() whether the main window is on screen;
+        open_sheet(kind) shows the window and asks the page for that sheet (SH.emit('opensheet', {kind}))."""
+        def notify(text, title="StellarHub", on_click=None):
+            if self._tray is not None:
+                self._tray.notify(text, title, on_click=on_click)
+
+        def open_sheet(kind):
+            try:
+                self.show_main()
+            except Exception as e:
+                print("open_sheet:", e)
+            self._js(f"window.SH && SH.emit && SH.emit('opensheet', {json.dumps({'kind': str(kind)})})")
+
+        return {"emit": self._emit_all, "notify": notify, "is_shown": lambda: bool(self._visible and not self._minimized),
+                "open_sheet": open_sheet}
 
     def _sender_drop(self, w):
         with self._lock:
