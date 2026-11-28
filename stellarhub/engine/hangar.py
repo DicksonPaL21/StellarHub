@@ -529,12 +529,14 @@ def _install_one(job, it, opts, report):
         # Windows installs one MSI at a time: while Program Updater (up to three at once) or Windows Update installs
         # something, an installer here is refused ("another installation is running"); it waits its turn, like there
         for k in range(U._BUSY_TRIES):
+            if k:
+                report("down", 0, wait=False)  # its turn: the row no longer says it is waiting
             code, out = run(c, on_text, job=job, timeout=3600, **kw)
             if job.cancelled or not U._install_busy(code, out) or k == U._BUSY_TRIES - 1:
                 return code, out
             job.log(f"Another installation is running: trying again in {U._BUSY_WAIT} s")
             state["phase"] = "down"
-            report("down", 0)
+            report("down", 0, wait=True)  # the row says it waits for the other installation
             for _ in range(U._BUSY_WAIT * 2):
                 if job.cancelled:
                     return code, out
@@ -590,8 +592,10 @@ def install(job, items, opts=None):
             break
         cur = states[i]
 
-        def report(phase, p, mb=None, note=False, quiet=None, cur=cur, i=i, it=it):
+        def report(phase, p, mb=None, note=False, quiet=None, wait=None, cur=cur, i=i, it=it):
             cur["st"], cur["p"] = phase, max(0, min(1, p))
+            if wait is not None:  # True while it waits for another installation to finish (st stays "down")
+                cur["wait"] = wait
             if note is not False:  # None clears it
                 cur["note"], cur["quiet"] = note, round(quiet or 0)
             if mb:
@@ -604,6 +608,8 @@ def install(job, items, opts=None):
         except Exception as e:
             st, msg, extra = "fail", str(e)[:160], {}
         cur["st"], cur["msg"], cur["note"] = st, msg, None
+        if cur.get("wait"):
+            cur["wait"] = False  # ended (cancelled while waiting, or out of tries)
         if extra.get("info"):
             cur["info"] = extra["info"]   # the codes, the installer's log and what can be done (the row's Details)
         if extra.get("mb"):

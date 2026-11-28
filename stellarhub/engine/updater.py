@@ -795,6 +795,8 @@ def _winget_upgrade(job, it, report):
     # Program Updater runs several of these at once: Windows installs one MSI at a time and refuses the others
     # ("another installation is running"), so a refused one waits for its turn and runs again
     for attempt in range(_BUSY_TRIES):
+        if attempt:
+            report("down", 0, mb=state["mb"], wait=False)  # its turn: the row no longer says it is waiting
         code, out = _stream(cmd, on_text, job=job, timeout=3600)
         if job.cancelled:
             return "cancel", tr("Cancelled")
@@ -802,7 +804,7 @@ def _winget_upgrade(job, it, report):
             break
         job.log(f"Another installation is running: trying again in {_BUSY_WAIT} s")
         state.update(phase="down", p=0.0)
-        report("down", 0, mb=state["mb"])
+        report("down", 0, mb=state["mb"], wait=True)  # the row says it waits for the other installation
         for _ in range(_BUSY_WAIT * 2):
             if job.cancelled:
                 return "cancel", tr("Cancelled")
@@ -898,8 +900,10 @@ def install(job, items):
             break
         cur = states[i]
 
-        def report(phase, p, mb=None, cur=cur, i=i):
+        def report(phase, p, mb=None, wait=None, cur=cur, i=i):
             cur["st"], cur["p"] = phase, max(0, min(1, p))
+            if wait is not None:  # True while it waits for another installation to finish (st stays "down")
+                cur["wait"] = wait
             if mb:
                 cur["mb"] = mb
             done = sum(1 for s in states if s["st"] in ("done", "fail", "admin", "cancel"))
@@ -912,6 +916,8 @@ def install(job, items):
         except Exception as e:
             r = ("fail", str(e)[:160])
         cur["st"], cur["msg"] = r[0], r[1]
+        if cur.get("wait"):
+            cur["wait"] = False  # ended (cancelled while waiting, or out of tries)
         if len(r) > 3 and r[3]:
             cur["info"] = r[3]   # the codes, the installer's log and what can be done (the row's Details)
         if len(r) > 2 and r[2]:

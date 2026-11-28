@@ -250,6 +250,74 @@ class HwinfoHeaderTests(unittest.TestCase):
         self.assertEqual(asked, [44])
 
 
+class BusyWaitFlagTests(unittest.TestCase):
+    """While an update or install waits for another installation to finish, its row says so: items[i]["wait"] is
+    True (st stays "down") and goes back to False when it runs again or ends. Nothing runs: winget is mocked."""
+
+    class Job:
+        cancelled = False
+
+        def __init__(self):
+            self.data, self.seen = {}, []
+
+        def progress(self, pct=None, text=None, force=False, **data):
+            self.data.update(data)
+            if "items" in data:
+                self.seen.append([dict(s) for s in data["items"]])
+
+        def log(self, line):
+            pass
+
+        def check(self):
+            pass
+
+    def test_program_updater(self):
+        from stellarhub.engine import updater as u
+        job, at_run = self.Job(), []
+        codes = iter([0x8A150102, 0x8A150102, 0])
+
+        def stream(*a, **k):
+            at_run.append(job.data["items"][0].get("wait"))
+            return next(codes), ""
+        with mock.patch.object(u, "_exe", return_value="winget.exe"), mock.patch.object(u, "_stream", stream), \
+                mock.patch.object(u, "_BUSY_WAIT", 0):
+            r = u.install(job, [{"kind": "winget", "wid": "Foo.Bar", "name": "Foo"}])
+        self.assertEqual(r["items"][0]["st"], "done")
+        self.assertEqual(at_run, [None, False, False])         # never marked waiting while winget runs
+        waits = [s[0] for s in job.seen if s[0].get("wait")]
+        self.assertEqual(len(waits), 2)                          # once per busy answer
+        self.assertTrue(all(s["st"] == "down" for s in waits))
+        self.assertFalse(r["items"][0]["wait"])
+
+    def test_program_updater_out_of_tries_ends_not_waiting(self):
+        from stellarhub.engine import updater as u
+        job = self.Job()
+        with mock.patch.object(u, "_exe", return_value="winget.exe"), \
+                mock.patch.object(u, "_stream", return_value=(0x8A150102, "")), mock.patch.object(u, "_BUSY_WAIT", 0):
+            r = u.install(job, [{"kind": "winget", "wid": "Foo.Bar", "name": "Foo"}])
+        self.assertEqual(r["items"][0]["st"], "fail")
+        self.assertFalse(r["items"][0].get("wait"))
+
+    def test_app_hangar(self):
+        from stellarhub.engine import hangar as h, updater as u
+        job, at_run = self.Job(), []
+        codes = iter([0x8A150102, 0])
+
+        def run(cmd, on_text=None, job=None, timeout=None):
+            at_run.append(job.data["items"][0].get("wait"))
+            return next(codes), ""
+        old = h.RUNNER
+        h.RUNNER = run
+        self.addCleanup(setattr, h, "RUNNER", old)
+        with mock.patch.object(u, "_BUSY_WAIT", 0), mock.patch.object(h, "_history_add", lambda *a: None):
+            r = h.install(job, [{"id": "Wait.App", "name": "Wait"}], {})
+        self.assertEqual(r["items"][0]["st"], "done")
+        self.assertEqual(at_run, [None, False])
+        waits = [s[0] for s in job.seen if s[0].get("wait")]
+        self.assertTrue(waits and all(s["st"] == "down" for s in waits))
+        self.assertFalse(r["items"][0]["wait"])
+
+
 class DgpuPowerStateTests(unittest.TestCase):
     def test_the_state_of_a_card_named_differently_by_device_manager(self):
         from stellarhub.engine import telemetry as t
