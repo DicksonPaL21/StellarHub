@@ -901,13 +901,18 @@ def install(job, items):
         cur = states[i]
 
         def report(phase, p, mb=None, wait=None, cur=cur, i=i):
+            # a new phase or the start / end of a busy wait is always sent: the 0.1 s throttle dropped them (the
+            # "Waiting for another installation" line never showed, and an installer that prints nothing more kept
+            # saying "Downloading" until it ended)
+            turn = phase != cur["st"] or (wait is not None and bool(wait) != bool(cur.get("wait")))
             cur["st"], cur["p"] = phase, max(0, min(1, p))
             if wait is not None:  # True while it waits for another installation to finish (st stays "down")
                 cur["wait"] = wait
             if mb:
                 cur["mb"] = mb
             done = sum(1 for s in states if s["st"] in ("done", "fail", "admin", "cancel"))
-            job.progress((done + (cur["p"] * .8 if phase == "down" else .9)) / len(states), it.get("name", ""), cur=i, items=states)
+            job.progress((done + (cur["p"] * .8 if phase == "down" else .9)) / len(states), it.get("name", ""),
+                         force=turn, cur=i, items=states)
         report("down", 0)
         try:
             k = it.get("kind")

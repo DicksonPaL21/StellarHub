@@ -593,6 +593,10 @@ def install(job, items, opts=None):
         cur = states[i]
 
         def report(phase, p, mb=None, note=False, quiet=None, wait=None, cur=cur, i=i, it=it):
+            # a new phase, the start / end of a busy wait and a new note are always sent: the 0.1 s throttle dropped
+            # them (the "Waiting for another installation" line never showed; "Installing" could stay "Downloading")
+            turn = (phase != cur["st"] or (wait is not None and bool(wait) != bool(cur.get("wait")))
+                    or (note is not False and note != cur.get("note")))
             cur["st"], cur["p"] = phase, max(0, min(1, p))
             if wait is not None:  # True while it waits for another installation to finish (st stays "down")
                 cur["wait"] = wait
@@ -601,7 +605,8 @@ def install(job, items, opts=None):
             if mb:
                 cur["mb"] = round(mb, 1)
             done = sum(1 for s in states if s["st"] in ("done", "skip", "fail", "cancel"))
-            job.progress((done + (cur["p"] * .8 if phase == "down" else .9)) / len(states), it.get("name") or it["id"], cur=i, items=states)
+            job.progress((done + (cur["p"] * .8 if phase == "down" else .9)) / len(states), it.get("name") or it["id"],
+                         force=turn, cur=i, items=states)
         report("down", 0)
         try:
             st, msg, extra = _install_one(job, it, opts, report)

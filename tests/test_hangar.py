@@ -239,6 +239,24 @@ class Queue(TempData):
         self.assertEqual(sum(1 for c in calls if "Never.App" in c), U._BUSY_TRIES)  # then it says why
         self.assertEqual(r["items"][1]["msg"], tr("Another installation is running. Try again when it finishes."))
 
+    def test_the_wait_and_the_install_phase_reach_the_ui(self):
+        """jobs.Job sends progress at most every 0.1 s: the start and end of a busy wait and the switch to installing
+        must still be sent (they were dropped, so "Waiting for another installation" never showed)."""
+        from unittest import mock
+        from stellarhub.engine import jobs, updater as U
+        sent = []
+        self.addCleanup(jobs.set_emitter, jobs._emit)
+        jobs.set_emitter(lambda ev, m: sent.append([dict(s) for s in m["data"].get("items", [])]))
+        self.fake({"Wait.App": [(0x8A150102, ["  ██  1.0 MB / 2.0 MB", "Another installation is already in progress."]),
+                                (0, ["  ████  2.0 MB / 2.0 MB", "Starting package install...", "Successfully installed"])]})
+        with mock.patch.object(U, "_BUSY_WAIT", 0):
+            r = h.install(jobs.Job("t"), [{"id": "Wait.App", "name": "Wait"}], {})
+        self.assertEqual(r["items"][0]["st"], "done")
+        seen = [(s[0]["st"], bool(s[0].get("wait"))) for s in sent if s]
+        self.assertIn(("down", True), seen)
+        self.assertIn(("inst", False), seen)
+        self.assertLess(seen.index(("down", True)), seen.index(("inst", False)))
+
     def test_cancel_stops_the_queue(self):
         def run(cmd, on_text=None, job=None, timeout=None):
             job.cancelled = True

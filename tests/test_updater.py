@@ -146,6 +146,31 @@ class WingetBusy(unittest.TestCase):
     def test_gives_up_after_the_last_try(self):
         self.assertEqual(self.upgrade([0x8A150102] * u._BUSY_TRIES), ("fail", u._BUSY_TRIES))
 
+    def test_the_wait_and_the_install_phase_reach_the_ui(self):
+        """jobs.Job sends progress at most every 0.1 s: the start and end of a busy wait and the switch to installing
+        must still be sent (they were dropped, so the row never said "Waiting for another installation to finish")."""
+        from unittest import mock
+        from stellarhub.engine import jobs
+        sent = []
+        self.addCleanup(jobs.set_emitter, jobs._emit)
+        jobs.set_emitter(lambda ev, m: sent.append([dict(s) for s in m["data"].get("items", [])]))
+        runs = iter([(0x8A150102, ["  ██  1.0 MB / 2.0 MB", "Another installation is already in progress."]),
+                     (0, ["  ████  2.0 MB / 2.0 MB", "Starting package install...", "Successfully installed"])])
+
+        def stream(cmd, on_text=None, job=None, **k):
+            code, lines = next(runs)
+            for ln in lines:
+                on_text(ln)
+            return code, "\n".join(lines)
+        with mock.patch.object(u, "_exe", return_value="winget.exe"), mock.patch.object(u, "_stream", side_effect=stream), \
+                mock.patch.object(u, "_BUSY_WAIT", 0):
+            r = u.install(jobs.Job("t"), [{"kind": "winget", "wid": "Foo.Bar", "name": "Foo"}])
+        self.assertEqual(r["items"][0]["st"], "done")
+        seen = [(s[0]["st"], bool(s[0].get("wait"))) for s in sent if s]
+        self.assertIn(("down", True), seen)
+        self.assertIn(("inst", False), seen)
+        self.assertLess(seen.index(("down", True)), seen.index(("inst", False)))
+
     def test_the_installers_own_busy_code_is_retried_too(self):
         # an installer whose manifest does not map MSI's 1618: winget says it failed and passes the code on
         self.assertEqual(self.upgrade([0x8A150006, 0x8A150006, 0], "Installer failed with exit code: 1618"), ("done", 3))
