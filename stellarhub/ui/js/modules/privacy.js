@@ -337,7 +337,8 @@ async function undo(r, area) {
     SH.toast(t('Undone.')); return;
   }
   try { const u = await eng('undo', r.backup); if (u.tracking) setData('tracking', u.tracking); else if (area || u.area) load(area || u.area); SH.toast(t('Undone: {what}', { what: u.label || '' })); }
-  catch (e) { SH.toast(e.message, { kind: 'error' }); }
+  /* needs administrator mode: eng() already opened the administrator prompt, which says it (no error toast under it) */
+  catch (e) { if (e.needAdmin) return false; SH.toast(e.message, { kind: 'error' }); }
 }
 /* Undo only for a change that has a backup to go back to */
 const undoToast = (label, r, area) => SH.toast(label, r && r.backup ? { kind: 'success', action: { label: t('Undo'), sound: 'undo', run: () => undo(r, area) } } : { kind: 'success' });
@@ -516,7 +517,7 @@ async function runPlan() {
   } finally { planRun = null; }
   ovMode = 'list'; paintOverview(true);
   if (done.length) {
-    SH.toast(done.length === 1 ? t('1 change applied.') : t('{n} changes applied.', { n: done.length }), { kind: 'success', action: { label: t('Undo'), sound: 'undo', run: async () => { for (const [r, a] of done.reverse()) await undo(r, a); } } });
+    SH.toast(done.length === 1 ? t('1 change applied.') : t('{n} changes applied.', { n: done.length }), { kind: 'success', action: { label: t('Undo'), sound: 'undo', run: async () => { for (const [r, a] of done.reverse()) if (await undo(r, a) === false) break; /* one administrator prompt, not one per change */ } } });
     logAct(t('Privacy fixes applied'), { sub: done.map(([r]) => r.label).join(', '), ic: 'privacy', go: 'privacy', tab: 'overview' });
   }
 }
