@@ -176,14 +176,28 @@ class FalsePositives(unittest.TestCase):
 
 
 class RegistryFix(Tmp):
-    def fix(self, ids, **patches):
+    def fix(self, ids, broken=True, **patches):
         d = {"read_value_full": lambda ref: (b"\x01\x02", winreg.REG_BINARY), "delete_value": mock.DEFAULT,
              "export_key": lambda ref, f: open(f, "w").close() or True, "delete_tree": mock.DEFAULT}
         d.update(patches)
         ctx = [mock.patch.object(registry, k, **({"side_effect": v} if callable(v) else {})) for k, v in d.items()]
+        # the entries of these tests are stand-ins: they are as broken as the scan said, unless a test says otherwise
+        ctx.append(mock.patch.object(O, "_still_broken", return_value=broken))
         mocks = [c.start() for c in ctx]
         self.addCleanup(lambda: [c.stop() for c in ctx])
         return O.registry_fix(Job(), ids), dict(zip(d, mocks))
+
+    def test_an_entry_that_works_again_is_left_alone(self):
+        """The fix runs after the scan: an entry whose program was reinstalled (or whose drive is back) works again
+        and is neither deleted nor backed up."""
+        ref = RegRef("HKLM", r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run", V64, "Old Tool")
+        r, m = self.fix([ref.to_str()], broken=False)
+        self.assertEqual(r["fixed"], 0)
+        self.assertIn("works again", r["failed"][0])
+        m["delete_value"].assert_not_called()
+        m["delete_tree"].assert_not_called()
+
+
 
     def test_single_value_is_saved_and_restored_exactly(self):
         run = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Run"
@@ -271,6 +285,64 @@ class RegistryFix(Tmp):
         ref = RegRef("HKCU", r"Software\Policies\Microsoft\Windows\Explorer", 0)
         with mock.patch.object(O, "_admin", return_value=False):
             self.assertEqual(O.registry_fix(Job(), [ref.to_str()]), {"needAdmin": True})
+
+
+class StillBroken(unittest.TestCase):
+    """registry_fix asks again, right before deleting, whether each entry is still broken, the way the scan judged it.
+    The registry is an in-memory stand-in here."""
+
+    CV = r"SOFTWARE\Microsoft\Windows\CurrentVersion"
+
+    def judge(self, ref, values, missing, keys=(), subkeys=()):
+        def get_value(root, path, name, view=0, default=None):
+            return values.get((path.lower(), (name or "").lower()), default)
+        with mock.patch.object(registry, "get_value", get_value), \
+                mock.patch.object(registry, "key_exists", lambda r: r.path.lower() in {k.lower() for k in keys}), \
+                mock.patch.object(registry, "subkeys", lambda root, path, view=0: list(subkeys)), \
+                mock.patch.object(O, "_definitely_missing", lambda p, view=0, expand=True: any(x in str(p) for x in missing)), \
+                mock.patch.object(O, "_inbox_app_path", return_value=False):
+            return O._still_broken(ref)
+
+    def test_each_kind_of_entry(self):
+        run = RegRef("HKCU", self.CV + r"\Run", 0, "Tool")
+        vals = {((self.CV + r"\Run").lower(), "tool"): r'"C:\Gone\tool.exe" /tray'}
+        self.assertTrue(self.judge(run, vals, ["Gone"]))
+        self.assertFalse(self.judge(run, vals, []))                      # the program is back
+        self.assertFalse(self.judge(run, {}, ["Gone"]))                  # the value went
+        un = RegRef("HKLM", self.CV + r"\Uninstall\Foo", V64)
+        up = (self.CV + r"\Uninstall\Foo").lower()
+        vals = {(up, "uninstallstring"): r"C:\Gone\unins000.exe", (up, "displayname"): "Foo"}
+        self.assertTrue(self.judge(un, vals, ["Gone"]))
+        self.assertFalse(self.judge(un, vals, []))
+        self.assertFalse(self.judge(un, {**vals, (up, "installlocation"): r"C:\Here"}, ["Gone"]))
+        self.assertFalse(self.judge(un, {**vals, (up, "systemcomponent"): 1}, ["Gone"]))
+        ap = RegRef("HKLM", self.CV + r"\App Paths\foo.exe", V64)
+        vals = {((self.CV + r"\App Paths\foo.exe").lower(), ""): r"C:\Gone\foo.exe"}
+        self.assertTrue(self.judge(ap, vals, ["Gone"]))
+        self.assertFalse(self.judge(ap, vals, []))
+        sd = RegRef("HKLM", self.CV + r"\SharedDLLs", V64, r"C:\Gone\x.dll")
+        self.assertTrue(self.judge(sd, {}, ["Gone"]))
+        self.assertFalse(self.judge(sd, {}, []))
+        cm = RegRef("HKCU", r"Software\Classes\*\shellex\ContextMenuHandlers\FooMenu")
+        vals = {(r"software\classes\*\shellex\contextmenuhandlers\foomenu", ""): "{11111111-2222-3333-4444-555555555555}",
+                (r"software\classes\clsid\{11111111-2222-3333-4444-555555555555}\inprocserver32", ""): r"C:\Gone\menu.dll"}
+        self.assertTrue(self.judge(cm, vals, ["Gone"]))
+        self.assertFalse(self.judge(cm, vals, []))
+        ext = RegRef("HKCU", r"Software\Classes\.foo")
+        vals = {(r"software\classes\.foo", ""): "Foo.Document"}
+        self.assertTrue(self.judge(ext, vals, []))
+        self.assertFalse(self.judge(ext, vals, [], keys=[r"Software\Classes\Foo.Document"]))   # reinstalled
+        self.assertFalse(self.judge(ext, vals, [], subkeys=["OpenWithProgids"]))
+        cls = RegRef("HKCU", r"Software\Classes\Foo.Document")
+        vals = {(r"software\classes\foo.document\shell\open\command", ""): r'"C:\Gone\foo.exe" "%1"'}
+        self.assertTrue(self.judge(cls, vals, ["Gone"]))
+        self.assertFalse(self.judge(cls, vals, []))
+
+    def test_anything_else_is_not_broken(self):
+        for ref in (RegRef("HKCU", r"Software\Vendor\Settings"), RegRef("HKCU", r"Software\Vendor", 0, "x"),
+                    RegRef("HKLM", self.CV + r"\Uninstall"), RegRef("HKCU", r"Software\Classes")):
+            with self.subTest(ref=ref):
+                self.assertFalse(self.judge(ref, {}, ["C:"]))
 
 
 class Services(Tmp):

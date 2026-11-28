@@ -906,6 +906,64 @@ def _abs_missing(cmd, view=0):
     return exe
 
 
+_CVER = r"software\microsoft\windows\currentversion"
+
+
+def _menu_dll(root, key, h):
+    """The DLL a context-menu handler key names (through its CLSID), and the registry view it was found in."""
+    clsid = registry.get_value(root, key, "") or (h if h.startswith("{") else "")
+    if not clsid or not str(clsid).startswith("{"):
+        return None, 0
+    HK, cu = winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER
+    for vroot, vbase, vview in ((HK, r"SOFTWARE\Classes", V64), (cu, r"Software\Classes", 0), (HK, r"SOFTWARE\Classes", V32)):
+        dll = registry.get_value(vroot, f"{vbase}\\CLSID\\{clsid}\\InprocServer32", "", vview)
+        if dll:
+            return dll, vview
+    return None, 0
+
+
+def _still_broken(ref):
+    """Whether an entry registry_scan offered is still broken right now, judged the same way. The fix runs later than
+    the scan (minutes, days): the program may have been reinstalled or its drive plugged in again, and an entry that
+    works again must not be deleted. Anything that is not one of the scan's kinds of entry is not broken."""
+    v, root = ref.view, ref.root
+    p = ref.path.lower()
+    if ref.value is not None:
+        if p == _CVER + r"\run":
+            data = registry.get_value(root, ref.path, ref.value, v)
+            return data is not None and bool(_abs_missing(str(data), v))
+        if p == _CVER + r"\shareddlls" and ref.hive == "HKLM":
+            return _definitely_missing(ref.value, v, expand=False)
+        return False
+    parent, _, sub = ref.path.rpartition("\\")
+    lp = parent.lower()
+    if lp == _CVER + r"\uninstall":
+        us = registry.get_value(root, ref.path, "UninstallString", v)
+        name = registry.get_value(root, ref.path, "DisplayName", v)
+        if not us or not name or registry.get_value(root, ref.path, "SystemComponent", v) == 1:
+            return False
+        loc = registry.get_value(root, ref.path, "InstallLocation", v)
+        return bool(_abs_missing(str(us), v)) and not (loc and _exists(str(loc), v))
+    if lp == _CVER + r"\app paths":
+        d = registry.get_value(root, ref.path, "", v)
+        if not d or _inbox_app_path(sub, os.path.expandvars(str(d).strip().strip('"'))):
+            return False
+        return _definitely_missing(str(d), v)
+    if lp.endswith(r"\shellex\contextmenuhandlers"):
+        dll, dview = _menu_dll(root, ref.path, sub)
+        return bool(dll) and _definitely_missing(str(dll), dview)
+    if ref.hive == "HKCU" and lp == r"software\classes" and sub:
+        cu, cls = winreg.HKEY_CURRENT_USER, r"Software\Classes"
+        if sub.startswith("."):
+            prog = registry.get_value(cu, ref.path, "")
+            return bool(prog) and not registry.key_exists(RegRef("HKCU", f"{cls}\\{prog}")) and \
+                not registry.key_exists(RegRef("HKLM", f"SOFTWARE\\Classes\\{prog}")) and not registry.subkeys(cu, ref.path)
+        if not sub.startswith("{"):
+            cmd = registry.get_value(cu, f"{ref.path}\\shell\\open\\command", "")
+            return bool(cmd) and bool(_abs_missing(str(cmd), 0))
+    return False
+
+
 def registry_scan(job):
     """Looks for genuinely broken entries (pointing to files that no longer exist). Changes nothing."""
     groups = {}
@@ -985,15 +1043,7 @@ def registry_scan(job):
         for hive, root, base in (("HKLM", HK, r"SOFTWARE\Classes"), ("HKCU", cu, r"Software\Classes")):
             hp = f"{base}\\{scope}\\shellex\\ContextMenuHandlers"
             for h in registry.subkeys(root, hp):
-                clsid = registry.get_value(root, f"{hp}\\{h}", "") or (h if h.startswith("{") else "")
-                if not clsid or not clsid.startswith("{"):
-                    continue
-                dll, dview = None, 0
-                for vroot, vbase, vview in ((HK, r"SOFTWARE\Classes", V64), (cu, r"Software\Classes", 0), (HK, r"SOFTWARE\Classes", V32)):
-                    dll = registry.get_value(vroot, f"{vbase}\\CLSID\\{clsid}\\InprocServer32", "", vview)
-                    if dll:
-                        dview = vview
-                        break
+                dll, dview = _menu_dll(root, f"{hp}\\{h}", h)
                 if not dll:
                     continue
                 path = os.path.expandvars(str(dll).strip('"'))
@@ -1063,10 +1113,15 @@ def registry_fix(job, ids):
         appended = False
         try:
             os.makedirs(folder, exist_ok=True)
+            if ref.value is not None and registry.read_value_full(ref) is None:
+                continue  # already gone: nothing to delete, nothing to restore
+            if not _still_broken(ref):
+                failed.append(f"{ref.display()}: {tr('It works again, so it was left as it is.')}")
+                continue
             if ref.value is not None:
                 cur = registry.read_value_full(ref)
                 if cur is None:
-                    continue  # already gone: nothing to delete, nothing to restore
+                    continue
                 entry = {"kind": "value", "hive": ref.hive, "path": ref.path, "view": ref.view, "name": ref.value,
                          "type": cur[1], "data": _enc(cur[0]), "k": ref.display()}
             else:
