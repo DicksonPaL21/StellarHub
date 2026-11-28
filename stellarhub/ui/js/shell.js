@@ -597,7 +597,7 @@ sheet.innerHTML = `<nav><h2>${SH.t('Settings')}</h2><span class="ind" id="secInd
   <div class="body" id="setBody"></div><button class="iconbtn x" data-close aria-label="${SH.t('Close')}">${ic('x')}</button>`;
 function showSection(id, first) {
   secOn = id; $$('nav [data-sec]', sheet).forEach(b => b.classList.toggle('on', b.dataset.sec === id));
-  const b = $(`nav [data-sec="${id}"]`, sheet); b.scrollIntoView({ block: 'nearest' }); secInd.t = b.offsetTop; if (first) secInd.set(secInd.t);
+  const b = $(`nav [data-sec="${id}"]`, sheet); b.scrollIntoView({ block: 'nearest' }); secInd.t = b.offsetTop; if (first) secInd.set(secInd.t); $('#secInd').style.height = b.offsetHeight + 'px';
   const body = $('#setBody'); body.innerHTML = `<div class="sec">${sectionHTML(id)}</div>`;
   $$('.sec > *', body).forEach((el, i) => anim(el, [{ opacity: 0, transform: 'translate3d(14px,0,0)' }, { opacity: 1, transform: 'translate3d(0,0,0)' }], { d: 380, delay: 30 + i * 35, e: EASE.spring }));
   requestAnimationFrame(() => $$('.seg', body).forEach(s => placeSeg(s, true)));

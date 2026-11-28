@@ -420,14 +420,17 @@ html[data-int=min] .pal .pa.ind svg{animation:none}
 
 .sheet{position:absolute;top:12px;right:12px;bottom:12px;width:min(720px,calc(100vw - 24px));border-radius:var(--r-l);background:var(--sheen),var(--deep);border:1px solid var(--line2);
   box-shadow:var(--rim),var(--lift-hi);opacity:0;display:grid;grid-template-columns:200px 1fr;overflow:hidden}
-.sheet nav{border-right:1px solid var(--line);background:color-mix(in oklab,var(--void) 35%,transparent);padding:22px 12px;display:flex;flex-direction:column;gap:2px;position:relative;overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:thin}
+.sheet nav{border-right:1px solid var(--line);background:color-mix(in oklab,var(--void) 35%,transparent);padding:22px 12px;display:flex;flex-direction:column;gap:2px;position:relative;overflow-y:auto;overflow-x:hidden;min-height:0;scrollbar-width:thin;padding-inline:8px}
 .sheet nav>*{flex:none}
 .sheet nav h2{font:500 var(--fs-h2) var(--display);letter-spacing:-.02em;padding:0 10px 16px}
-.sheet nav button{position:relative;z-index:1;height:36px;border-radius:var(--r-s);padding:0 10px;display:flex;align-items:center;gap:var(--sp-sm);color:var(--mute);font-size:var(--fs-body);text-align:left;transition:color calc(160ms*var(--f))}
+.sheet nav button{position:relative;z-index:1;min-height:36px;border-radius:var(--r-s);padding:4px 8px 4px 10px;display:flex;align-items:center;gap:var(--sp-sm);color:var(--mute);font-size:var(--fs-body);text-align:left;transition:color calc(160ms*var(--f))}
 .sheet nav button:hover,.sheet nav button.on{color:var(--ink)}
 .sheet nav button svg{width:var(--ic-m);height:var(--ic-m);flex:none}
-.sheet nav button span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sheet nav .ind{position:absolute;left:12px;right:12px;top:0;height:36px;border-radius:var(--r-s);background:var(--raise2);box-shadow:inset 0 0 0 1px var(--line);will-change:transform}
+/* a long section name ("Конфиденциальность и защита", "Sauvegarde et restauration") takes a second line, and the
+   longest word ("Конфиденциальность") fits in one; the indicator takes the height of the section it is on (shell.js
+   showSection) */
+.sheet nav button span{min-width:0;overflow:hidden;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.sheet nav .ind{position:absolute;left:8px;right:8px;top:0;height:36px;border-radius:var(--r-s);background:var(--raise2);box-shadow:inset 0 0 0 1px var(--line);will-change:transform}
 .sheet nav .ver{margin-top:auto;padding:0 10px;font-size:var(--fs-cap);color:var(--faint)}
 .sheet .body{position:relative;overflow:auto;padding:24px 26px 30px}
 .sheet .x{position:absolute;top:14px;right:14px;z-index:3}
@@ -582,7 +585,7 @@ html[data-corners=soft] :is(.row,.vit,.pend,.nx,.tool,.dk,.pal .it,.pal .hl,.cs-
 }
 @media (max-height:760px){
   .sheet nav h2{padding-bottom:10px}
-  .sheet nav button{height:34px}
+  .sheet nav button{min-height:34px}
   .sheet nav .ind{height:34px}
 }
 
