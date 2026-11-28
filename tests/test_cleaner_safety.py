@@ -244,9 +244,11 @@ class BracketsInFolderNames(unittest.TestCase):
             cats = cleaner.categories()
             dumps, _ = cleaner._expand(cats["dumps"])
             temps, _ = cleaner._expand(cats["user_temp"])
-        self.assertIn(os.path.join(local, "CrashDumps"), dumps)
+        # (the temp root is spelled out in long names: compare that way, so an 8.3 TEMP like CI's RUNNER~1 passes too)
+        long_ = lambda p: os.path.normcase(cleaner._norm(p) if hasattr(cleaner, "_norm") else os.path.realpath(p))
+        self.assertIn(long_(os.path.join(local, "CrashDumps")), [long_(d) for d in dumps])
         self.assertFalse([d for d in dumps if "Ana P" in d])
-        self.assertEqual(temps, [temp])
+        self.assertEqual([long_(t) for t in temps], [long_(temp)])
 
 
 if __name__ == "__main__":
