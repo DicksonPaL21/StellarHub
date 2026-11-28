@@ -25,6 +25,7 @@ import winreg
 from concurrent.futures import ThreadPoolExecutor
 from ctypes import wintypes
 
+from .. import settings as _settings
 from ..i18n import language, tr
 from .optimizer import USER_DATA, _admin, _need_admin, user_needs_admin
 from .optimizer import open_location as _open_location
@@ -36,7 +37,8 @@ from .removal.registry import V32, V64
 from .removal.safety import image_path
 
 EXPORTS = {"cached", "permissions", "perm_live", "tracking_read", "tracking_set", "history", "undo", "network",
-           "fix", "persist_set", "icons", "open_location", "open_uri"}
+           "fix", "persist_set", "icons", "open_location", "open_uri", "trust_add", "trust_remove", "trust_restore",
+           "trust_list"}
 JOBS = {"protection", "persistence", "perm_details", "quick_scan"}
 
 DATA = os.path.join(os.path.dirname(USER_DATA), "privacy")
@@ -121,8 +123,27 @@ def cached():
         c = _read_json(_cache_file(), {}) or {}
     # the saved findings hold text in the language they were measured in: only show them in that same language
     c = {k: v for k, v in c.items() if isinstance(v, dict) and v.get("lang") == language()}
+    # the trust list may have changed since that check (Settings, an imported settings file): every view agrees with it
+    p = c.get("persistence")
+    if isinstance(p.get("data") if p else None, dict):
+        try:
+            _settle(p["data"], _trusted())
+        except Exception:
+            pass
     c["admin"] = _admin()
     return c
+
+
+def _cache_update(area, data):
+    """Saves a changed copy of an area's last result, keeping the date of the check it came from."""
+    with _CACHE_LOCK:
+        c = _read_json(_cache_file(), {}) or {}
+        old = c.get(area) if isinstance(c.get(area), dict) else {}
+        c[area] = {"t": old.get("t") or time.time(), "data": data, "lang": old.get("lang") or language()}
+        try:
+            _write_json(_cache_file(), c)
+        except OSError:
+            pass
 
 
 # =============================================================== score and findings (pure)
@@ -1855,7 +1876,8 @@ def persistence(job):
         st = (sig or {}).get("st")
         e = {"id": rid, "kind": kind, "name": name, "exe": exe, "cmd": (f'"{exe}" {args}'.strip() if exe else args), "where": where,
              "pub": (sig or {}).get("signer") or comp, "sig": None if miss or not st else {"Valid": "valid", "NotSigned": "unsigned"}.get(st, "invalid"),
-             "missing": miss, "risk": risk, "why": why, "on": True, "can": None}
+             "missing": miss, "risk": risk, "why": why, "on": True, "can": None,
+             "signer": (sig or {}).get("signer") or "" if st == "Valid" else ""}
         e.update(extra or {})
         return e
 
@@ -1907,11 +1929,14 @@ def persistence(job):
                       "where": x["browser"] + (f" · {x['profile']}" if x["profile"] else ""), "browser": x["browser"],
                       "pub": "", "sig": None, "missing": False, "risk": risk, "why": why, "on": x["on"], "can": None,
                       "perms": x["perms"][:24], "store": x["store"], "path": x["path"], "icon": x["icon"], "version": x["version"]})
-    rank = {"high": 0, "medium": 1, "low": 2}
-    items.sort(key=lambda e: (rank[e["risk"]], e["kind"], (e["name"] or "").lower()))
+    # what "Mark as safe" would bind to, for everything that gets a warning (only those are hashed, and the hashes are
+    # cached by path, size and date)
+    for e in items:
+        if e["risk"] != "low":
+            e["ident"] = identity(e)
     res = {"items": items, "admin": _admin(), "hooksOk": not hooks,
            "counts": {k: sum(1 for e in items if e["kind"] == k) for k in ("task", "service", "run", "hook", "ext")}}
-    res["findings"], res["passed"] = persist_findings(items, not hooks)
+    _settle(res, _trusted(), sort=True)
     job.progress(1, tr("Done"))
     _cache_put("persistence", res)
     return res
@@ -1926,16 +1951,238 @@ def persist_findings(items, hooks_ok=True):
                          tr("{n} things start by themselves and look suspicious", n=len(hi)) if len(hi) != 1 else
                          tr("1 thing starts by itself and looks suspicious"),
                          name_list([e["name"] for e in hi]) + ". " + tr("Check what they are; you can disable them and undo it later.")))
+        F[-1]["items"] = [e["id"] for e in hi]
     if med:
         F.append(finding("persist-med", "persistence", "info", min(6, len(med)),
                          tr("{n} auto-starts worth a look", n=len(med)) if len(med) != 1 else tr("1 auto-start worth a look"),
                          name_list([e["name"] for e in med]) + ". " +
                          tr("Usually harmless, but they're unsigned, run scripts or have broad access.")))
+        F[-1]["items"] = [e["id"] for e in med]
     if not hi:
         ok.append(tr("Nothing suspicious starts by itself"))
     if hooks_ok:
         ok.append(tr("Sign-in and program launch hooks at Windows defaults"))
     return F, ok
+
+
+# =============================================================== "Mark as safe": the user's own trust list
+# Something the user knows (a program they wrote, a tool they trust) can be marked as safe so it stops being flagged.
+# The trust is bound to the exact thing that runs: the item (its task, service, registry value or extension), its
+# command, the file it runs and that file's SHA-256, or, when the file carries a valid Authenticode signature, its
+# signer. A different file, command or hash (an update, a replaced program, an entry that points elsewhere) no longer
+# matches, and the item is flagged again. The list lives in settings.json (trustedAutostart, settings.py validates it);
+# there are no special cases: the user decides. Trusted items count as "low" everywhere (findings, score, badges) and
+# keep their reasons ("riskWas" holds the risk they had).
+_HASH_LOCK = threading.Lock()
+_HASHES = {"file": None, "d": {}}
+_HASH_KEEP = 3000
+
+
+def _hashes():
+    f = _dpath("hashes.json")
+    if _HASHES["file"] != f:
+        d = _read_json(f, {}) or {}
+        _HASHES.update(file=f, d=d if isinstance(d, dict) else {})
+    return _HASHES["d"]
+
+
+def file_sha256(path):
+    """SHA-256 of a file (lowercase hex), or None when it can't be read. Cached in memory and on disk by path, size and
+    modification time, so a check only reads the files that are new or changed."""
+    try:
+        st = os.stat(path)
+    except (OSError, TypeError, ValueError):
+        return None
+    if not os.path.isfile(path):
+        return None
+    k = f"{paths.norm_path(path)}|{st.st_size}|{st.st_mtime_ns}"
+    with _HASH_LOCK:
+        h = _hashes().get(k)
+    if h:
+        return h
+    d = hashlib.sha256()
+    try:
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                d.update(chunk)
+    except OSError:
+        return None
+    h = d.hexdigest()
+    with _HASH_LOCK:
+        c = _hashes()
+        c[k] = h
+        if len(c) > _HASH_KEEP:
+            for old in list(c)[:len(c) - _HASH_KEEP // 2]:
+                del c[old]
+        try:
+            _write_json(_HASHES["file"], c)
+        except OSError:
+            pass
+    return h
+
+
+def _target(e):
+    """The file an auto-start item stands for: the program it runs, or a browser extension's manifest (or package)."""
+    if e.get("kind") == "ext":
+        p = e.get("path") or ""
+        if p and os.path.isfile(p):
+            return p
+        m = os.path.join(p, "manifest.json") if p else ""
+        return m if m and os.path.isfile(m) else ""
+    exe = e.get("exe") or ""
+    return exe if exe and os.path.isabs(exe) and not e.get("missing") and os.path.isfile(exe) else ""
+
+
+def identity(e):
+    """What "Mark as safe" binds to for this item right now: {path, signer} for a validly signed program, {path,
+    sha256} otherwise. None when there is nothing to pin down (a file that no longer exists, a bare name)."""
+    f = _target(e)
+    if not f:
+        return None
+    if e.get("kind") != "ext" and e.get("sig") == "valid" and e.get("signer"):
+        return {"path": f, "signer": e["signer"]}
+    h = file_sha256(f)
+    return {"path": f, "sha256": h} if h else None
+
+
+def trust_matches(t, e):
+    """True when trust entry t still describes item e exactly: same item, same command, same file, same hash (or the
+    same valid signer)."""
+    ident = e.get("ident")
+    if not ident or not isinstance(t, dict) or t.get("id") != e.get("id"):
+        return False
+    if paths.norm_path(t.get("path") or "") != paths.norm_path(ident.get("path") or ""):
+        return False
+    if (t.get("cmd") or "").strip().lower() != (e.get("cmd") or "").strip().lower():
+        return False
+    if t.get("sha256"):
+        return t["sha256"] == ident.get("sha256")
+    return bool(t.get("signer")) and t.get("signer") == ident.get("signer")
+
+
+def apply_trust(items, trusted):
+    """Marks the items the trust list covers (risk "low", "trusted", "riskWas"); undoes the marks of the ones it no
+    longer covers. Pure: uses each item's "ident" from its check."""
+    for e in items:
+        if "riskWas" in e:
+            e["risk"] = e.pop("riskWas")
+        e.pop("trusted", None)
+        if e.get("risk") == "low":
+            continue
+        t = next((t for t in trusted if trust_matches(t, e)), None)
+        if t:
+            e["riskWas"], e["risk"] = e["risk"], "low"
+            e["trusted"] = {"at": t.get("at") or 0, "by": "sha256" if t.get("sha256") else "signer"}
+    return items
+
+
+_RANK = {"high": 0, "medium": 1, "low": 2}
+
+
+def _settle(res, trusted, sort=False):
+    """Applies the trust list to a persistence result: marks, findings and the score's weights. A new check is also
+    sorted (riskiest first); a change of the list keeps the order, so what the user just marked stays where it was."""
+    items = res.get("items")
+    if not isinstance(items, list):
+        return res
+    apply_trust(items, trusted)
+    if sort:
+        items.sort(key=lambda e: (_RANK.get(e.get("risk"), 3), e.get("kind") or "", (e.get("name") or "").lower()))
+    res["findings"], res["passed"] = persist_findings(items, res.get("hooksOk", True))
+    res["trustedN"] = sum(1 for e in items if e.get("trusted"))
+    return res
+
+
+def _trusted():
+    try:
+        return _settings.trusted_get()
+    except Exception:
+        return []
+
+
+def _cached_persistence():
+    with _CACHE_LOCK:
+        c = _read_json(_cache_file(), {}) or {}
+    p = c.get("persistence")
+    return p.get("data") if isinstance(p, dict) and isinstance(p.get("data"), dict) else None
+
+
+def _resettle(trusted):
+    """The last check's auto-starts again with this trust list (saved, keeping the check's date), or None."""
+    res = _cached_persistence()
+    if res is None:
+        return None
+    _settle(res, trusted)
+    _cache_update("persistence", res)
+    return res
+
+
+def trust_list():
+    return _settings.trusted_get()
+
+
+def trust_add(eid, shown=None):
+    """"Mark as safe" for one item of the last check. The file is read again now: when it no longer is what the dialog
+    showed (shown = {path, sha256 | signer}), nothing is trusted. Returns {ok, entry, trusted, persistence}."""
+    res = _cached_persistence()
+    e = next((x for x in (res or {}).get("items") or [] if isinstance(x, dict) and x.get("id") == eid), None)
+    if not e:
+        return {"ok": False, "error": tr("This item is no longer in the list. Check again, then try once more.")}
+    ident = identity(e)
+    if not ident:
+        return {"ok": False, "error": tr("Its file can't be read, so there is nothing to mark as safe.")}
+    if isinstance(shown, dict) and (paths.norm_path(shown.get("path") or "") != paths.norm_path(ident["path"])
+                                    or (shown.get("sha256") or None) != ident.get("sha256")
+                                    or (shown.get("signer") or None) != ident.get("signer")):
+        return {"ok": False, "error": tr("Its file changed since the last check. Check again before marking it as safe.")}
+    cmd = str(e.get("cmd") or "")
+    if len(cmd) > 8192:
+        return {"ok": False, "error": tr("Its command is too long to mark as safe.")}
+    entry = {"id": eid, "path": ident["path"], **({"sha256": ident["sha256"]} if ident.get("sha256") else {"signer": ident["signer"]}),
+             "name": str(e.get("name") or "")[:260], "where": str(e.get("where") or "")[:2048], "cmd": cmd,
+             "kind": str(e.get("kind") or "")[:16], "at": round(time.time(), 3)}
+    full = []
+
+    def change(lst):
+        lst = [t for t in lst if t["id"] != eid]  # one entry per item: what it runs now replaces what it ran before
+        if len(lst) >= _settings.TRUST_MAX:
+            full.append(1)
+            return lst
+        return lst + [entry]
+    new = _settings.trusted_edit(change)
+    if new is None:
+        return {"ok": False, "error": tr("The settings file can't be saved right now. Try again in a moment.")}
+    if full:
+        return {"ok": False, "error": tr("You have marked {n} items as safe, the most StellarHub keeps. Remove some in Settings > Privacy & Security first.", n=_settings.TRUST_MAX)}
+    e["ident"] = ident
+    res = _resettle(new)
+    return {"ok": True, "entry": entry, "trusted": new, "persistence": res}
+
+
+def trust_remove(eid):
+    """Takes an item off the trust list (it is flagged again). Returns {ok, removed, trusted, persistence}."""
+    removed = []
+
+    def change(lst):
+        removed.extend(t for t in lst if t["id"] == eid)
+        return [t for t in lst if t["id"] != eid]
+    new = _settings.trusted_edit(change)
+    if new is None:
+        return {"ok": False, "error": tr("The settings file can't be saved right now. Try again in a moment.")}
+    return {"ok": True, "removed": removed, "trusted": new, "persistence": _resettle(new)}
+
+
+def trust_restore(entries):
+    """Puts back entries trust_remove returned (its Undo). They go through the same validation as the file."""
+    back = _settings.trusted_autostart(entries)
+    ids = {t["id"] for t in back}
+
+    def change(lst):
+        return ([t for t in lst if t["id"] not in ids] + back)[-_settings.TRUST_MAX:]
+    new = _settings.trusted_edit(change)
+    if new is None:
+        return {"ok": False, "error": tr("The settings file can't be saved right now. Try again in a moment.")}
+    return {"ok": True, "trusted": new, "persistence": _resettle(new)}
 
 
 def _set_autostart(eid, enabled):

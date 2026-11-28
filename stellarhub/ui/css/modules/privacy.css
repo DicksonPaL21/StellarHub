@@ -476,3 +476,34 @@ html[data-int=min] #v-privacy .pv-bspin{animation-duration:2.4s}
 /* layout: the panels of App permissions and Tracking reach the dock beside their neighbour (a short list scrolls inside
    a full-height panel instead of leaving an empty band under it) */
 #v-privacy .pv-pm>.pan:last-child,#v-privacy .pv-tr>.pan:last-child{align-self:stretch;min-height:0}
+/* ---- Mark as safe: the confirmation (.mdlg, a known dialog for the focus trap, the controller and the sounds) ---- */
+#v-privacy .pv-tdlg{position:absolute;inset:0;z-index:50;visibility:hidden;display:grid;place-items:center;padding:var(--sp-lg)}
+#v-privacy .pv-tdlg.on{visibility:visible}
+html[data-layout=scroll] #v-privacy .pv-tdlg{position:fixed;inset:var(--top) 0 0 0}
+#v-privacy .pv-tdlg .scrim{position:absolute;inset:0;background:rgba(3,5,11,.55)}
+#v-privacy .pv-tdlg .box{position:relative;width:min(520px,100%);max-height:100%;overflow:auto;padding:22px;border-radius:var(--r-l);background:var(--deep);border:1px solid var(--line2);box-shadow:0 40px 100px -30px rgba(0,0,0,.9)}
+#v-privacy .pv-tdlg .bi{width:40px;height:40px;border-radius:var(--r-m);display:grid;place-items:center;color:var(--ok);background:color-mix(in oklab,var(--ok) 14%,transparent);margin-bottom:14px}
+#v-privacy .pv-tdlg .bi svg{width:var(--ic-l);height:var(--ic-l)}
+#v-privacy .pv-tdlg h3{font:500 var(--fs-h3) var(--display);letter-spacing:-.015em;margin-bottom:8px;overflow-wrap:anywhere}
+#v-privacy .pv-tdlg p{color:var(--mute);font-size:var(--fs-body);margin-bottom:10px}
+#v-privacy .pv-tdlg .pv-tdw{display:flex;gap:var(--sp-sm);align-items:flex-start;color:var(--warn);font-size:var(--fs-sm)}
+#v-privacy .pv-tdlg .pv-tdw svg{width:var(--ic-s);height:var(--ic-s);flex:none;margin-top:2px}
+#v-privacy .pv-tid{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px var(--sp-md);margin:4px 0 12px;padding:10px 12px;border-radius:var(--r-s);background:var(--raise);border:1px solid var(--line);font-size:var(--fs-cap)}
+#v-privacy .pv-tid dt{color:var(--faint);white-space:nowrap}
+#v-privacy .pv-tid dd{color:var(--ink);min-width:0;overflow-wrap:anywhere}
+#v-privacy .pv-tid code{font:var(--fs-cap)/1.45 'Cascadia Mono','Consolas',monospace;word-break:break-all}
+#v-privacy .pv-tdlg .pv-tdn{font-size:var(--fs-sm);margin-bottom:18px}
+#v-privacy .pv-tdlg .row-btns{justify-content:flex-end}
+/* a trusted item: a quiet badge instead of the warning, and a line that says why in its details */
+#v-privacy .pv-pk .chip.pv-safe{color:var(--mute);gap:4px;padding:0 8px}
+#v-privacy .pv-pk .chip.pv-safe svg{width:var(--ic-xs);height:var(--ic-xs);color:var(--ok)}
+#v-privacy .pv-tnote{display:flex;gap:var(--sp-sm);align-items:flex-start;color:var(--mute)}
+#v-privacy .pv-tnote svg{width:var(--ic-s);height:var(--ic-s);flex:none;color:var(--ok);margin-top:1px}
+/* Settings > Privacy & Security: the trusted startup items (shown in the settings sheet, registered by privacy.js) */
+#sheet .pvt-list{margin-top:var(--sp-sm)}
+#sheet .pvt-row .ri svg{width:var(--ic-m);height:var(--ic-m);color:var(--ok)}
+#sheet .pvt-row .rt .pvt-id{font-size:var(--fs-cap);color:var(--faint)}
+#sheet .pvt-row .pvt-id code{font-family:'Cascadia Mono','Consolas',monospace}
+#sheet .pvt-row .btn{flex:none}
+#v-privacy .pv-pit.trusted .pv-why li{color:var(--mute)}
+#v-privacy .pv-pit.trusted .pv-why li::before{background:var(--line2)}

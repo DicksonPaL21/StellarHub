@@ -110,6 +110,7 @@ function sampleData() {
   network.passed = [t('Hosts file without suspicious redirects'), t('Wi-Fi protected with {auth}', { auth: 'WPA2-Personal' })];
   const P = (o) => ({ exe: '', cmd: '', pub: '', sig: 'valid', missing: false, risk: 'low', why: [], on: true, can: null, ...o });
   const persistence = { admin: false, hooksOk: true, items: [
+    P({ id: 'run|HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run|InvoiceSync', kind: 'run', name: 'Invoice Sync', exe: 'C:\\Users\\you\\AppData\\Local\\Programs\\InvoiceSync\\InvoiceSync.exe', cmd: '"C:\\Users\\you\\AppData\\Local\\Programs\\InvoiceSync\\InvoiceSync.exe" --tray', where: 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', sig: 'unsigned', risk: 'high', why: [t('Runs from a folder any program can write to'), t('Not digitally signed'), t('Unknown publisher')], trigger: t('At sign-in'), user: t('You'), normal: true, can: 'run', sid: 'run|HKCU|0|InvoiceSync' }),
     P({ id: 'task|\\Microsoft\\Windows\\Maintenance\\SysHealthCheck', kind: 'task', name: 'SysHealthCheck', exe: 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', cmd: '"C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -w hidden -enc SQBFAFgAIAAoAE4AZQB3AC0ATwBiAGoAZQBjAHQA…', where: '\\Microsoft\\Windows\\Maintenance\\SysHealthCheck', pub: 'Microsoft Windows', risk: 'high', why: [t("Hides among Windows' own tasks"), t('Runs a script or Windows tool, not a program of its own'), t('Hidden, encoded or downloaded command')], trigger: t('At sign-in'), can: 'task' }),
     P({ id: 'ext|Google Chrome|Default|coupon', kind: 'ext', name: 'Coupon Finder Plus', cmd: 'kpbjdgbnmlpkcfnceigmgnhaaoboklkf', where: 'Google Chrome', browser: 'Google Chrome', sig: null, risk: 'high', why: [t('Can read and change everything on every website'), t('Sensitive permissions: {list}', { list: 'cookies, webRequest' }), t('Not installed from the browser\'s store')], perms: ['<all_urls>', 'cookies', 'webRequest', 'tabs', 'storage'], store: false, version: '3.2.1' }),
     P({ id: 'task|\\Updater_5f2', kind: 'task', name: 'Updater_5f2', exe: 'C:\\Users\\you\\AppData\\Local\\Temp\\upd_5f2.exe', cmd: '"C:\\Users\\you\\AppData\\Local\\Temp\\upd_5f2.exe" /silent', where: '\\Updater_5f2', sig: 'unsigned', risk: 'high', why: [t('Runs from a temporary folder'), t('Not digitally signed'), t('Unknown publisher')], trigger: t('At sign-in'), can: 'task' }),
@@ -128,13 +129,46 @@ function sampleData() {
     P({ id: 'ext|Firefox|default-release|darkreader', kind: 'ext', name: 'Dark Reader', cmd: 'addon@darkreader.org', where: 'Firefox', browser: 'Firefox', sig: null, perms: ['storage', 'tabs', 'theme'], store: true, version: '4.9.96' }),
   ] };
   persistence.counts = ['task', 'service', 'run', 'hook', 'ext'].reduce((o, k) => (o[k] = persistence.items.filter(e => e.kind === k).length, o), {});
-  persistence.findings = [F('persist-high', 'persistence', 'bad', 16, t('{n} things start by themselves and look suspicious', { n: 3 }), 'SysHealthCheck, Coupon Finder Plus, Updater_5f2. ' + t('Check what they are; you can disable them and undo it later.')),
-    F('persist-med', 'persistence', 'info', 4, t('{n} auto-starts worth a look', { n: 4 }), t('{list} and {n} more', { list: 'uBlock Origin, Bitwarden Password Manager, OldVPN Helper Service', n: 1 }) + '. ' + t("Usually harmless, but they're unsigned, run scripts or have broad access."))];
-  persistence.passed = [t('Sign-in and program launch hooks at Windows defaults')];
+  /* what "Mark as safe" binds to (the engine hashes the real files; here a made-up SHA-256 per path) */
+  persistence.items.forEach(e => { if (e.risk !== 'low' && !e.missing) {
+    const path = e.kind === 'ext' ? `C:\\Users\\you\\AppData\\Local\\${e.browser}\\User Data\\Default\\Extensions\\${e.cmd}\\${e.version}\\manifest.json` : e.exe;
+    e.signer = e.sig === 'valid' ? e.pub : ''; e.ident = e.signer && e.kind !== 'ext' ? { path, signer: e.signer } : { path, sha256: fakeSha(path) }; } });
+  settlePs(persistence, trustList(), true);
   recalcTracking(tracking);
   return { protection, permissions: perms, network, tracking, persistence };
 }
 const nameList = (l, k = 3) => l.length <= k ? l.join(', ') : t('{list} and {n} more', { list: l.slice(0, k).join(', '), n: l.length - k });
+const fakeSha = s => { let h = 2166136261, o = ''; for (let k = 0; o.length < 64; k++) { for (const c of s + k) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; o += h.toString(16).padStart(8, '0'); } return o.slice(0, 64); };
+/* "Mark as safe": the same rules as apply_trust and persist_findings in the engine (sample mode, and the settings
+   list). The trust is bound to the item, its command, its file and that file's SHA-256 (or its valid signer): when any
+   of them differs it no longer applies. A trusted item counts as "low" everywhere and keeps the risk it had in riskWas.
+   Only a new check is sorted: marking or unmarking keeps the item where it is. */
+const trustList = () => { const l = state.settings.trustedAutostart; return Array.isArray(l) ? l : []; };
+const normP = p => String(p || '').toLowerCase().replace(/\//g, '\\').replace(/\\+$/, '');
+function trustMatches(x, e) {
+  const id = e.ident; if (!id || !x || x.id !== e.id) return false;
+  if (normP(x.path) !== normP(id.path) || String(x.cmd || '').trim().toLowerCase() !== String(e.cmd || '').trim().toLowerCase()) return false;
+  return x.sha256 ? x.sha256 === id.sha256 : !!x.signer && x.signer === id.signer;
+}
+const RANK = { high: 0, medium: 1, low: 2 };
+function settlePs(P, list, sort) {
+  P.items.forEach(e => {
+    if ('riskWas' in e) { e.risk = e.riskWas; delete e.riskWas; } delete e.trusted;
+    if (e.risk === 'low') return;
+    const x = list.find(y => trustMatches(y, e)); if (x) { e.riskWas = e.risk; e.risk = 'low'; e.trusted = { at: x.at || 0, by: x.sha256 ? 'sha256' : 'signer' }; }
+  });
+  if (sort) P.items.sort((a, b) => (RANK[a.risk] ?? 3) - (RANK[b.risk] ?? 3) || String(a.kind).localeCompare(String(b.kind)) || String(a.name || '').toLowerCase().localeCompare(String(b.name || '').toLowerCase()));
+  const hi = P.items.filter(e => e.risk === 'high' && e.on !== false), med = P.items.filter(e => e.risk === 'medium' && e.on !== false);
+  P.findings = []; P.passed = [];
+  if (hi.length) P.findings.push(F('persist-high', 'persistence', 'bad', Math.min(20, 8 * hi.length), hi.length !== 1 ? t('{n} things start by themselves and look suspicious', { n: hi.length }) : t('1 thing starts by itself and looks suspicious'),
+    nameList(hi.map(e => e.name)) + '. ' + t('Check what they are; you can disable them and undo it later.'), { items: hi.map(e => e.id) }));
+  if (med.length) P.findings.push(F('persist-med', 'persistence', 'info', Math.min(6, med.length), med.length !== 1 ? t('{n} auto-starts worth a look', { n: med.length }) : t('1 auto-start worth a look'),
+    nameList(med.map(e => e.name)) + '. ' + t("Usually harmless, but they're unsigned, run scripts or have broad access."), { items: med.map(e => e.id) }));
+  if (!hi.length) P.passed.push(t('Nothing suspicious starts by itself'));
+  if (P.hooksOk !== false) P.passed.push(t('Sign-in and program launch hooks at Windows defaults'));
+  P.trustedN = P.items.filter(e => e.trusted).length;
+  return P;
+}
 /* the same rule as tracking_findings in the engine (used after changes in sample mode) */
 function recalcTracking(tr) {
   const sharing = tr.items.filter(i => i.on && i.rec === 'off' && !i.locked);
@@ -362,9 +396,12 @@ function liveHTML() {
 }
 function findingRow(f) {
   const fx = f.fix, needAdm = fx && fx.admin && !state.admin && !(fx.kind === 'tracking');
+  /* an auto-start finding about one single item the user may know (a program of their own): Mark as safe, right here */
+  const one = Array.isArray(f.items) && f.items.length === 1 && D.persistence ? D.persistence.items.find(e => e.id === f.items[0]) : null;
+  const safe = trustable(one) ? `<button class="btn sm sec" data-trust="${esc(one.id)}">${ic('shield')}${t('Mark as safe')}</button>` : '';
   return `<div class="pv-f ${f.sev}" data-f="${esc(f.id)}"><span class="pv-fi">${ic(f.sev === 'bad' ? 'alert' : f.sev === 'warn' ? 'info' : AREA_IC[f.area] || 'info')}</span>
     <div class="pv-ft"><b>${esc(f.title)}</b><span>${esc(f.desc)}</span></div>
-    <div class="pv-fa">${fx ? `<button class="btn sm pri" data-fix="${esc(f.id)}">${fx.kind === 'tracking' ? ic('pvradar') : ic('wrench')}${esc(fx.label || t('Fix'))}</button>${needAdm ? `<span class="chip warn pv-adm">${t('Administrator')}</span>` : ''}` : f.uri ? `<button class="btn sm sec" data-uri="${esc(f.uri)}">${ic('external')}${t('Open')}</button>` : ''}<button class="btn sm ghost" data-gotab="${f.tab || f.area}">${t('Review')}</button></div></div>`;
+    <div class="pv-fa">${fx ? `<button class="btn sm pri" data-fix="${esc(f.id)}">${fx.kind === 'tracking' ? ic('pvradar') : ic('wrench')}${esc(fx.label || t('Fix'))}</button>${needAdm ? `<span class="chip warn pv-adm">${t('Administrator')}</span>` : ''}` : f.uri ? `<button class="btn sm sec" data-uri="${esc(f.uri)}">${ic('external')}${t('Open')}</button>` : ''}${safe}<button class="btn sm ghost" data-gotab="${f.tab || f.area}">${t('Review')}</button></div></div>`;
 }
 let ovEl = null, ovMode = 'list', passOpen = false;
 function ovState() {
@@ -392,6 +429,7 @@ function renderOverview(el, ctx) {
     const tb = e.target.closest("[data-gotab]"); if (tb) { ctx.setTab(tb.dataset.gotab); return; }
     const cp = e.target.closest('[data-cap]'); if (cp) { selCap = cp.dataset.cap; ctx.setTab('permissions'); paintPerm(); return; }
     const u = e.target.closest('[data-uri]'); if (u) { openUri(u.dataset.uri); return; }
+    const ts = e.target.closest('[data-trust]'); if (ts) { if (!ts.disabled) markSafe(ts.dataset.trust, ts); return; }
     if (e.target.closest('#pvPass')) { passOpen = !passOpen; const p = $('.pv-pass', el); if (p) { p.classList.toggle('open', passOpen); if (passOpen) setTimeout(() => { const r = $('#pvRight', el); r.scrollTo({ top: r.scrollHeight, behavior: SH.effInt() === 'min' ? 'auto' : 'smooth' }); }, 200); } return; }
     const fb = e.target.closest('[data-fix]'); if (fb) {
       if (fb.disabled) return;
@@ -815,6 +853,8 @@ function renderPersistence(el) {
     const kb = e.target.closest('#pvPsK button'); if (kb) { if (kb.dataset.k === psKind) return; psKind = kb.dataset.k; $$('#pvPsK button', el).forEach(b => b.classList.toggle('on', b === kb)); SH.placeSeg($('#pvPsK', el)); paintPs(true); return; }
     if (e.target.closest('[data-goopt]')) { SH.go('optimizer', { tab: 'startup' }); return; }
     const l = e.target.closest('[data-loc]'); if (l) { openLoc(l.dataset.loc); return; }
+    const ts = e.target.closest('[data-trust]'); if (ts) { if (!ts.disabled) markSafe(ts.dataset.trust, ts); return; }
+    const un = e.target.closest('[data-untrust]'); if (un) { if (!un.disabled) warnAgain(un.dataset.untrust, un); return; }
     const dis = e.target.closest('[data-dis]'); if (dis) { psAct(dis.dataset.dis, dis); return; }
     if (e.target.closest('[data-cancel]')) { psConfirm = null; paintPs(); return; }
     const rk = e.target.closest('[data-rk]'); if (rk) { psKind = 'all'; psQ = ''; $('#pvPsQ', el).value = ''; $$('#pvPsK button', el).forEach(b => b.classList.toggle('on', b.dataset.k === 'all')); SH.placeSeg($('#pvPsK', el)); psRisk = psRisk === rk.dataset.rk ? null : rk.dataset.rk; paintPs(true); return; }
@@ -860,13 +900,15 @@ function paintPs(animate) {
     const sub = [e.pub || (e.kind === 'ext' ? '' : t('Unknown publisher')), e.kind === 'ext' ? e.where : k[1], e.user && e.user !== t('You') ? e.user : ''].filter(Boolean).join(' · ');
     const conf = psConfirm === e.id;
     const actBtns = `${e.exe && !e.missing ? `<button class="btn ghost sm" data-loc="${esc(e.exe)}">${ic('folder')}${t('Open location')}</button>` : e.path ? `<button class="btn ghost sm" data-loc="${esc(e.path)}">${ic('folder')}${t('Open location')}</button>` : ''}
+      ${trustable(e) ? `<button class="btn ghost sm" data-trust="${esc(e.id)}">${ic('shield')}${t('Mark as safe')}</button>` : e.trusted ? `<button class="btn ghost sm" data-untrust="${esc(e.id)}">${ic('alert')}${t('Warn me again')}</button>` : ''}
       ${e.can ? (conf ? `<span class="pv-conf">${e.on ? t('Disable it? It will stop starting by itself.') : t('Enable it again?')}</span><button class="btn sm ${e.on ? 'danger' : 'pri'}" data-dis="${esc(e.id)}">${e.on ? t('Disable') : t('Enable')}</button><button class="btn ghost sm" data-cancel>${t('Cancel')}</button>`
         : `<button class="btn sm sec" data-dis="${esc(e.id)}">${e.on ? ic('power') + t('Disable') : ic('play') + t('Enable')}</button>`) : ''}`;
-    return `<div class="pv-pit ${e.risk}${psOpen === e.id ? ' open' : ''}${e.on ? '' : ' off'}" data-id="${esc(e.id)}"><div class="pv-pr0">
+    return `<div class="pv-pit ${e.risk}${e.trusted ? ' trusted' : ''}${psOpen === e.id ? ' open' : ''}${e.on ? '' : ' off'}" data-id="${esc(e.id)}"><div class="pv-pr0">
       ${e.icon ? avatar(e.name, e.icon, 'pv-av sm') : `<span class="pv-av sm k">${ic(k[0])}</span>`}<div class="pv-at"><b>${esc(e.name)}${e.on ? '' : ` <span class="chip">${t('Disabled')}</span>`}${e.normal ? ` <span class="chip">${t('In Startup apps')}</span>` : ''}</b><span>${esc(sub)}</span></div>
       <span class="pv-pw">${esc(e.trigger || (e.kind === 'ext' ? (e.on ? t('While the browser is open') : t('Turned off in the browser')) : ''))}</span>
-      <span class="pv-pk"><span class="chip ${rk[0]}">${rk[1]}</span></span><span class="pv-chev">${ic('chevd')}</span></div>
+      <span class="pv-pk">${e.trusted ? `<span class="chip pv-safe" title="${esc(t('You marked it as safe'))}">${ic('check')}${t('Marked safe')}</span>` : `<span class="chip ${rk[0]}">${rk[1]}</span>`}</span><span class="pv-chev">${ic('chevd')}</span></div>
       <div class="pv-pd"><div><div class="pv-pdi">
+        ${e.trusted ? `<p class="pv-tnote">${ic('shield')}<span>${esc(e.trusted.at ? t('You marked it as safe {when}. If its file or its command changes, StellarHub will ask again.', { when: ago(e.trusted.at) }) : t('You marked it as safe. If its file or its command changes, StellarHub will ask again.'))}</span></p>` : ''}
         ${e.why && e.why.length ? `<ul class="pv-why">${e.why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : `<p class="pv-why ok">${ic('check')}${e.kind === 'ext' ? t('Installed from the store and asks only for ordinary permissions.') : t('Signed by its publisher and runs from a normal place.')}</p>`}
         ${e.cmd ? `<div class="pv-cmd"><span>${e.kind === 'ext' ? t('Extension ID') : t('Command')}</span><code>${esc(e.cmd)}</code></div>` : ''}
         <div class="pv-meta">${e.where && e.kind !== 'ext' ? `<span><em>${t('Location')}</em>${esc(e.where)}</span>` : ''}${sg ? `<span><em>${t('Signature')}</em><b class="${sg[0]}">${sg[1]}</b></span>` : ''}${e.version ? `<span><em>${t('Version')}</em>${esc(e.version)}</span>` : ''}${e.perms && e.perms.length ? `<span class="wide"><em>${t('Permissions')}</em>${e.perms.slice(0, 14).map(p => `<i>${esc(p)}</i>`).join('')}</span>` : ''}</div>
@@ -875,6 +917,125 @@ function paintPs(animate) {
   const lh = rows.length ? rows.map(row).join('') : `<div class="pv-empty">${ic('check')}<div><b>${psQ || psRisk || psKind !== 'all' ? t('Nothing matches') : t('Nothing starts by itself outside the usual places')}</b><span>${psQ || psRisk || psKind !== 'all' ? t('Try another filter or search.') : t('No extra tasks, services, registry entries or extensions were found.')}</span></div></div>`;
   if (list.dataset.sig !== lh) { const fresh = !list.dataset.sig || animate; list.dataset.sig = lh; paintInto(list, lh, fresh); }
 }
+
+/* ================= Mark as safe ================= */
+/* Something the user knows (a program they wrote, a tool they trust) can be marked as safe: it stays where it is and
+   keeps starting, StellarHub just stops warning about it. The engine binds it to the exact file (privacy.trust_add) and
+   applies the list to every result, so the findings, the score and the badges agree; here the dialog, the toast with
+   Undo and the list in Settings > Privacy & Security. */
+const trustable = e => !!(e && e.ident && !e.trusted && e.risk !== 'low');
+function setTrustList(list) {
+  if (!Array.isArray(list)) return;
+  if (REAL) { state.settings.trustedAutostart = list; SH.emit('setting', { key: 'trustedAutostart', val: list }); }  /* the engine saved it */
+  else SH.setSetting('trustedAutostart', list);
+  paintTrustList();
+}
+/* the last check's auto-starts as the engine re-read them with the new list (same check date), or the sample's again */
+function putPs(data) {
+  if (data && D.persistence) { const ts = TS.persistence, st = D.persistence._stale; D.persistence = data; TS.persistence = ts; data._stale = st; }
+  else if (!REAL && D.persistence) settlePs(D.persistence, trustList());
+  else return;
+  notify('persistence');
+}
+/* the confirmation, in the app's style: role=dialog (SH.modal traps the focus, the controller's A answers and B
+   cancels), Esc and the backdrop cancel. It shows exactly what is trusted. Answers once: true only for Mark as safe. */
+function trustDlg(e) {
+  return new Promise(done => {
+    const sec = $('#v-privacy'); let dlg = $('.mdlg.pv-tdlg', sec);
+    if (!dlg) { dlg = document.createElement('div'); dlg.className = 'mdlg pv-tdlg'; sec.appendChild(dlg); }
+    const id = e.ident || {};
+    dlg.innerHTML = `<div class="scrim"></div><div class="box" role="dialog" aria-modal="true" aria-labelledby="pvTdT"><span class="bi">${ic('shield')}</span>
+      <h3 id="pvTdT">${esc(t('Mark «{name}» as safe?', { name: e.name || '' }))}</h3>
+      <p>${esc(t('StellarHub will stop warning you about it. It stays in the startup list and keeps starting by itself.'))}</p>
+      <p class="pv-tdw">${ic('info')}<span>${esc(t('Only do this if you know what it is: you made it, or you trust its publisher.'))}</span></p>
+      <dl class="pv-tid"><dt>${t('File')}</dt><dd><code>${esc(id.path)}</code></dd>
+        ${id.sha256 ? `<dt>SHA-256</dt><dd><code>${esc(id.sha256)}</code></dd>` : `<dt>${t('Signed by')}</dt><dd>${esc(id.signer)}</dd>`}
+        ${e.where ? `<dt>${t('Starts from')}</dt><dd><code>${esc(e.where)}</code></dd>` : ''}</dl>
+      <p class="pv-tdn">${esc(id.sha256 ? t('If the file changes, StellarHub will ask again.') : t('If the file changes or is no longer signed by this publisher, StellarHub will ask again.'))}</p>
+      <div class="row-btns"><button class="btn ghost" data-d="no" data-close>${t('Cancel')}</button><button class="btn pri" data-d="yes">${ic('check')}${t('Mark as safe')}</button></div></div>`;
+    /* the element is reused: the fade of the one closed just before must not hide this one when it ends */
+    const my = dlg._tok = (dlg._tok || 0) + 1;
+    dlg.classList.add('on');
+    anim($('.scrim', dlg), [{ opacity: 0 }, { opacity: 1 }], { d: 200 });
+    anim($('.box', dlg), [{ opacity: 0, transform: 'translate3d(0,12px,0) scale(.94)', filter: 'blur(6px)' }, { opacity: 1, transform: 'none', filter: 'blur(0px)' }], { d: 380, e: EASE.spring });
+    setTimeout(() => { const b = $('[data-d="no"]', dlg); if (b && !shut) b.focus(); }, 30);
+    let shut = false;
+    const onKey = ev => { if (ev.key === 'Escape') { ev.stopPropagation(); ev.preventDefault(); close(false); } };
+    function close(yes) {
+      if (shut) return; shut = true;
+      document.removeEventListener('keydown', onKey, true);
+      anim($('.scrim', dlg), [{ opacity: 1 }, { opacity: 0 }], { d: 160 });
+      anim($('.box', dlg), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,6px,0) scale(.97)' }], { d: 160 }).finished.then(() => { if (dlg._tok === my) dlg.classList.remove('on'); }).catch(() => {});
+      done(yes);
+    }
+    document.addEventListener('keydown', onKey, true);
+    dlg.onclick = ev => { const b = ev.target.closest('[data-d]'); if (b) close(b.dataset.d === 'yes'); else if (ev.target.classList.contains('scrim')) close(false); };
+  });
+}
+async function markSafe(id, btn) {
+  const e = D.persistence && D.persistence.items.find(x => x.id === id); if (!trustable(e)) return;
+  if (!await trustDlg(e)) return;
+  if (btn) btn.disabled = true;
+  try {
+    if (REAL) { const r = await eng('trust_add', e.id, e.ident); setTrustList(r.trusted); putPs(r.persistence); }
+    else {
+      const x = { id: e.id, path: e.ident.path, ...(e.ident.sha256 ? { sha256: e.ident.sha256 } : { signer: e.ident.signer }), name: e.name || '', where: e.where || '', cmd: e.cmd || '', kind: e.kind || '', at: NOW() };
+      setTrustList([...trustList().filter(y => y.id !== e.id), x]); putPs(null);
+    }
+    SH.toast(t('«{name}» marked as safe', { name: e.name }), { kind: 'success', action: { label: t('Undo'), sound: 'undo', run: async () => { if (await untrust(e.id)) SH.toast(t('Undone.')); } } });
+    logAct(t('«{name}» marked as safe', { name: e.name }), { ic: 'privacy', go: 'privacy', tab: 'persistence' });
+  } catch (err) { if (!err.needAdmin) SH.toast(err.message, { kind: 'error' }); }
+  finally { if (btn && btn.isConnected) btn.disabled = false; }
+}
+/* takes it off the list (its warning comes back); the entries it removed, or null */
+async function untrust(id) {
+  try {
+    let removed;
+    if (REAL) { const r = await eng('trust_remove', id); removed = r.removed || []; setTrustList(r.trusted); putPs(r.persistence); }
+    else { removed = trustList().filter(x => x.id === id); setTrustList(trustList().filter(x => x.id !== id)); putPs(null); }
+    return removed;
+  } catch (err) { if (!err.needAdmin) SH.toast(err.message, { kind: 'error' }); return null; }
+}
+async function retrust(entries) {
+  if (!entries || !entries.length) return false;
+  try {
+    if (REAL) { const r = await eng('trust_restore', entries); setTrustList(r.trusted); putPs(r.persistence); }
+    else { const ids = new Set(entries.map(x => x.id)); setTrustList([...trustList().filter(x => !ids.has(x.id)), ...entries]); putPs(null); }
+    return true;
+  } catch (err) { if (!err.needAdmin) SH.toast(err.message, { kind: 'error' }); return false; }
+}
+/* "Warn me again" (Auto-starts) and Remove (Settings): no question (nothing changes on the PC), a toast with Undo */
+async function warnAgain(id, btn) {
+  const x = trustList().find(y => y.id === id), name = (x && x.name) || id;
+  if (btn) btn.disabled = true;
+  const removed = await untrust(id);
+  if (btn && btn.isConnected) btn.disabled = false;
+  if (!removed) return;
+  SH.toast(t('StellarHub will warn you about «{name}» again', { name }), { action: { label: t('Undo'), sound: 'undo', run: async () => { if (await retrust(removed)) SH.toast(t('Undone.')); } } });
+}
+/* Settings > Privacy & Security: the list, with Remove on each */
+let trustEl = null;
+function trustRows() {
+  const l = trustList();
+  if (!l.length) return SH.emptyState({ art: 'none', small: true, title: t('Nothing marked as safe'), text: t('In Privacy & Security > Auto-starts, “Mark as safe” on something you know stops its warning.') });
+  return l.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map(x => `<div class="row pvt-row" data-tid="${esc(x.id)}"><span class="ri">${ic('shield')}</span><span class="rt"><b>${esc(x.name || x.path)}</b>
+    <span title="${esc(x.path)}">${esc(x.path)}</span><span class="pvt-id">${x.sha256 ? `SHA-256 <code>${esc(x.sha256.slice(0, 16))}…</code>` : esc(t('Signed by {name}', { name: x.signer || '' }))}${x.at ? ' · ' + esc(t('marked {when}', { when: ago(x.at) })) : ''}</span></span>
+    <button class="btn sm ghost" data-untrust="${esc(x.id)}" aria-label="${esc(t('Remove {name}', { name: x.name || x.path }))}">${ic('x')}${t('Remove')}</button></div>`).join('');
+}
+function paintTrustList() { const el = trustEl && trustEl.isConnected && $('#pvTrust', trustEl); if (el) el.innerHTML = trustRows(); }
+SH.settingsSections = SH.settingsSections || {};
+SH.settingsSections.privacy = {
+  html() {
+    return `<h3>${t('Privacy & Security')}</h3><p>${t('What Privacy & Security leaves out of its warnings because you said so.')}</p>
+      <div class="set"><div class="lbl"><div>${t('Trusted startup items')}<span>${t('Auto-starts you marked as safe. If one of them changes, StellarHub asks again. Removing one only brings its warning back: nothing is turned off.')}</span></div></div>
+        <div class="rows pvt-list" id="pvTrust">${trustRows()}</div></div>`;
+  },
+  mount(el) {
+    trustEl = el;
+    if (REAL) SH.engine('privacy', 'trust_list').then(l => { if (Array.isArray(l)) { state.settings.trustedAutostart = l; paintTrustList(); } }).catch(() => {});
+    el.addEventListener('click', e => { const b = e.target.closest('[data-untrust]'); if (b && !b.disabled) warnAgain(b.dataset.untrust, b); });
+  },
+};
 
 /* ================= module registration ================= */
 const rendered = {};

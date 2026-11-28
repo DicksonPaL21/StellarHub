@@ -3,6 +3,7 @@ one-time file migration that has to happen before the first read. Nothing here t
 import glob
 import json
 import os
+import re
 import shutil
 import threading
 import time
@@ -16,7 +17,7 @@ _lock = threading.Lock()  # one read-modify-write of the file at a time
 # exclusions, test results), not preferences
 KEEP_ON_RESET = ("autopilotRoutines", "autopilotLog", "autopilotSchema", "autopilotNotify", "activity", "pending",
                  "hangarKits", "updIgnored", "updSchedule", "cleanExclusions", "testerKbMissing", "cpsBest", "uiPort",
-                 "language")
+                 "language", "trustedAutostart")
 
 # the choices the installer may write with --setup key=value, and their type
 SETUP_KEYS = {"language": str, "startWithWindows": bool, "alwaysAdmin": bool, "widgetWasOpen": bool, "autoUpdate": bool}
@@ -168,6 +169,79 @@ def reset():
 def valid_import(data):
     """An imported settings file must be a JSON object."""
     return isinstance(data, dict)
+
+
+# ---------------------------------------------------------------- "Mark as safe" (Privacy & Security > Auto-starts)
+TRUST_KEY = "trustedAutostart"
+TRUST_MAX = 200
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_TRUST_TEXT = (("name", 260), ("where", 2048), ("cmd", 8192), ("kind", 16))
+
+
+def trusted_autostart(value):
+    """The auto-starts the user marked as safe, as saved in the file (which any program of the user's can edit): only
+    well-formed entries, at most TRUST_MAX, every text bounded, no duplicates. Each entry names the item (`id`), the
+    file it runs (`path`) and that file's SHA-256 or, for a signed file, its Authenticode signer; an entry without
+    them is dropped (it could never match anything)."""
+    out, seen = [], set()
+    if not isinstance(value, list):
+        return out
+    for x in value[:TRUST_MAX * 4]:
+        if not isinstance(x, dict):
+            continue
+        iid, path = x.get("id"), x.get("path")
+        if not (isinstance(iid, str) and 0 < len(iid) <= 2048 and isinstance(path, str) and 0 < len(path) <= 1024):
+            continue
+        e = {"id": iid, "path": path}
+        sha, signer = x.get("sha256"), x.get("signer")
+        if isinstance(sha, str) and _HEX64.match(sha.lower()):
+            e["sha256"] = sha.lower()
+        elif isinstance(signer, str) and 0 < len(signer.strip()) <= 512:
+            e["signer"] = signer
+        else:
+            continue
+        bad = False
+        for k, n in _TRUST_TEXT:
+            v = x.get(k, "")
+            if not isinstance(v, str) or len(v) > n:
+                bad = True
+                break
+            e[k] = v
+        if bad:
+            continue
+        at = x.get("at")
+        e["at"] = float(at) if isinstance(at, (int, float)) and not isinstance(at, bool) and 0 <= at < 1e11 else 0.0
+        key = (iid, path.lower(), e.get("sha256") or "", e.get("signer") or "")
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(e)
+        if len(out) >= TRUST_MAX:
+            break
+    return out
+
+
+def trusted_get():
+    """The trust list as it is in the file right now (validated)."""
+    return trusted_autostart(get().get(TRUST_KEY))
+
+
+def trusted_edit(change):
+    """Reads the trust list, passes it to change(list) -> new list, and saves that (validated again), as one step
+    under the file's lock. Returns the saved list, or None when the file can't be read or written right now (it is
+    never overwritten with less)."""
+    with _lock:
+        try:
+            data = load_strict()
+        except OSError:
+            return None
+        new = trusted_autostart(change(trusted_autostart(data.get(TRUST_KEY))))
+        data[TRUST_KEY] = new
+        try:
+            write_json(config.SETTINGS, data)
+        except OSError:
+            return None
+    return new
 
 
 # ---------------------------------------------------------------- the installer's --setup key=value
