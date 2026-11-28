@@ -25,7 +25,7 @@ html[data-int=min] #v-drivers .du-radar.on .sweep{animation-duration:4s}
 #v-drivers .du-time{font-size:var(--fs-sm);color:var(--faint);min-width:44px;text-align:right}
 
 #v-drivers .du-list{padding:10px 8px}
-#v-drivers .du-cols{display:grid;grid-template-columns:28px minmax(0,2.4fr) minmax(0,1.1fr) 112px 80px 140px;align-items:center;gap:var(--sp-md)}
+#v-drivers .du-cols{display:grid;grid-template-columns:28px minmax(0,2.4fr) minmax(0,1.1fr) 112px 80px 152px;align-items:center;gap:var(--sp-md)}
 #v-drivers .tbl-head.du-cols{padding:6px 12px 10px}
 #v-drivers .du-row{padding:11px 12px;border-radius:var(--r-m);cursor:pointer;transition:background-color calc(150ms*var(--f))}
 #v-drivers .du-row:hover{background:var(--raise2)}
@@ -168,6 +168,11 @@ html[data-int=min] #v-drivers .du-radar.on .sweep{animation-duration:4s}
 #v-drivers .du-list>.tbl-head{flex:none}
 #v-drivers .du-list>#duRows,#v-drivers .du-list>.du-inst,#v-drivers .du-list>.sk-rows{flex:1;min-height:0;overflow:auto}
 #v-drivers .du-actbar{position:relative;margin-top:0;flex:none}
+/* the hero and the notes above the list keep their height (shrunk, the hero cut its title at the top); in a short
+   window the radar is smaller and the list may be shorter, so a few rows still show above the selection bar */
+#v-drivers .du-wrap>.du-hero,#v-drivers .du-wrap>.du-src{flex:none}
+@media (max-height:860px){#v-drivers .du-wrap:has(>.du-hero){gap:10px}#v-drivers .du-hero{padding:10px 22px}#v-drivers .du-radar{zoom:.62}
+  #v-drivers .du-indet{margin-top:8px}#v-drivers .du-src+.du-src{margin-top:-4px}#v-drivers .du-list{min-height:150px}}
 #v-drivers .du-done{flex:none}
 /* all drivers: search and filters in the panel header; groups as sections of the same panel */
 #v-drivers .da-left{padding:12px 8px 4px}
