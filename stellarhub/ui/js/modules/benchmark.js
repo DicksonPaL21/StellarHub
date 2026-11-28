@@ -1135,9 +1135,16 @@ function renderHistory(el, ctx) {
   seg.addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.classList.contains('on')) return; $$('button', seg).forEach(x => x.classList.toggle('on', x === b)); SH.placeSeg(seg); HI.metric = b.dataset.v; chart.replay(); });
   $('[data-list]', el).addEventListener('click', async e => {
     const d = e.target.closest('[data-del]'); if (!d) return; const id = d.dataset.del; const r = (H.runs || []).find(x => x.id === id); if (!r) return;
+    /* one deletion per row: a second click while it fades out asked the engine again and played a second sound */
+    const row2 = d.closest('.bm-hrow'); if (!row2 || row2.dataset.going) return; row2.dataset.going = '1';
     SH.sound('delete');
-    const row2 = d.closest('.bm-hrow'); await anim(row2, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(16px,0,0)' }], { d: 220 }).finished.catch(() => {});
-    if (await deleteRun(id)) SH.toast(t('Result deleted.'), { action: { label: t('Undo'), sound: 'undo', run: async () => { const { id: _x, ...rest } = r; if (REAL) { try { const s = await SH.engine('benchmark', 'save_run', rest); H.runs.push(s); } catch (er) { console.error(er); } } else H.runs.push(r); H.runs.sort((a, b) => b.at - a.at); histChanged(); } } });
+    await anim(row2, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(16px,0,0)' }], { d: 220 }).finished.catch(() => {});
+    if (!(await deleteRun(id))) {
+      /* the engine could not delete it: the row comes back (it stayed invisible, with no word) and the user is told */
+      delete row2.dataset.going; anim(row2, [{ opacity: 0, transform: 'translate3d(16px,0,0)' }, { opacity: 1, transform: 'none' }], { d: 220 });
+      SH.toast(t('The result could not be deleted.'), { kind: 'error' }); return;
+    }
+    SH.toast(t('Result deleted.'), { action: { label: t('Undo'), sound: 'undo', run: async () => { const { id: _x, ...rest } = r; if (REAL) { try { const s = await SH.engine('benchmark', 'save_run', rest); H.runs.push(s); } catch (er) { console.error(er); SH.toast(t('The result could not be saved: {msg}', { msg: er.message }), { kind: 'error' }); return; } } else H.runs.push(r); H.runs.sort((a, b) => b.at - a.at); histChanged(); } } });
   });
   HI.chart = chart;
   onHistory(() => { hiPaint(); chart.draw(); });

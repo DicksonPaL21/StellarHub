@@ -264,5 +264,6 @@
  "benchmark|Copy": "Copia",
  "benchmark|Both": "Entrambi",
  "Benchmark Testing": "Benchmark Testing",
- "This is your only result so far. Run the test again to see how it changes over time.": "È il tuo unico risultato finora. Ripeti il test per vedere come cambia nel tempo."
+ "This is your only result so far. Run the test again to see how it changes over time.": "È il tuo unico risultato finora. Ripeti il test per vedere come cambia nel tempo.",
+  "The result could not be deleted.": "Impossibile eliminare il risultato."
 }
