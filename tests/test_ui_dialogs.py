@@ -266,9 +266,31 @@ class Dialogs(unittest.TestCase):
         self.assertIn("if (e.target.closest('#pvPlanGo')) { if (!planRun) runPlan(); return; }", src)
         self.assertRegex(js_function(src, "runPlan"), r"for \(const f of fs\) \{ if \(run\.stop\) break;[\s\S]*finally \{ planRun = null; \}")
 
-    def test_self_update_click_that_joins_a_background_download_still_installs(self):
-        start = js_function(read("js", "selfupdate.js"), "start")
+    def test_self_update_waits_for_what_the_user_started(self):
+        """Update now while an install queue runs: the update would close StellarHub when it is ready and cut the
+        queue off, so it says so and starts nothing (as the administrator relaunch does); a bg read does not block."""
+        src = read("js", "selfupdate.js")
         out = self.run_js(r"""
+          let running = false; const log = [], progressView = () => log.push('progress');
+          let acts = [{ user: true, bg: false, mod: 'hangar' }];
+          SH.activity = { list: () => acts };
+          SH.toast = (x, o) => log.push('toast:' + x + ':' + (o && o.kind));
+          SH.engine = async (m, fn) => { log.push('engine:' + fn); return null; };
+          const stepTo = noop, bar = noop, failView = x => { log.push('fail'); running = false; };
+          """ + js_line(src, "const userBusy") + "\n" + js_function(src, "start") + r"""
+          await start(); const busy = log.splice(0);
+          acts = [{ user: true, bg: true, mod: 'drivers' }, { user: false, bg: true, mod: 'updater' }];
+          await start();
+          out({ busy, free: log, running });
+        """)
+        self.assertEqual(out["busy"], ["toast:Something you started is still running. Update when it finishes.:warning"])
+        self.assertEqual(out["free"][:2], ["progress", "engine:start"])
+
+    def test_self_update_click_that_joins_a_background_download_still_installs(self):
+        src = read("js", "selfupdate.js")
+        start = js_line(src, "const userBusy") + "\n" + js_function(src, "start")
+        out = self.run_js(r"""
+          SH.activity = { list: () => [] };
           let running = false, stagedVer = null; const WHY = {}, mb = n => n + ' B';
           let box = document.body.appendChild(new El('div')); box.innerHTML = '<span id="suNow"></span><span id="suHint"></span>';
           const log = [], progressView = noop, stepTo = noop, bar = noop, paintSettings = noop;

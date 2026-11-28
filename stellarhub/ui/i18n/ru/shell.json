@@ -446,6 +446,7 @@
   "Open as administrator": "Открыть от имени администратора",
   "Opening…": "Открытие…",
   "Something you started is still running. Open as administrator when it finishes.": "Запущенная вами задача ещё выполняется. Откройте от администратора, когда она завершится.",
+  "Something you started is still running. Update when it finishes.": "Запущенная вами задача ещё выполняется. Обновите, когда она завершится.",
   "Windows didn't give permission. You're still in normal mode.": "Windows не дала разрешение. Вы по-прежнему в обычном режиме.",
   "That changed while StellarHub reopened, so it was not done. Check it and try again.": "Это изменилось, пока StellarHub открывался заново, поэтому действие не выполнено. Проверьте и повторите.",
   "You're in administrator mode now. Pick up where you left off.": "Теперь вы в режиме администратора. Продолжайте с того же места.",

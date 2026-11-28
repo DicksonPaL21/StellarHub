@@ -109,8 +109,13 @@ const WHY = { hash: () => t("The download did not match the fingerprint publishe
   signature: () => t("This update isn't signed by StellarHub's author, so it wasn't installed."),
   admin: () => t('Installing for all users needs administrator rights.'), source: () => t('This copy runs from the source code.') };
 
+/* something the user started still runs (an install queue, a driver install, a cleanup): the update closes
+   StellarHub when it is ready, which would cut that off, so it waits for it (as the administrator relaunch does) */
+const userBusy = () => SH.activity.list().some(a => a.user && !a.bg);
 async function start() {
-  if (running) return; running = true;
+  if (running) return;
+  if (userBusy()) { SH.toast(t('Something you started is still running. Update when it finishes.'), { kind: 'warning' }); return; }
+  running = true;
   progressView(); stepTo('download'); bar(0, true);
   let r;
   try { r = await SH.engine('selfupdate', 'start'); } catch (e) { failView(e.message); return; }

@@ -446,6 +446,7 @@
   "Open as administrator": "Abrir como administrador",
   "Opening…": "Abrindo…",
   "Something you started is still running. Open as administrator when it finishes.": "Algo que você iniciou ainda está em andamento. Abra como administrador quando terminar.",
+  "Something you started is still running. Update when it finishes.": "Algo que você iniciou ainda está em andamento. Atualize quando terminar.",
   "Windows didn't give permission. You're still in normal mode.": "O Windows não deu permissão. Você continua no modo normal.",
   "That changed while StellarHub reopened, so it was not done. Check it and try again.": "Isso mudou enquanto o StellarHub reabria, então não foi feito. Confira e tente de novo.",
   "You're in administrator mode now. Pick up where you left off.": "Agora você está no modo administrador. Continue de onde parou.",

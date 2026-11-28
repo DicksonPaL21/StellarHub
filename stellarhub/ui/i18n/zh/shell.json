@@ -446,6 +446,7 @@
   "Open as administrator": "以管理员身份打开",
   "Opening…": "正在打开…",
   "Something you started is still running. Open as administrator when it finishes.": "你启动的任务仍在运行。请在它完成后再以管理员身份打开。",
+  "Something you started is still running. Update when it finishes.": "你启动的任务仍在运行。请在它完成后再更新。",
   "Windows didn't give permission. You're still in normal mode.": "Windows 未授予权限。你仍处于普通模式。",
   "That changed while StellarHub reopened, so it was not done. Check it and try again.": "StellarHub 重新打开期间情况已有变化，所以未执行。请检查后重试。",
   "You're in administrator mode now. Pick up where you left off.": "你现在处于管理员模式。可以从刚才的地方继续。",
