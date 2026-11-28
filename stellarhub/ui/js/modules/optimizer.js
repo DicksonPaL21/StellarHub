@@ -618,7 +618,7 @@ async function runPlan(el, steps) {
   $('.ring', el).classList.remove('scanning');
   const gained = bootSaved() - before.boot;
   score = REAL ? calcScore() : Math.min(96, 64 + Math.round(freed / 1e9 * 1.2) + Math.round(gained * 1.1) + (DB.perf.ac === 'best' ? 3 : 0) + (servicePending('bal').length ? 0 : 3));
-  if (REAL) SH.logActivity(t('Optimization complete'), { sub: t('{size} freed', { size: gb(freed) }), ic: 'sparkle', go: 'optimizer', tab: 'overview' });
+  if (REAL) SH.logActivity(t('Optimization complete'), { sub: t('{size} freed', { size: gb(freed) }), ic: 'sparkle', go: 'optimizer', tab: 'overview', x: { k: 'freed', b: freed } });
   lastRun = { freed, gained, log };
   SH.rollNumber($('#optScore', el), score); paintRing(el);
   await wait(450);
@@ -890,7 +890,7 @@ function renderClean(el) {
     if (!r.cancelled) bar.style.transform = 'scaleX(1)';
     if (!act.end(r.cancelled ? { cancelled: true } : { ok: true, summary: t('{size} freed', { size: gb(freed) }) }))
       SH.toast(r.cancelled ? t('Stopped. Freed {size}.', { size: gb(freed) }) : t('Freed {size}.', { size: gb(freed) }), r.cancelled ? {} : { kind: 'success' });
-    if (REAL) SH.logActivity(r.cancelled ? t('Cleanup stopped') : t('Cleanup done'), { sub: t('{size} freed', { size: gb(freed) }), ic: 'broom', go: 'optimizer', tab: 'clean' });
+    if (REAL) SH.logActivity(r.cancelled ? t('Cleanup stopped') : t('Cleanup done'), { sub: t('{size} freed', { size: gb(freed) }), ic: 'broom', go: 'optimizer', tab: 'clean', x: { k: 'freed', b: freed } });
   });
   rendered.clean = sync;
 }
@@ -1196,7 +1196,7 @@ function renderRegistry(el) {
           for (const row of $$('.rg-it', el).filter(x => sel.has(x.dataset.k))) { anim(row, [{ opacity: 1, transform: 'none' }, { opacity: .25, transform: 'translate3d(18px,0,0)' }], { d: 260 }); }
           busyBtn(b, t('Checking again…')); await wait(260);
           await rescan(); regDone = !regCount();
-          SH.logActivity(t('{n} registry entries fixed', { n: r.fixed }), { sub: t('with a .reg backup'), ic: 'reg', go: 'optimizer', tab: 'registry' });
+          SH.logActivity(t('{n} registry entries fixed', { n: r.fixed }), { sub: t('with a .reg backup'), ic: 'reg', go: 'optimizer', tab: 'registry', x: { k: 'fixed', n: r.fixed || 0 } });
           const g = { group: 'rgUndo', ms: 120000 };
           const nf = (r.failed || []).length, first = nf ? String(r.failed[0]) : '';
           const msg = !nf ? t('{n} entries fixed.', { n: r.fixed }) : !r.fixed ? t("Nothing was fixed: {error}", { error: first }) : t("{n} fixed; {failed} couldn't be fixed. First one: {error}", { n: r.fixed, failed: nf, error: first });
@@ -1330,7 +1330,7 @@ function renderRepair(el) {
       const failed = err || (res && res.error);
       finish(failed);
       if (res && res.error && !err) { SH.toast(res.error, { ms: 9000, kind: 'error' }); return; }
-      if (!err) { SH.logActivity(t('{name}: done', { name: r.t }), { ic: r.ic, go: 'optimizer', tab: 'repair' }); SH.toast(r.reboot ? t('{name}: done. Restart to finish.', { name: r.t }) : t('{name}: done.', { name: r.t }), { kind: res && res.code ? 'warning' : 'success' }); }
+      if (!err) { SH.logActivity(t('{name}: done', { name: r.t }), { ic: r.ic, go: 'optimizer', tab: 'repair', x: { k: 'fixed', n: 1 } }); SH.toast(r.reboot ? t('{name}: done. Restart to finish.', { name: r.t }) : t('{name}: done.', { name: r.t }), { kind: res && res.code ? 'warning' : 'success' }); }
       else if (!err.needAdmin) SH.sound('error');
       return;
     }

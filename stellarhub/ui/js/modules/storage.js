@@ -1016,10 +1016,10 @@ async function renderBig(el) {
     anim(row, [{ opacity: 1, transform: 'none', height: h + 'px' }, { opacity: 0, transform: 'translate3d(30px,0,0)', height: h + 'px', offset: .5 }, { opacity: 0, transform: 'translate3d(30px,0,0)', height: '0px', paddingTop: '0px', paddingBottom: '0px' }], { d: 440 })
       .finished.then(() => { row.remove(); total2(); }).catch(() => {});
     if (perm) {
-      SH.logActivity(T('{name} deleted permanently', { name: n.name }), { sub: T('{size} freed', { size: fmtB(n.size) }), ic: 'trash', go: ID, tab: 'largest' });
+      SH.logActivity(T('{name} deleted permanently', { name: n.name }), { sub: T('{size} freed', { size: fmtB(n.size) }), ic: 'trash', go: ID, tab: 'largest', x: { k: 'freed', b: n.size } });
       SH.toast(T('{name} deleted permanently.', { name: n.name })); return;
     }
-    SH.logActivity(T('{name} sent to the Recycle Bin', { name: n.name }), { sub: T('{size} freed', { size: fmtB(n.size) }), ic: 'trash', go: ID, tab: 'largest' });
+    SH.logActivity(T('{name} sent to the Recycle Bin', { name: n.name }), { sub: T('{size} freed', { size: fmtB(n.size) }), ic: 'trash', go: ID, tab: 'largest', x: { k: 'freed', b: n.size } });
     SH.toast(T('{name} sent to the Recycle Bin.', { name: n.name }), { action: { label: T('Undo'), sound: 'undo', run: async () => {
       const rr = await fromTrash(path); if (!rr || !rr.ok) { SH.toast((rr && rr.error) || T("Couldn't restore it."), { kind: 'error' }); return; }
       BIG.removed.delete(id); const l = $('.st-blist', el); const before = new Map($$('.st-br', l).map(r => [r.dataset.big, r.getBoundingClientRect().top])); el._paint();
@@ -1150,7 +1150,7 @@ async function cleanGroups(groups, el) {
   }
   if (failed.length) { const why = failed.find(Boolean) || T('in use'); SH.toast(failed.length > 1 ? T("{n} copies couldn't be moved: {why}", { n: failed.length, why }) : T("1 copy couldn't be moved: {why}", { why }), { kind: 'warning' }); }
   if (!moved.length) return;
-  SH.logActivity(T('Duplicate copies sent to the Recycle Bin'), { sub: T('{size} freed', { size: fmtB(freed) }), ic: 'copy', go: ID, tab: 'duplicates' });
+  SH.logActivity(T('Duplicate copies sent to the Recycle Bin'), { sub: T('{size} freed', { size: fmtB(freed) }), ic: 'copy', go: ID, tab: 'duplicates', x: { k: 'freed', b: freed } });
   SH.toast(T('{size} sent to the Recycle Bin.', { size: fmtB(freed) }), { ms: 7000, action: { label: T('Undo'), sound: 'undo', run: async () => {
     let back = 0; for (const p of moved) { const r = await fromTrash(p); if (r && r.ok) back++; }
     groups.forEach(d => { moved.forEach(p => d.gone && d.gone.delete(p)); d.done = false; const b = $(`[data-dgo="${d.id}"]`, el); if (b) b.classList.remove('done'); const g = $(`[data-dg="${d.id}"]`, el); if (g) { g.style.display = ''; g.getAnimations().forEach(a => a.cancel()); anim(g, [{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { d: 400, e: EASE.spring }); } });
@@ -1177,7 +1177,7 @@ async function deleteForGood(items, el) {
   updDups(el, 500);
   if (failed.length) SH.toast(T("{n} copies couldn't be deleted: {why}", { n: failed.length, why: failed.find(Boolean) || T('in use') }), { kind: 'warning' });
   if (!n) return;
-  SH.logActivity(T('Duplicate copies deleted permanently'), { sub: T('{size} freed', { size: fmtB(freed) }), ic: 'copy', go: ID, tab: 'duplicates' });
+  SH.logActivity(T('Duplicate copies deleted permanently'), { sub: T('{size} freed', { size: fmtB(freed) }), ic: 'copy', go: ID, tab: 'duplicates', x: { k: 'freed', b: freed } });
   SH.toast(T('{size} deleted permanently.', { size: fmtB(freed) }), { ms: 7000 });
 }
 

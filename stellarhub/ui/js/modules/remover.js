@@ -512,7 +512,7 @@ function openFlow(progs, opts = {}) {
     if (scanShown) SH.sound('scan_complete');
     act.end({ ok: true, summary: items.length ? T('{name} uninstalled. {n} leftovers to review.', { name: one.name, n: items.length }) : T('{name} uninstalled. Nothing was left behind.', { name: one.name }) });
     if (res.still_registered && mode !== 'forced') SH.toast(T('The program is still registered: maybe you cancelled the uninstaller. Review the leftovers carefully.'), { ms: 6000, kind: 'warning' });
-    SH.logActivity(T('{name} uninstalled', { name: one.name }), { sub: SMODE[mode], ic: 'remover', go: 'remover', tab: 'history' });
+    SH.logActivity(T('{name} uninstalled', { name: one.name }), { sub: SMODE[mode], ic: 'remover', go: 'remover', tab: 'history', x: { k: 'rm', n: 1 } });
     await wait(400); if (!closed) stepReview();
   }
   const ckRow = (id, icon, title, sub) => `<div class="ck" data-c="${id}"><span class="st">${ic(icon)}</span><div><b>${esc(title)}</b><span class="s">${esc(sub)}</span></div><span class="n"></span></div>`;
@@ -803,7 +803,7 @@ function renderBatch(el) {
           const warn = x.uninstall && x.uninstall.ok === false; if (warn && x.uninstall.still_registered) still = true;
           if (p && !x.error) setChip(p, warn ? T('With warnings') : PL(x.scan ? x.scan.items.length : 0, '{n} leftover', '{n} leftovers'), warn ? 'warn' : 'ok'); if (p && x.error) setChip(p, x.error.slice(0, 40), 'bad'); });
         if (still) SH.toast(T('The program is still registered: maybe you cancelled the uninstaller. Review the leftovers carefully.'), { ms: 6000, kind: 'warning' });
-        SH.logActivity(T('{n} programs uninstalled in a batch', { n: ps.length }), { ic: 'remover', go: 'remover', tab: 'history' });
+        SH.logActivity(T('{n} programs uninstalled in a batch', { n: ps.length }), { ic: 'remover', go: 'remover', tab: 'history', x: { k: 'rm', n: ps.length } });
       } catch (e) { SH.toast(jobErr(e), { kind: 'error' }); } finally { rpStop(); }
       running = false;
       const done = document.createElement('div'); done.className = 'rd-acts'; done.style.marginTop = '8px';

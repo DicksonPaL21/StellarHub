@@ -348,7 +348,7 @@ async function queueWorker() {
     if (cur.cancelAfter && cur.st !== 'done') cur.st = 'cancel';
     /* whatever goes wrong below, the other workers are woken: else they wait for good and the queue never ends */
     try {
-    if (cur.st === 'done') { it.done = true; onItemDone(it); SH.logActivity(t('{name} updated', { name: dn(it.name) }), { sub: it.to && it.kind !== 'wu' ? t('to version {v}', { v: it.to }) : (it.kb || ''), ic: 'updater', go: ID, tab: 'apps' }); }
+    if (cur.st === 'done') { it.done = true; onItemDone(it); SH.logActivity(t('{name} updated', { name: dn(it.name) }), { sub: it.to && it.kind !== 'wu' ? t('to version {v}', { v: it.to }) : (it.kb || ''), ic: 'updater', go: ID, tab: 'apps', x: { k: 'upd', n: 1 } }); }
     /* a failed update stays in the history too, with the reason: nobody should believe it was installed */
     else if (cur.st === 'fail') SH.logActivity(t('{name} could not be updated', { name: dn(it.name) }), { sub: String(cur.msg || t('Something went wrong.')).slice(0, 120), ic: 'alert', go: ID, tab: 'apps' });
     updQRow(cur); if (cur.st !== 'done') unqueued(it);

@@ -624,12 +624,14 @@ const actions = { add(list) { registry.actions.push(...list); }, all: () => regi
    SH.logActivity('Brave updated', { sub: 'to version 1.85', ic: 'updater', go: 'updater', tab: 'apps' })
    SH.setPending('drivers', 4)   // keys: drivers, apps, junk (in GB) */
 function logActivity(text, o = {}) {
-  const list = (state.settings.activity || []).slice(0, 39);
+  const list = (state.settings.activity || []).slice(0, 59);
   const src = x => { const r = x && _recent.get(x); return r ? (r[1] ? [r[0], r[1]] : [r[0]]) : undefined; };
   /* t / sub: the text as it was written (kept for old readers); k / sk: English key + vars, translated when shown */
   const e = { t: text, sub: o.sub || '', ic: o.ic || 'check', go: o.go || '', tab: o.tab || '', at: Date.now() };
   const k = src(text), sk = src(o.sub); if (k) e.k = k; if (sk) e.sk = sk;
-  /* weekly x (WP4) */
+  /* weekly x (WP4): o.x, what the line counts for the weekly report ({k:'freed', b} bytes, {k:'upd'|'drv'|'rm'|'fixed', n});
+     old readers ignore it. 60 entries: about a week of a busy PC */
+  if (o.x && typeof o.x === 'object') e.x = { ...o.x };
   list.unshift(e);
   state.settings.activity = undefined; setSetting('activity', list);
 }

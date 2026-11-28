@@ -513,7 +513,7 @@ function renderUpdates(el, ctx) {
     if (REAL) SH.setPending('drivers', st.updates.length);
     const nOk = okIds.size;
     SH.sound(err || !nOk ? 'error' : failed ? 'warning' : 'success');
-    if (nOk) SH.logActivity(nOk === 1 ? t('{n} driver installed', { n: nOk }) : t('{n} drivers installed', { n: nOk }), { sub: todo.filter(u => okIds.has(u.id)).map(u => u.d.name).slice(0, 2).join(', '), ic: 'drivers', go: 'drivers', tab: 'history' });
+    if (nOk) SH.logActivity(nOk === 1 ? t('{n} driver installed', { n: nOk }) : t('{n} drivers installed', { n: nOk }), { sub: todo.filter(u => okIds.has(u.id)).map(u => u.d.name).slice(0, 2).join(', '), ic: 'drivers', go: 'drivers', tab: 'history', x: { k: 'drv', n: nOk } });
     const done = document.createElement('div'); done.className = 'pan du-done';
     const ttl = err ? t('The installation was interrupted') : !nOk ? t('No driver was installed')
       : failed ? (nOk === 1 ? t('{n} driver installed, {failed} with errors', { n: nOk, failed }) : t('{n} drivers installed, {failed} with errors', { n: nOk, failed }))
@@ -871,7 +871,7 @@ async function renderBackup(el) {
     busyText(btn, t('Reading…'));
     try { await loadStore(true); } finally { freeBtn(btn); dsSync(); }
     const freed = fmt1((r && r.freedMb) || 0);
-    if (okN) SH.logActivity(t('Old driver copies removed'), { sub: okN === 1 ? t('{n} package, {mb} MB', { n: okN, mb: freed }) : t('{n} packages, {mb} MB', { n: okN, mb: freed }), ic: 'trash', go: 'drivers', tab: 'backup' });
+    if (okN) SH.logActivity(t('Old driver copies removed'), { sub: okN === 1 ? t('{n} package, {mb} MB', { n: okN, mb: freed }) : t('{n} packages, {mb} MB', { n: okN, mb: freed }), ic: 'trash', go: 'drivers', tab: 'backup', x: { k: 'freed', b: Math.round(((r && r.freedMb) || 0) * 1048576) } });
     SH.toast(okN ? (okN === 1 ? t('Removed {n} old copy ({mb} MB).', { n: okN, mb: freed }) : t('Removed {n} old copies ({mb} MB).', { n: okN, mb: freed })) + (bad.length ? ' ' + t('{n} kept: Windows reported them in use.', { n: bad.length }) : '')
       : bad.length ? t('Nothing was removed: {msg}', { msg: bad[0].msg }) : r && r.msg ? t('Nothing was removed: {msg}', { msg: r.msg }) : t('Nothing was removed (they are in use now).'));
   });
