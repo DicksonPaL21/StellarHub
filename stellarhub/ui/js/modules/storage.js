@@ -204,7 +204,7 @@ const API = {
   /* scan with progress: onProgress({files, path, frac, rate}) */
   async scan(onProgress) {
     if (await isReal()) {
-      const job = SH.job('storage', 'scan', [ST.target], { onProgress: m => { if (m.kind === 'progress') onProgress({ files: m.data.files || 0, path: m.text, frac: m.pct, rate: m.data.rate, exact: m.data.exact, method: m.data.method, unit: m.data.unit }); } });
+      const job = SH.job('storage', 'scan', [ST.target], { onProgress: m => { if (m.kind === 'progress') onProgress({ files: m.data.files || 0, path: m.text, frac: m.pct, rate: m.data.rate, exact: m.data.exact, method: m.data.method, unit: m.data.unit, fastOff: !!m.data.fast_off }); } });
       ST.job = job;
       try {
         const r = await job; ST.info = r.info; NODES.clear(); TREE = adopt(r.root, null);
@@ -213,11 +213,11 @@ const API = {
       } finally { ST.job = null; }
     }
     const t = mockTree(); const dirs = t.all.filter(n => n.dir && n.size > 200 * MB);
-    const dur = 2300, t0 = performance.now();
+    const dur = 2300, t0 = performance.now(), fastOff = /[?&]slowscan=1\b/.test(location.search);   /* ?slowscan=1: the fast mode's fallback note */
     while (true) {
       if (ST.cancelMock) { ST.cancelMock = false; throw Object.assign(new Error('cancelled'), { cancelled: true }); }
       const k = Math.min(1, (performance.now() - t0) / dur); const e = 1 - Math.pow(1 - k, 1.6);
-      onProgress({ files: Math.round(t.fc * e), path: pathOf(dirs[Math.min(dirs.length - 1, Math.floor(k * dirs.length))]), frac: e });
+      onProgress({ files: Math.round(t.fc * e), path: pathOf(dirs[Math.min(dirs.length - 1, Math.floor(k * dirs.length))]), frac: e, fastOff });
       if (k >= 1) break; await wait(50);
     }
     return t;
@@ -527,6 +527,7 @@ function renderMap(el) {
           <div class="st-dial"><div class="st-rg"><i class="st-tk"></i><svg class="st-av" viewBox="0 0 190 190" aria-hidden="true"><circle cx="95" cy="95" r="91" pathLength="100" transform="rotate(-90 95 95)"/></svg><i class="st-co"></i></div>
             <div class="st-sv"><b class="st-sn">0</b><span>${T('files read')}</span></div></div>
           <div class="st-sp faint">${T('Preparing the scan…')}</div><div class="st-ss muted">&nbsp;</div>
+          <div class="st-fn faint">${ic('info')}<span>${T('Fast mode unavailable on this drive: reading folder by folder')}</span></div>
           <button class="btn sm ghost st-cancel" data-cancel>${ic('x')}${T('Cancel')}</button></div></div>
         <div class="st-idle"></div>
       </div>
@@ -741,7 +742,8 @@ async function runScan(user) {
   const mapEl = el && $('.st-map', el); if (mapEl) mapEl.classList.remove('idle');
   if (sc) {
     sc.classList.remove('done'); sc.classList.add('busy');
-    $$('.st-dial, .st-sp, .st-ss, .st-cancel', sc).forEach(x => { x.getAnimations().forEach(a => a.cancel()); });
+    $$('.st-dial, .st-sp, .st-ss, .st-fn, .st-cancel', sc).forEach(x => { x.getAnimations().forEach(a => a.cancel()); });
+    $('.st-fn', sc).classList.remove('on');
     SH.rollNumber($('.st-sn', sc), 0, { plain: true }); setPathText($('.st-sp', sc), T('Preparing the scan…')); $('.st-ss', sc).innerHTML = '&nbsp;';
     anim(sc, [{ opacity: 0, transform: 'scale(.97)' }, { opacity: 1, transform: 'none' }], { d: 380, e: EASE.out });
   }
@@ -749,7 +751,7 @@ async function runScan(user) {
   if (TM.ready) { TM.ready = false; TM.dirty = true; }
   const dial = sc && $('.st-dial', sc); if (dial) { dial.classList.remove('fin', 'det'); setArc(dial, 0, true); }
   let last = 0, lastT = performance.now(), shown = 0, t;
-  const spEl = sc && $('.st-sp', sc), unitEl = sc && $('.st-sv span', sc); if (unitEl) unitEl.textContent = T('files read');
+  const spEl = sc && $('.st-sp', sc), unitEl = sc && $('.st-sv span', sc), fnEl = sc && $('.st-fn', sc); if (unitEl) unitEl.textContent = T('files read');
   try {
     t = await API.scan(p => {
       scanProg = { files: p.files, frac: p.frac || 0, unit: p.unit }; paintScanWait();
@@ -757,6 +759,8 @@ async function runScan(user) {
       if (!sc) return;
       SH.rollNumber($('.st-sn', sc), p.files, { tick: true }); setPathText(spEl, p.path || ' ');
       if (unitEl && p.unit) { const u = p.unit === 'entries' ? T('entries read') : T('files read'); if (unitEl.textContent !== u) unitEl.textContent = u; }
+      /* the NTFS file table could not be read (the engine's log says why): the folder walker starts over from 0, slower */
+      if (p.fastOff && fnEl && !fnEl.classList.contains('on')) { fnEl.classList.add('on'); shown = 0; }
       if (dial && p.frac > 0) { shown = Math.max(shown, p.frac); dial.classList.add('det'); setArc(dial, shown); }
       const now = performance.now();
       if (now - lastT > 500) {
@@ -800,7 +804,7 @@ async function runScan(user) {
   if (sc) {
     sc.classList.remove('busy');
     $('.st-ss', sc).textContent = T('{files} files in {dirs} folders', { files: fmtInt(t.fc), dirs: fmtInt(t.dirs) });
-    const dial = $('.st-dial', sc), rest = $$('.st-sp, .st-ss, .st-cancel', sc);
+    const dial = $('.st-dial', sc), rest = $$('.st-sp, .st-ss, .st-fn, .st-cancel', sc);
     rest.forEach(x => anim(x, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translate3d(0,6px,0)' }], { d: 260, delay: 160 }));
     dial.classList.add('fin');
     anim(dial, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.5)', opacity: 0 }], { d: 520, delay: 220, e: EASE.io });

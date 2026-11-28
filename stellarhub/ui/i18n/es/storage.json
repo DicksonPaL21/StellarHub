@@ -214,5 +214,6 @@
   "The map shows the result of a new scan: it reads every folder again, so it is always current. Nothing is changed.": "El mapa muestra el resultado de un análisis nuevo: vuelve a leer cada carpeta, así que siempre está al día. No se cambia nada.",
   "The scan reads every folder and draws a map of the drive: the bigger the block, the more space it takes. Nothing is changed.": "El análisis lee cada carpeta y dibuja un mapa de la unidad: cuanto más grande el bloque, más espacio ocupa. No se cambia nada.",
   "Read them as administrator": "Leerlas como administrador",
-  "to read the system folders Windows keeps from normal mode.": "para leer las carpetas del sistema que Windows oculta al modo normal."
+  "to read the system folders Windows keeps from normal mode.": "para leer las carpetas del sistema que Windows oculta al modo normal.",
+  "Fast mode unavailable on this drive: reading folder by folder": "Modo rápido no disponible en esta unidad: leyendo carpeta por carpeta"
 }

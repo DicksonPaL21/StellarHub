@@ -106,6 +106,7 @@ class Scan:
         self.disk = None
         self.method = "folders"  # "mft" (file table read directly) or "folders" (folder walker)
         self.alloc = 0           # bytes actually used on disk (only measured by the MFT read)
+        self.fast_off = False    # the MFT read was tried on an NTFS drive and refused: the slower walker ran instead
 
 
 _cur = {"scan": None}
@@ -226,12 +227,15 @@ def _scan_locked(job, target, threads):
         except Exception as e:   # anything unexpected: the folder walker still gives a correct result
             if getattr(job, "cancelled", False):
                 raise
-            print("[storage] MFT read not used:", e)
+            print("[storage] MFT read not used (fast mode off, reading folder by folder):", repr(e))
+            s.fast_off = True
             s.index = {root.id: root}
             root.kids, root.files, root.small, root.size, root.fc = [], [], None, 0, 0
             s.files = s.bytes = s.alloc = 0
             s.exts, s.big, s.fidx = {}, [], {}
     if s.method != "mft":
+        if s.fast_off:      # the UI says why this scan is slower (one line under the speed); the walker starts at 0
+            job.progress(0, force=True, fast_off=True)
         _scan_folders(job, s, target, whole_drive, threads, t0)
     job.progress(.995, tr("Sorting…"), force=True, files=s.files, bytes=s.bytes, method=s.method)
     _finish(s)
@@ -254,10 +258,16 @@ def _scan_mft(job, s, t0):
     try:
         m = ntfs.read(s.target[:2], progress=prog, cancelled=lambda: job.cancelled)
     except ntfs.NotAvailable as e:
-        print("[storage] MFT not available:", e)
+        if isinstance(e, ntfs.NotNtfs):     # FAT32, exFAT...: the walker is the normal way there, nothing to tell
+            print("[storage] not NTFS, reading folder by folder:", e)
+        else:
+            print("[storage] MFT not available (fast mode off, reading folder by folder):", e)
+            s.fast_off = True
         return False
     if m is None:
         job.stop()
+    if m.get("mft_pieces", 1) > 1:
+        print(f"[storage] MFT read through its attribute list: its runs are in {m['mft_pieces']} pieces")
     job.progress(.92, tr("Building the folder tree"), force=True, method="mft", unit="entries")
     n, fl, par, size, alloc, mt, ex = m["n"], m["flags"], m["parent"], m["size"], m["alloc"], m["mtime"], m["ext"]
     names, exts = m["names"], m["exts"]

@@ -117,6 +117,12 @@ html[data-int=min] #v-storage .st-scan.busy .st-co{animation:none;opacity:.6}
 #v-storage .st-sv span{font-size:var(--fs-cap);color:var(--mute);margin-top:4px;white-space:nowrap}
 #v-storage .st-sp{width:100%;height:17px;line-height:17px;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:clip;text-align:center;flex:none}
 #v-storage .st-ss{width:100%;height:17px;line-height:17px;font-size:var(--fs-sm);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center;font-variant-numeric:tabular-nums;flex:none}
+/* why this scan is slower (the NTFS file table could not be read): one line, only when it happens */
+#v-storage .st-fn{display:none;align-items:center;justify-content:center;gap:6px;width:100%;height:17px;line-height:17px;font-size:var(--fs-sm);white-space:nowrap;flex:none}
+#v-storage .st-fn.on{display:flex;animation:stfn calc(320ms*var(--f)) var(--e-out)}
+#v-storage .st-fn svg{width:var(--ic-s);height:var(--ic-s);flex:none}
+#v-storage .st-fn span{overflow:hidden;text-overflow:ellipsis}
+@keyframes stfn{from{opacity:0}}
 #v-storage .st-side{display:flex;flex-direction:column;gap:var(--sp-md);min-height:0}
 #v-storage .st-info{flex:none}
 #v-storage .st-skel{display:flex;flex-direction:column;gap:10px}
