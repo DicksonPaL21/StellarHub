@@ -338,6 +338,21 @@ class _Nvml:
         }
 
 
+def _power_state_of(name, states):
+    """The D-state of the adapter called `name` (the kernel's adapter name) in {Device Manager name: state}. When the
+    two names differ (a driver can name the adapter one way and its device another), the only adapter of the same
+    maker stands for it: an unknown state is read as awake, and asking NVML or ADL then would wake a sleeping card."""
+    if name in states:
+        return states[name]
+    low = (name or "").lower()
+    vendor = "nvidia" if "nvidia" in low else "amd" if ("amd" in low or "radeon" in low) else None
+    if vendor is None:
+        return None
+    same = [s for n, s in states.items() if (vendor in (n or "").lower() or (vendor == "amd" and "radeon" in (n or "").lower()))
+            and gpu_kind(n) == "discrete"]
+    return same[0] if len(same) == 1 else None
+
+
 def nvidia_asleep():
     """True when every NVIDIA display adapter is powered down (D3), read through SetupAPI without waking it. Opening
     NVML then wakes the card (on an Optimus laptop it stays out of D3cold while it is asked every few seconds), and a
@@ -636,7 +651,7 @@ class Sampler:
             self._pstate = _display_power_states()
             self._pstate_at = now
         dname = names.get(dgpu, "")
-        dstate = next((s for n, s in self._pstate.items() if n == dname), None)
+        dstate = _power_state_of(dname, self._pstate)
         if dstate is not None and dstate > 1:
             self._release_gpu()
             out["state"] = "asleep"  # D3: powered down, nothing to read without waking it

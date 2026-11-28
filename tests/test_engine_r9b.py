@@ -177,6 +177,20 @@ class MonitorHealthTests(unittest.TestCase):
             self.assertEqual(monitor.health()["classes"], whole["classes"])
 
 
+class DgpuPowerStateTests(unittest.TestCase):
+    def test_the_state_of_a_card_named_differently_by_device_manager(self):
+        from stellarhub.engine import telemetry as t
+        states = {"Intel(R) UHD Graphics": 1, "NVIDIA GeForce RTX 5070 Laptop GPU": 4}
+        self.assertEqual(t._power_state_of("NVIDIA GeForce RTX 5070 Laptop GPU", states), 4)
+        self.assertEqual(t._power_state_of("NVIDIA GeForce RTX 5070 Laptop", states), 4)     # another spelling: same maker
+        self.assertIsNone(t._power_state_of("Intel(R) RaptorLake-S Mobile Graphics Controller", states))
+        two = {"NVIDIA GeForce RTX 3090": 1, "NVIDIA GeForce RTX 3080": 4}
+        self.assertIsNone(t._power_state_of("NVIDIA GeForce RTX 3090 Ti", two))             # which one? not guessed
+        amd = {"AMD Radeon(TM) Graphics": 1, "AMD Radeon RX 7600S": 4}
+        self.assertEqual(t._power_state_of("AMD Radeon RX 7600S Graphics", amd), 4)          # the dedicated one
+        self.assertIsNone(t._power_state_of("x", {}))
+
+
 RU_LOG = "\r\n".join([
     "=== Ведение журнала начато: 28.11.2026  19:40:01 ===",
     "Информация 1603. Файл C:\\Program Files\\Foxit Software\\Foxit PDF Editor\\FoxitPDFEditor.exe используется "
