@@ -60,8 +60,13 @@ class MainWindowApi:
     def relaunch_admin(self, ticket=None):
         """Opens an elevated copy and closes this one. If the user says no in UAC, nothing changes. ticket: where the
         user was and what they asked for (stellarhub/resume.py); the elevated copy gets its hash on its command line.
-        Answers True (Windows said yes: this copy quits), False (Windows said no) or "busy" (a task the user started
-        still runs here: quitting now would cut it off, so nothing is asked)."""
+        Answers True (Windows said yes: this copy quits), False (Windows said no), "busy" (a task the user started
+        still runs here: quitting now would cut it off, so nothing is asked) or "isolated" (an isolated test copy,
+        STELLARHUB_ISOLATED=1: it never asks Windows and never reopens, so a test can't raise a real UAC prompt or
+        start a second, elevated StellarHub next to the user's)."""
+        if config.ISOLATED:
+            print("[start] relaunch as administrator: not in an isolated test copy", flush=True)
+            return "isolated"
         if config.is_admin():
             return True
         try:

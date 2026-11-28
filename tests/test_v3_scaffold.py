@@ -334,5 +334,25 @@ class EngineStubs(unittest.TestCase):
         self.assertLess(app.index("profiles.restore_left_over()"), app.index("webview.start("))   # before the window shows
 
 
+class AdminRelaunch(unittest.TestCase):
+    def test_an_isolated_test_copy_never_asks_windows(self):
+        from stellarhub import config, elevation
+        from stellarhub.api.main_window import MainWindowApi
+
+        class W(MainWindowApi):
+            def __init__(self):
+                self._quitting = False
+        with mock.patch.object(config, "ISOLATED", True), mock.patch.object(config, "is_admin", return_value=False), \
+                mock.patch.object(elevation, "relaunch_elevated") as up, mock.patch("stellarhub.splash.show") as splash:
+            self.assertEqual(W().relaunch_admin({"view": "drivers"}), "isolated")
+        up.assert_not_called()
+        splash.assert_not_called()
+        msg = "A test copy of StellarHub doesn't open as administrator."
+        self.assertIn("else if (r === 'isolated') toast(SH.t(\"" + msg + "\"), { kind: 'warning' });", read("js", "shell.js"))
+        self.assertIn("if (r === 'isolated') { SH.toast(t(\"" + msg + "\"), { kind: 'warning' }); return false; }", read("js", "admin-resume.js"))
+        with open(os.path.join(ROOT, "stellarhub", "tray.py"), encoding="utf-8") as fh:
+            self.assertIn('elif r == "isolated":', fh.read())
+
+
 if __name__ == "__main__":
     unittest.main()

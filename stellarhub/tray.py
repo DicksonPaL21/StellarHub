@@ -294,9 +294,13 @@ class Tray:
     def to_admin(self):
         """The menu's "Turn on administrator mode". While something the user started still runs here, nothing is asked
         (relaunch_admin answers "busy") and the menu said nothing at all: now a notification says why."""
-        if self.api.relaunch_admin() == "busy":
+        r = self.api.relaunch_admin()
+        if r == "busy":
             from .i18n import tr
             self.notify(tr("Something you started is still running. Open as administrator when it finishes."))
+        elif r == "isolated":
+            from .i18n import tr
+            self.notify(tr("A test copy of StellarHub doesn't open as administrator."))
 
     def notify(self, text, title="StellarHub", on_click=None):
         """on_click: what a click on this notification does (it replaces the previous one's; None: nothing)."""

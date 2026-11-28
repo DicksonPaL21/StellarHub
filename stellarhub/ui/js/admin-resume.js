@@ -139,6 +139,7 @@ async function relaunch(tk, always = false) {
   const r = SH.relaunchAdmin ? await SH.relaunchAdmin(tk, { always }) : await SH.call('relaunch_admin', tk);
   if (r === true) { SH.toast(t('Opening StellarHub as administrator…')); return true; }
   if (r === 'busy') { SH.toast(t('Something you started is still running. Open as administrator when it finishes.'), { kind: 'warning' }); return 'busy'; }
+  if (r === 'isolated') { SH.toast(t("A test copy of StellarHub doesn't open as administrator."), { kind: 'warning' }); return false; }
   SH.toast(t("Windows didn't give permission. You're still in normal mode."), { kind: 'warning' });
   return false;
 }

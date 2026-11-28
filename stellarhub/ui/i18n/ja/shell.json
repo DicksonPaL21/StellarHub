@@ -450,5 +450,6 @@
   "You're in administrator mode now. Pick up where you left off.": "管理者モードになりました。中断したところから続けてください。",
   "Windows asks each time.": "毎回 Windows が確認します。",
   "Windows denied access.": "Windows によってアクセスが拒否されました。",
-  "Profiles": "プロファイル"
+  "Profiles": "プロファイル",
+  "A test copy of StellarHub doesn't open as administrator.": "StellarHub のテスト用コピーは管理者として開きません。"
 }

@@ -852,7 +852,8 @@ function hideNote() {
    o.always (the prompt's "Always open as administrator" box, or that switch in Settings > Administrator) turns the
    setting on. adminAsked: the administrator copy plays admin_granted when it opens (js/sounds.js). ticket: where the
    user is and what they asked for (SH.resume.ticket). Answers true (this copy closes), false (Windows said no: nothing
-   changed, the setting is put back as it was), 'busy' (a task still runs: nothing was asked) or undefined (sample). */
+   changed, the setting is put back as it was), 'busy' (a task still runs: nothing was asked), 'isolated' (a test copy:
+   never asks, never reopens) or undefined (sample). */
 SH.relaunchAdmin = async (ticket, o = {}) => {
   const was = !!state.settings.alwaysAdmin, ch = { adminAsked: Date.now() };
   if (o.always) ch.alwaysAdmin = true;
@@ -870,6 +871,7 @@ async function askAdmin(direct, always = false) {
   if (r === true) toast(SH.t('Opening StellarHub as administrator…'));
   else if (r === false) toast(SH.t("Windows didn't give permission. You're still in normal mode."), { kind: 'warning' });
   else if (r === 'busy') toast(SH.t('Something you started is still running. Open as administrator when it finishes.'), { kind: 'warning' });
+  else if (r === 'isolated') toast(SH.t("A test copy of StellarHub doesn't open as administrator."), { kind: 'warning' });
   else { state.settings.adminAsked = 0; setAdmin(true); SH.sound('admin_granted'); toast(SH.t('Administrator mode (simulated outside the app).')); }
 }
 /* the pill carries an icon, not a dot: a shield with a check for administrator mode, a plain shield outline for normal mode */

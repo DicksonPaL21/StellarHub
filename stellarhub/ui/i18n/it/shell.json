@@ -452,5 +452,6 @@
   "You're in administrator mode now. Pick up where you left off.": "Ora sei in modalità amministratore. Riprendi da dove eri rimasto.",
   "Windows asks each time.": "Windows lo chiede ogni volta.",
   "Windows denied access.": "Windows ha negato l'accesso.",
-  "Profiles": "Profili"
+  "Profiles": "Profili",
+  "A test copy of StellarHub doesn't open as administrator.": "Una copia di prova di StellarHub non si apre come amministratore."
 }

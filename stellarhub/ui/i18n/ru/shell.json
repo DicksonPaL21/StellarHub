@@ -452,5 +452,6 @@
   "You're in administrator mode now. Pick up where you left off.": "Теперь вы в режиме администратора. Продолжайте с того же места.",
   "Windows asks each time.": "Windows спрашивает каждый раз.",
   "Windows denied access.": "Windows отказала в доступе.",
-  "Profiles": "Профили"
+  "Profiles": "Профили",
+  "A test copy of StellarHub doesn't open as administrator.": "Тестовая копия StellarHub не открывается от имени администратора."
 }
