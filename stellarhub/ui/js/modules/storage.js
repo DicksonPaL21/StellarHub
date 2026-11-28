@@ -524,7 +524,7 @@ function renderMap(el) {
         <button class="btn sm ghost" data-up>${ic('up')}${T('Up one level')}</button></div>
       <div class="st-cvw pan" data-asm data-nofade><canvas></canvas><div class="st-tip"></div>
         <div class="st-scan"><div class="st-sbox">
-          <div class="st-dial"><div class="st-rg"><i class="st-tr"></i><i class="st-hv r"><i></i></i><i class="st-hv l"><i></i></i><i class="st-co"></i></div>
+          <div class="st-dial"><div class="st-rg"><i class="st-tk"></i><svg class="st-av" viewBox="0 0 190 190" aria-hidden="true"><circle cx="95" cy="95" r="91" pathLength="100" transform="rotate(-90 95 95)"/></svg><i class="st-co"></i></div>
             <div class="st-sv"><b class="st-sn">0</b><span>${T('files read')}</span></div></div>
           <div class="st-sp faint">${T('Preparing the scan…')}</div><div class="st-ss muted">&nbsp;</div>
           <button class="btn sm ghost st-cancel" data-cancel>${ic('x')}${T('Cancel')}</button></div></div>
@@ -721,13 +721,14 @@ function setPathText(el, s) {
 /* animated scan: a ring with the real progress; when it finishes, the ring shrinks into the center and the map
    opens from there with a soft wave (everything used to pop in place at once) */
 let scanProg = null;
-/* ring fill, 0 to 1: two half discs turned by transform behind a ring mask (see storage.css), so the arc grows on the compositor.
-   The transitions are slightly longer than the gap between updates and linear, so the fill glides instead of stepping. */
+/* ring fill, 0 to 1: one stroke whose dash offset (pathLength 100) glides, behind the ring mask (see storage.css). One value
+   drives the whole arc, so it is always a single arc from 12 o'clock, whatever the jumps between updates. The transition is
+   slightly longer than the gap between updates and linear, so the fill glides instead of stepping. */
 function setArc(dial, p, instant) {
   if (!dial) return; p = Math.max(0, Math.min(1, p || 0));
-  const hs = $$('.st-hv>i', dial); if (instant) hs.forEach(e => e.style.transition = 'none');
-  hs[0].style.transform = `rotate(${(-180 + 360 * Math.min(p, .5)).toFixed(2)}deg)`; hs[1].style.transform = `rotate(${(360 * Math.max(0, p - .5)).toFixed(2)}deg)`;
-  if (instant) { void dial.offsetWidth; hs.forEach(e => e.style.transition = ''); }
+  const c = $('.st-av circle', dial); if (!c) return; if (instant) c.style.transition = 'none';
+  c.style.strokeDashoffset = (100 - 100 * p).toFixed(3);
+  if (instant) { void dial.offsetWidth; c.style.transition = ''; }
 }
 /* user: the user started it (the caller already played scan_start in the click); the scan on entering the Map stays silent */
 async function runScan(user) {

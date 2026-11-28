@@ -57,12 +57,14 @@
 #v-storage .st-rg{position:absolute;inset:30px;border-radius:50%;overflow:hidden;
   -webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6.2px));mask:radial-gradient(closest-side,transparent calc(100% - 7px),#000 calc(100% - 6.2px))}
 #v-storage .st-rg i{position:absolute;display:block;inset:0}
-#v-storage .st-tr{background:var(--raise2)}
-#v-storage .st-hv{top:0;bottom:0;width:50%;overflow:hidden;opacity:0;transition:opacity calc(300ms*var(--f))}
-#v-storage .st-hv.r{left:auto;right:0} #v-storage .st-hv.l{left:0;right:auto}
-#v-storage .st-hv>i{top:0;bottom:auto;right:auto;height:100%;width:200%;left:-100%;background:linear-gradient(90deg,transparent 50%,var(--accent2) 50%);transform:rotate(-180deg);transition:transform calc(900ms*var(--f)) linear;will-change:transform}
-#v-storage .st-hv.l>i{left:0;transform:rotate(0deg)}
-#v-storage .st-dial.det .st-hv{opacity:1}
+#v-storage .st-tk{background:var(--raise2)}
+/* the measured fill: ONE stroke on a circle (pathLength 100, starting at 12 o'clock, clockwise) whose dash offset glides.
+   It used to be two half discs, each with its own transition: a jump across 50 % (a big file counted at once) started
+   the left half at 6 o'clock while the right one was still turning, and a second short arc showed below. The stroke is
+   wider than the band and the ring mask above cuts both its edges, so it looks exactly like the band. */
+#v-storage .st-av{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity calc(300ms*var(--f))}
+#v-storage .st-av circle{fill:none;stroke:var(--accent2);stroke-width:9;stroke-dasharray:100 100;stroke-dashoffset:100;transition:stroke-dashoffset calc(900ms*var(--f)) linear}
+#v-storage .st-dial.det .st-av{opacity:1}
 #v-storage .st-dial.det .st-co{display:none}
 #v-storage .st-co{background:conic-gradient(from 0deg,transparent 0 38%,color-mix(in oklab,var(--accent2) 18%,transparent) 62%,var(--accent2) 100%);opacity:0;transition:opacity calc(400ms*var(--f))}
 #v-storage .st-scan.busy .st-co{opacity:1;animation:stspin calc(1400ms*var(--f) + 500ms) linear infinite;will-change:transform}
