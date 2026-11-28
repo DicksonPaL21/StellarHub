@@ -80,7 +80,7 @@ $av = @(Get-CimInstance -Namespace root\SecurityCenter2 AntiVirusProduct -ErrorA
 }""", timeout=40) or {}
     return r
 
-CACHE_VERSION = 6  # bump when labels or fields change, so an old cache is not shown
+CACHE_VERSION = 7  # bump when labels or fields change, so an old cache is not shown (7: monitors[].inst)
 _CACHE = os.path.join(os.environ.get("ProgramData", r"C:\ProgramData"), "StellarHub", "pcinfo.json")
 _lock = threading.Lock()
 _mem = None
@@ -483,8 +483,44 @@ def counts():
     return {"programs": _programs_count(), "drivers": _drivers_count(), "freeC": round(du.free / GB)}
 
 
+class _DISPLAY_DEVICEW(ctypes.Structure):
+    _fields_ = [("cb", wintypes.DWORD), ("DeviceName", wintypes.WCHAR * 32), ("DeviceString", wintypes.WCHAR * 128),
+                ("StateFlags", wintypes.DWORD), ("DeviceID", wintypes.WCHAR * 128), ("DeviceKey", wintypes.WCHAR * 128)]
+
+
+_EDD_GET_DEVICE_INTERFACE_NAME = 0x1
+_DISPLAY_DEVICE_ACTIVE = 0x1
+
+
+def monitor_instance(text):
+    """The PnP instance id of a monitor, in one spelling for both places Windows gives it, upper case:
+    EnumDisplayDevices' interface path "\\\\?\\DISPLAY#XMIB015#5&1a2b3c&0&UID4353#{e6f07b5f-...}" and WmiMonitorID's
+    InstanceName "DISPLAY\\XMIB015\\5&1a2b3c&0&UID4353_0" both become "DISPLAY\\XMIB015\\5&1A2B3C&0&UID4353"."""
+    s = (text or "").strip()
+    if s.startswith("\\\\?\\"):
+        s = s[4:]
+        s = re.sub(r"#\{[0-9a-fA-F-]+\}$", "", s).replace("#", "\\")
+    s = re.sub(r"_\d+$", "", s)
+    return s.upper()
+
+
+def _monitors_of(device, enum=None):
+    """The monitors shown on a display (\\\\.\\DISPLAY1): their instance ids, active ones first. Two in mirror mode."""
+    enum = enum or ctypes.windll.user32.EnumDisplayDevicesW
+    out = []
+    for i in range(8):
+        dd = _DISPLAY_DEVICEW()
+        dd.cb = ctypes.sizeof(dd)
+        if not enum(device, i, ctypes.byref(dd), _EDD_GET_DEVICE_INTERFACE_NAME):
+            break
+        if dd.DeviceID and dd.StateFlags & _DISPLAY_DEVICE_ACTIVE:
+            out.append(monitor_instance(dd.DeviceID))
+    return out
+
+
 def displays():
-    """Connected displays with their real position (for screenshots) and refresh rate."""
+    """Connected displays with their real position (for screenshots), refresh rate and the monitors on them
+    ("mons": PnP instance ids, the same as pc_info's monitors[].inst, so each picture gets its own monitor's name)."""
     user32 = ctypes.windll.user32
     out = []
 
@@ -510,8 +546,13 @@ def displays():
         dm.dmSize = ctypes.sizeof(dm)
         user32.EnumDisplaySettingsW(mi.szDevice, -1, ctypes.byref(dm))  # ENUM_CURRENT_SETTINGS
         r = mi.rcMonitor
+        try:
+            mons = _monitors_of(mi.szDevice)
+        except Exception:
+            mons = []
         out.append({"device": mi.szDevice, "x": dm.dmPositionX, "y": dm.dmPositionY, "w": dm.dmPelsWidth, "h": dm.dmPelsHeight,
-                    "hz": dm.dmDisplayFrequency, "primary": bool(mi.dwFlags & 1), "lw": r.right - r.left, "lh": r.bottom - r.top})
+                    "hz": dm.dmDisplayFrequency, "primary": bool(mi.dwFlags & 1), "lw": r.right - r.left, "lh": r.bottom - r.top,
+                    "mons": mons})
         return True
     proto = ctypes.WINFUNCTYPE(ctypes.c_int, wintypes.HMONITOR, wintypes.HDC, ctypes.POINTER(wintypes.RECT), wintypes.LPARAM)
     user32.EnumDisplayMonitors(None, None, proto(cb), 0)
@@ -590,7 +631,8 @@ def _build():
         vendor = PNP_VENDORS.get((m.get("maker") or "").upper(), m.get("maker") or "")
         internal = conn.get(m["inst"]) in (6, 11, 13, 0x80000000, -2147483648)  # internal: LVDS, eDP, UDI embedded
         label = (m.get("name") or "").strip()
-        mons.append({"vendor": vendor, "name": label, "code": m.get("code"), "inches": diag, "internal": internal})
+        mons.append({"vendor": vendor, "name": label, "code": m.get("code"), "inches": diag, "internal": internal,
+                     "inst": monitor_instance(m.get("inst"))})
     batt = psutil.sensors_battery()
     inside = [m["inches"] for m in mons if m["internal"] and m["inches"]]
     ptype, pname = classify(r, batt is not None, min(inside) if inside else None)  # typeName: translated in _localize

@@ -56,9 +56,16 @@ async function displaysHTML() {
   const mons = (comp('display').monitors || []);
   let disp = []; try { disp = await SH.engine('system', 'displays') || []; } catch { disp = []; }
   if (!disp.length) disp = mons.map((m, i) => ({ w: i ? 1920 : 2560, h: i ? 1080 : 1600, hz: 0, primary: !i }));
-  /* matching: the internal one is usually the 16:10 or the non-primary one; otherwise, by order */
+  /* each picture gets the monitor Windows shows on it: the engine names the monitors on every display by their PnP
+     instance id (EnumDisplayDevices), the same id WmiMonitorID gives the names. The two lists come in different
+     orders (issue #29: two external monitors had their names swapped), so the order is only a fallback, for a saved
+     PC sheet from before the ids: the internal one is usually the 16:10 one, the rest in order */
+  const byInst = new Map(mons.filter(m => m.inst).map(m => [String(m.inst).toUpperCase(), m]));
+  const own = d => (d.mons || []).map(x => byInst.get(String(x).toUpperCase())).find(Boolean);
   const internalIdx = disp.findIndex(d => Math.abs(d.w / d.h - 1.6) < .02);
-  const named = disp.map((d, i) => { const m = (i === internalIdx ? mons.find(x => x.internal) : mons.filter(x => !x.internal)[i > internalIdx && internalIdx >= 0 ? i - 1 : i]) || mons[i] || {}; return { ...d, ...m, idx: i }; });
+  const guess = i => (i === internalIdx ? mons.find(x => x.internal) : mons.filter(x => !x.internal)[i > internalIdx && internalIdx >= 0 ? i - 1 : i]) || mons[i] || {};
+  const ided = disp.some(own);
+  const named = disp.map((d, i) => { const m = ided ? (own(d) || {}) : guess(i); return { ...d, ...m, idx: i }; });
   const maxW = Math.max(...named.map(d => d.w));
   return `<div class="cs-screens">${named.map(d => {
     const scale = .55 + .45 * d.w / maxW; const name = [d.vendor, d.name || d.code].filter(Boolean).join(' ') || (d.internal ? t('Laptop screen') : t('Monitor'));
