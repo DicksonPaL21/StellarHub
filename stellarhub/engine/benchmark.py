@@ -501,6 +501,8 @@ k32.CreateIoCompletionPort.restype = wintypes.HANDLE
 k32.GetQueuedCompletionStatusEx.argtypes = [wintypes.HANDLE, ctypes.POINTER(_OVE), wintypes.ULONG,
                                             ctypes.POINTER(wintypes.ULONG), wintypes.DWORD, wintypes.BOOL]
 k32.GetQueuedCompletionStatusEx.restype = wintypes.BOOL
+k32.CancelIoEx.argtypes = [wintypes.HANDLE, ctypes.c_void_p]
+k32.CancelIoEx.restype = wintypes.BOOL
 k32.GetVolumeInformationW.argtypes = [wintypes.LPCWSTR, wintypes.LPWSTR, wintypes.DWORD, ctypes.c_void_p,
                                       ctypes.c_void_p, ctypes.c_void_p, wintypes.LPWSTR, wintypes.DWORD]
 
@@ -584,7 +586,8 @@ def _open(path, flags, disposition=OPEN_EXISTING):
 def _qd_run(job, path, size, block, depth, rnd, write, secs, src, report):
     """Keeps `depth` unbuffered requests in flight for secs. Returns (MB/s, IOPS, average latency in µs)."""
     h = _open(path, F_NO_BUFFERING | F_WRITE_THROUGH | F_OVERLAPPED)
-    port = bufs = None
+    port = bufs = ovs = ents = None
+    inflight = 0
     try:
         port = k32.CreateIoCompletionPort(h, None, 1, 1)
         if not port:
@@ -606,6 +609,7 @@ def _qd_run(job, path, size, block, depth, rnd, write, secs, src, report):
         lat_sum = 0.0
 
         def submit(i):
+            nonlocal inflight
             if rnd:
                 off = rng.randrange(nblk) * block
             else:
@@ -619,6 +623,7 @@ def _qd_run(job, path, size, block, depth, rnd, write, secs, src, report):
                 e = ctypes.get_last_error()
                 if e != ERROR_IO_PENDING:
                     raise OSError(e, tr("The disk returned an error during the test."))
+            inflight += 1
 
         t0 = time.perf_counter()
         end = t0 + secs
@@ -626,7 +631,6 @@ def _qd_run(job, path, size, block, depth, rnd, write, secs, src, report):
         last_t, last_n = t0, 0
         for i in range(depth):
             submit(i)
-        inflight = depth
         while inflight:
             if not k32.GetQueuedCompletionStatusEx(port, ents, depth, ctypes.byref(got), 5000, False):
                 raise OSError(ctypes.get_last_error(), tr("The disk stopped answering during the test."))
@@ -639,7 +643,6 @@ def _qd_run(job, path, size, block, depth, rnd, write, secs, src, report):
                 inflight -= 1
                 if not stopping:
                     submit(i)
-                    inflight += 1
             if now - last_t >= .2:
                 report((done - last_n) * block / 1e6 / (now - last_t), min(1.0, (now - t0) / secs))
                 last_t, last_n = now, done
@@ -647,11 +650,34 @@ def _qd_run(job, path, size, block, depth, rnd, write, secs, src, report):
         job.check()
         return done * block / 1e6 / dt, done / dt, (lat_sum / done * 1e6) if done else None
     finally:
-        if bufs:
+        # after an error requests may still be in flight: the disk would write into freed buffers and OVERLAPPED
+        # structures. They are cancelled and their completions collected first; if they never come, the memory is
+        # left allocated rather than freed under the kernel's feet
+        safe = _drain(h, port, ents, inflight) if inflight else True
+        if bufs and safe:
             k32.VirtualFree(bufs, 0, 0x8000)
         if port:
             k32.CloseHandle(port)
         k32.CloseHandle(h)
+        if not safe:
+            _LEAKED.append((ovs, ents))  # kept alive for good: the kernel may still complete into them
+
+
+_LEAKED = []
+
+
+def _drain(h, port, ents, inflight, wait_ms=10000):
+    """Cancels the requests still in flight on `h` and waits for their completions. True when all came back."""
+    if not port or ents is None:
+        return False
+    k32.CancelIoEx(h, None)
+    got = wintypes.ULONG()
+    deadline = time.monotonic() + wait_ms / 1000
+    while inflight > 0 and time.monotonic() < deadline:
+        if not k32.GetQueuedCompletionStatusEx(port, ents, len(ents), ctypes.byref(got), 500, False):
+            continue
+        inflight -= got.value
+    return inflight <= 0
 
 
 def _remove(path):

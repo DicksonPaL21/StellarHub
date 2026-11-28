@@ -195,6 +195,46 @@ class ConsoleDecodeTests(unittest.TestCase):
         self.assertEqual(ps._decode("plain ñ\r\n".encode("utf-8"), "utf-8"), "plain ñ\r\n")
 
 
+@unittest.skipUnless(__import__("os").name == "nt", "Windows only")
+class DiskBenchInFlightTests(unittest.TestCase):
+    """A disk test that fails while requests are in flight cancels them and collects their completions before it
+    frees their buffers (the disk would otherwise write into freed memory). It writes a small temp file only."""
+
+    def test_an_error_mid_run_drains_the_requests_first(self):
+        import os
+        import shutil
+        import tempfile
+        from stellarhub.engine import benchmark as B
+        d = tempfile.mkdtemp(prefix="shb_r9b_")
+        self.addCleanup(shutil.rmtree, d, True)
+        real = B.k32.GetQueuedCompletionStatusEx
+        calls = []
+
+        def first_one_times_out(*a):
+            calls.append(1)
+            return False if len(calls) == 1 else real(*a)
+
+        class Job:
+            cancelled = False
+
+            def progress(self, *a, **k):
+                pass
+
+            def check(self):
+                pass
+
+            def stop(self):
+                raise RuntimeError("stop")
+        leaked = len(B._LEAKED)
+        with mock.patch.dict(os.environ, {"TEMP": d}), \
+                mock.patch.object(B.k32, "GetQueuedCompletionStatusEx", first_one_times_out):
+            with self.assertRaises(OSError):
+                B.disk(Job(), d[:2], 64, 0.05)
+        self.assertGreater(len(calls), 1)            # the drain asked for the completions
+        self.assertEqual(len(B._LEAKED), leaked)     # every request came back: the buffers were freed
+        self.assertEqual([f for f in os.listdir(d) if f.startswith(B.TMP_PREFIX)], [])
+
+
 class DgpuPowerStateTests(unittest.TestCase):
     def test_the_state_of_a_card_named_differently_by_device_manager(self):
         from stellarhub.engine import telemetry as t
