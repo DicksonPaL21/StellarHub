@@ -98,6 +98,36 @@ class SettingsFile(unittest.TestCase):
                 settings.write_json(self.path, {"a": 1})
         self.assertEqual(os.listdir(os.path.dirname(self.path)), [])
 
+    def test_an_imported_file_never_brings_trust_or_this_pcs_state(self):
+        """Settings > Import applied every key of the file: one shared with an exe whose hash its author knows had
+        that exe's auto-start marked as safe without a word, and it could turn on "open with Windows" and "always as
+        administrator" or move the interface's port. Those keys stay as the user has them; the rest is imported."""
+        from stellarhub.api.settings_api import SettingsApi
+        mine = [{"id": "run|Mine", "path": "C:\\Tools\\mine.exe", "sha256": "ab" * 32}]
+        self.put(json.dumps({"theme": "dark", "trustedAutostart": mine, "uiPort": 47822, "startWithWindows": False,
+                             "alwaysAdmin": False, "widgetPos": {"r": 1900, "y": 40}}))
+        shared = os.path.join(os.path.dirname(self.path), "shared.json")
+        with open(shared, "w", encoding="utf-8") as fh:
+            json.dump({"theme": "light", "accent": "#ff0000", "uiPort": 50000, "startWithWindows": True,
+                       "alwaysAdmin": True, "adminAsked": 3, "widgetPos": {"r": 10, "y": 10},
+                       "trustedAutostart": [{"id": "run|Evil", "path": "C:\\Users\\Public\\evil.exe",
+                                             "sha256": "cd" * 32}]}, fh)
+
+        class Api(SettingsApi):
+            _tray = _widget = _panel = _sampler = None
+
+            def _js(self, *a, **k):
+                pass
+        api = Api()
+        api._window = mock.Mock(**{"create_file_dialog.return_value": (shared,)})
+        out = api.import_settings()
+        self.assertEqual(out, {"theme": "light", "accent": "#ff0000"})  # what the page applies, too
+        with open(self.path, encoding="utf-8") as fh:
+            saved = json.load(fh)
+        self.assertEqual(saved, {"theme": "light", "accent": "#ff0000", "trustedAutostart": mine, "uiPort": 47822,
+                                 "startWithWindows": False, "alwaysAdmin": False, "widgetPos": {"r": 1900, "y": 40}})
+        self.assertEqual([t["id"] for t in settings.trusted_get()], ["run|Mine"])
+
 
 if __name__ == "__main__":
     unittest.main()

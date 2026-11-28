@@ -171,6 +171,20 @@ def valid_import(data):
     return isinstance(data, dict)
 
 
+# what an imported settings file never brings in: the auto-starts the user marked as safe (a settings file shared with an
+# exe whose hash its author knows would have that exe trusted without a word), and what belongs to this PC or mirrors
+# Windows' own state, which only its own switch changes: the interface's port (the page's storage belongs to it), the
+# widget's place on this PC's screens, "open with Windows" (the next start wrote the Run entry from it) and "always
+# open as administrator" (the next start asked Windows for administrator rights) and whether that was offered yet.
+# The user's current values for these stay as they are.
+IMPORT_SKIP = ("trustedAutostart", "uiPort", "widgetPos", "startWithWindows", "alwaysAdmin", "adminAsked")
+
+
+def import_filter(data):
+    """The part of an imported settings object that is applied: everything but IMPORT_SKIP."""
+    return {k: v for k, v in data.items() if k not in IMPORT_SKIP}
+
+
 # ---------------------------------------------------------------- "Mark as safe" (Privacy & Security > Auto-starts)
 TRUST_KEY = "trustedAutostart"
 TRUST_MAX = 200

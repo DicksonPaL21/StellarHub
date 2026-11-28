@@ -99,6 +99,7 @@ class SettingsApi:
             return False
         if not settings.valid_import(data):
             return False
+        data = settings.import_filter(data)  # never the trusted auto-starts, nor what belongs to this PC
         self.settings_set(data)
         return data
 
