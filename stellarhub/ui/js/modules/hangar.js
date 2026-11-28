@@ -674,14 +674,18 @@ async function runQueueReal() {
     const job = SH.job(ID, 'install', [[plain(cur.a)], { scope: cur.o.scope, skipInstalled: cur.o.skip, run: cur.run, ...(cur.interactive ? { interactive: true } : {}) }], { sound: 'task', onProgress: m => {
       const s = m.data && m.data.items && m.data.items[0]; if (!s) return;
       const st = s.st === 'queued' ? 'down' : s.st; if (s.mb) cur.mb = s.mb; cur.p = s.p || 0;
+      /* wait: Windows refused it while another installation runs, and it tries again in a moment (engine: hangar.install) */
+      if (!!s.wait !== !!cur.wait) { cur.wait = !!s.wait; cur.st = st; updQRow(cur); return; }
       if ((s.note || null) !== (cur.note || null)) { cur.note = s.note || null; cur.noteAt = Date.now() - (s.quiet || 0) * 1000; cur.st = st; updQRow(cur); clearInterval(cur.noteTimer); if (cur.note) cur.noteTimer = setInterval(() => { if (cur.note) updQRow(cur, true); else clearInterval(cur.noteTimer); }, 20000); return; }
       if (st !== cur.st && ['down', 'inst'].includes(st)) { cur.st = st; updQRow(cur); } else updQRow(cur, true);
     }, onLog: lines => { const l = lines.filter(x => x && !/^[\s\-\\|/█▒]+$/.test(x)).pop(); if (l) cur.last = l; } });
     cur.job = job;
     try {
       const res = await job; const s = (res && res.items && res.items[0]) || { st: 'fail', msg: t('No answer from the engine') };
-      cur.st = s.st === 'queued' ? 'fail' : s.st; cur.msg = s.msg; cur.info = s.info || null; cur.note = null; clearInterval(cur.noteTimer); if (s.mb) cur.mb = s.mb; if (res && res.reboot) Q.reboot = true;
+      cur.st = s.st === 'queued' ? 'fail' : s.st; cur.msg = s.msg; cur.info = s.info || null; if (s.mb) cur.mb = s.mb; if (res && res.reboot) Q.reboot = true;
     } catch (e) { cur.st = e.cancelled ? 'cancel' : 'fail'; cur.msg = e.cancelled ? null : e.message; cur.info = null; }
+    /* a cancelled or failed job too: its "no news" timer would tick forever and a retry would start with the old note */
+    cur.note = null; cur.wait = false; clearInterval(cur.noteTimer);
     if (cur.cancelAfter && cur.st !== 'done') cur.st = 'cancel';
     onItemEnd(cur);
     if (cur.cancelAfter) { Q.list.forEach(q => { if (q.st === 'queued') { q.st = 'cancel'; updQRow(q); } }); break; }
@@ -741,6 +745,7 @@ function retryFailed() {
 const QST = { queued: t('Waiting'), down: t('Downloading'), inst: t('Installing'), done: t('Installed'), skip: t('Already installed'), fail: t('Error'), cancel: t('Cancelled') };
 const mbTxt = v => v == null || isNaN(v) ? '' : v >= 1024 ? fmt1(v / 1024) + ' GB' : (v < 10 ? fmt1(v) : Math.round(v)) + ' MB';
 function qStateText(q) {
+  if (q.wait && q.st === 'down') return t('Waiting for another installation to finish…');
   if (q.note === 'uac' && (q.st === 'down' || q.st === 'inst')) return t('Windows is asking for permission: look for the flashing shield in the taskbar');
   if (q.note === 'quiet' && (q.st === 'down' || q.st === 'inst'))
     return t('{state} · no news for {min} min', { state: q.st === 'inst' ? t('Installing') : t('Downloading'), min: Math.max(1, Math.round((Date.now() - (q.noteAt || Date.now())) / 60000)) });
@@ -768,7 +773,9 @@ function failHTML(q) {
   }
   return h;
 }
+/* only a failed or cancelled row ("Close and retry" answered after the row was already retried must not queue it again) */
 function retryOne(q, interactive) {
+  if (q.st !== 'fail' && q.st !== 'cancel') return;
   q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.info = null; q.det = false; q.interactive = !!interactive; q.cancelAfter = false; q.sp.set(0); updQRow(q); finishedSummary(); startQueue(); publishQ();
 }
 /* "Close X and retry": only what the installer's log named; the engine checks that again and never closes Windows' or
@@ -783,6 +790,7 @@ function closeAndRetry(q) {
     if (q.st !== 'fail') return;
     let r = { closed: f.held, denied: [], gone: [] };
     if (REAL) { try { r = await SH.engine(ID, 'close_held', f.log, f.held); } catch (er) { SH.toast(t("Couldn't do it: {error}", { error: er.message }), { kind: 'error' }); return; } }
+    if (q.st !== 'fail') return;  /* retried meanwhile */
     if (r && r.denied && r.denied.length) { const n = r.denied.join(', '); SH.toast(state.admin ? t('Windows did not allow closing {name}.', { name: n }) : t('Windows did not allow closing {name}: try administrator mode.', { name: n }), { kind: 'error' }); return; }
     retryOne(q);
   });

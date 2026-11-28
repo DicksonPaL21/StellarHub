@@ -394,5 +394,6 @@
   "Windows is asking for permission: look for the flashing shield in the taskbar": "Windows запрашивает разрешение: найдите мигающий щит на панели задач",
   "{state} · no news for {min} min": "{state} — нет новостей уже {min} мин",
   "winget isn't available on this PC. Install or update App Installer from the Microsoft Store.": "winget недоступен на этом компьютере. Установите или обновите «Установщик приложений» из Microsoft Store.",
-  "Installing apps": "Установка приложений"
+  "Installing apps": "Установка приложений",
+  "Waiting for another installation to finish…": "Ожидание завершения другой установки…"
 }

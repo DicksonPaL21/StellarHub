@@ -363,5 +363,6 @@
   "Close and retry": "Chiudi e riprova",
   "The log would open here.": "Il registro si aprirebbe qui.",
   "Couldn't open the log.": "Impossibile aprire il registro.",
-  "The installer will open: follow its steps.": "Si aprirà il programma di installazione: segui i suoi passaggi."
+  "The installer will open: follow its steps.": "Si aprirà il programma di installazione: segui i suoi passaggi.",
+  "Waiting for another installation to finish…": "In attesa che finisca un'altra installazione…"
 }

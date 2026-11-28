@@ -332,6 +332,8 @@ async function queueWorker() {
     const job = SH.job(ID, 'install', [[pl]], { sound: 'task', onProgress: m => {
       const s = m.data && m.data.items && m.data.items[0]; if (!s) return;
       const st = s.st === 'queued' ? 'down' : s.st; if (s.mb) cur.mb = s.mb; cur.p = s.p || 0;
+      /* wait: Windows refused it while another installation runs, and it tries again in a moment (engine: updater._winget_install) */
+      if (!!s.wait !== !!cur.wait) { cur.wait = !!s.wait; cur.st = st; updQRow(cur); return; }
       if (st !== cur.st && ['down', 'inst'].includes(st)) { cur.st = st; updQRow(cur); } else updQRow(cur, true);
     }, onLog: lines => { const l = lines.filter(x => x && !/^[\s\-\\|/█▒]+$/.test(x)).pop(); if (l) cur.last = l; } });
     cur.job = job;
@@ -339,11 +341,15 @@ async function queueWorker() {
       const res = await job; const s = (res && res.items && res.items[0]) || { st: 'fail', msg: t('No answer from the engine') };
       cur.st = s.st === 'queued' ? 'fail' : s.st; cur.msg = s.msg; cur.info = s.info || null; if (res && res.reboot) S.reboot = true;
     } catch (e) { cur.st = e.cancelled ? 'cancel' : 'fail'; cur.msg = e.message; cur.info = null; }
+    cur.wait = false;
     if (cur.cancelAfter && cur.st !== 'done') cur.st = 'cancel';
+    /* whatever goes wrong below, the other workers are woken: else they wait for good and the queue never ends */
+    try {
     if (cur.st === 'done') { it.done = true; onItemDone(it); SH.logActivity(t('{name} updated', { name: dn(it.name) }), { sub: it.to && it.kind !== 'wu' ? t('to version {v}', { v: it.to }) : (it.kb || ''), ic: 'updater', go: ID, tab: 'apps' }); }
     /* a failed update stays in the history too, with the reason: nobody should believe it was installed */
     else if (cur.st === 'fail') SH.logActivity(t('{name} could not be updated', { name: dn(it.name) }), { sub: String(cur.msg || t('Something went wrong.')).slice(0, 120), ic: 'alert', go: ID, tab: 'apps' });
     updQRow(cur);
+    } catch (e) { console.error(e); }
     qWake();
     /* Cancel while this one installed: what is still queued is cancelled too (as with one at a time), never left
        waiting for a worker that will not come */
@@ -395,6 +401,7 @@ function qRowHTML(q, i) {
 }
 function qStateText(q) {
   const tot = q.mb || q.it.mb;
+  if (q.wait && q.st === 'down') return t('Waiting for another installation to finish…');
   if (q.st === 'down') return tot ? t('Downloading, {got} of {total}', { got: mb(tot * q.p), total: mb(tot) }) : q.p ? t('Downloading, {pct}%', { pct: Math.round(q.p * 100) }) : t('Downloading…');
   if (q.st === 'inst') return q.cancelAfter ? t('Installing; will stop when it finishes') : t('Installing…');
   if (q.st === 'fail') return failHTML(q);
@@ -417,7 +424,10 @@ function failHTML(q) {
   }
   return h;
 }
+/* only a failed or cancelled row: a second Retry (or "Close and retry" answered while the first one already retried it)
+   must not put an update that is installing back in the queue, where another worker would start it a second time */
 function retryQ(q, interactive) {
+  if (q.st !== 'fail' && q.st !== 'cancel') return;
   q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.info = null; q.det = false; q.interactive = !!interactive; q.cancelAfter = false; q.told = false; q.sp.set(0); updQRow(q); startQueue();
 }
 /* our own confirmation (no confirm()), in the queue's dialog style */
@@ -445,6 +455,7 @@ async function closeAndRetry(q) {
   if (q.st !== 'fail') return;
   let r = { closed: f.held, denied: [], gone: [] };
   if (REAL) { try { r = await SH.engine(ID, 'close_held', f.log, f.held); } catch (e) { SH.toast(t("Couldn't do it: {error}", { error: e.message }), { kind: 'error' }); return; } }
+  if (q.st !== 'fail') return;  /* retried meanwhile */
   if (r && r.denied && r.denied.length) { const n = r.denied.join(', '); SH.toast(state.admin ? t('Windows did not allow closing {name}.', { name: n }) : t('Windows did not allow closing {name}: try administrator mode.', { name: n }), { kind: 'error' }); return; }
   retryQ(q);
 }

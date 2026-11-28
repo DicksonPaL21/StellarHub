@@ -44,7 +44,7 @@ class ParallelQueue(unittest.TestCase):
         consts = re.search(r"^const PAR = .*?^const qWake = .*?$", src, re.S | re.M)
         assert consts, "the queue's constants"
         cls.code = "\n".join([consts.group(0)] + [js_function(src, n) for n in (
-            "payload", "startQueue", "runQueueReal", "queueWorkerDone", "queueWorker")])
+            "payload", "startQueue", "runQueueReal", "queueWorkerDone", "queueWorker", "retryQ")])
 
     def run_js(self, body):
         d = tempfile.mkdtemp()
@@ -103,6 +103,37 @@ class ParallelQueue(unittest.TestCase):
         """)
         self.assertEqual(sorted(r["first"]), ["cancel"] * 3 + ["done"] * 3)  # the three installing ones finished
         self.assertEqual(r["later"], "done")
+
+    def test_a_retry_never_starts_an_update_that_is_already_installing(self):
+        """Retry (or "Close and retry" answered after the row was retried) on a row that is installing again: nothing."""
+        r = self.run_js("""
+          const sp = { set() {} };
+          Q.list.push(Object.assign(item('Foxit'), { sp }), Object.assign(item('Git'), { sp }));
+          startQueue();
+          await until(() => Q.list[0].st === 'down');
+          await new Promise(r => setTimeout(r, 0));  /* the third worker found nothing and left: a free slot */
+          retryQ(Q.list[0]); retryQ(Q.list[0]);
+          await until(() => !Q.running);
+          Q.list[1].st = 'fail'; retryQ(Q.list[1]);
+          await until(() => !Q.running);
+          out({ started, sts: Q.list.map(q => q.st) });
+        """)
+        self.assertEqual(r["started"], ["Foxit", "Git", "Git"])
+        self.assertEqual(r["sts"], ["done", "done"])
+
+    def test_an_error_after_an_update_still_ends_the_queue(self):
+        r = self.run_js("""
+          let n = 0; const ok = SH.logActivity; SH.logActivity = () => { if (!n++) throw new Error('boom'); };
+          /* Windows Update waits alone for the winget update to end; the throw after that one must still wake it */
+          Q.list.push(item('Git'), item('KB5070773', 'wu'));
+          const err = console.error; console.error = () => {};
+          startQueue();
+          await until(() => !Q.running);
+          console.error = err;
+          out({ toasts, sts: Q.list.map(q => q.st) });
+        """)
+        self.assertEqual(r["toasts"], 1)
+        self.assertEqual(set(r["sts"]), {"done"})
 
 
 if __name__ == "__main__":
