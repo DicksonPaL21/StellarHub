@@ -924,6 +924,7 @@ function paintPs(animate) {
    applies the list to every result, so the findings, the score and the badges agree; here the dialog, the toast with
    Undo and the list in Settings > Privacy & Security. */
 const trustable = e => !!(e && e.ident && !e.trusted && e.risk !== 'low');
+let trusting = null;  /* the id being marked: its two buttons (the finding and the Auto-starts row) open one dialog, send one trust_add */
 function setTrustList(list) {
   if (!Array.isArray(list)) return;
   if (REAL) { state.settings.trustedAutostart = list; SH.emit('setting', { key: 'trustedAutostart', val: list }); }  /* the engine saved it */
@@ -973,7 +974,9 @@ function trustDlg(e) {
   });
 }
 async function markSafe(id, btn) {
-  const e = D.persistence && D.persistence.items.find(x => x.id === id); if (!trustable(e)) return;
+  const e = D.persistence && D.persistence.items.find(x => x.id === id); if (!trustable(e) || trusting === id) return;
+  trusting = id;
+  try {
   if (!await trustDlg(e)) return;
   if (btn) btn.disabled = true;
   try {
@@ -986,6 +989,7 @@ async function markSafe(id, btn) {
     logAct(t('«{name}» marked as safe', { name: e.name }), { ic: 'privacy', go: 'privacy', tab: 'persistence' });
   } catch (err) { if (!err.needAdmin) SH.toast(err.message, { kind: 'error' }); }
   finally { if (btn && btn.isConnected) btn.disabled = false; }
+  } finally { trusting = null; }
 }
 /* takes it off the list (its warning comes back); the entries it removed, or null */
 async function untrust(id) {
