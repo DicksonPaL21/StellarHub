@@ -55,8 +55,11 @@ def _browser(label, user_data, proc, extra=()):
 
 
 def categories():
-    local, roam, win = paths.kf("LocalAppData") or "", paths.kf("RoamingAppData") or "", paths.kf("Windows") or ""
-    pd = paths.kf("ProgramData") or ""
+    # the folders are glob patterns: a "[" in a user name ("C:\Users\Ana [PC]") made a character class, so the
+    # category found nothing (or, by chance, a folder of someone else): the known folders are escaped first
+    esc = glob.escape
+    local, roam = esc(paths.kf("LocalAppData") or ""), esc(paths.kf("RoamingAppData") or "")
+    win, pd = esc(paths.kf("Windows") or ""), esc(paths.kf("ProgramData") or "")
     c = {
         "user_temp": {"label": "User temporary files", "group": "Windows", "globs": [],
                       "grace": True, "temp": True, "default": True,
@@ -102,8 +105,9 @@ def categories():
         "recycle": {"label": "Recycle Bin", "group": "Windows", "default": True, "recycle": True},
     }
     # the temp roots are emptied (first-level entries, permanently): validate them before they become a glob
+    rwin = paths.kf("Windows") or ""
     for k, root, sysd in (("user_temp", paths.user_temp_dir(), False),
-                          ("win_temp", os.path.join(win, "Temp") if win else None, True)):
+                          ("win_temp", os.path.join(rwin, "Temp") if rwin else None, True)):
         if root and "~" in root:
             root = paths._long_name(root)   # %TEMP% is often an 8.3 name; processes report the long one
         why = safety.temp_root_problem(root, system_temp=sysd)
@@ -112,7 +116,7 @@ def categories():
             c[k]["desc"] = why
             c[k]["default"] = False
         else:
-            c[k]["globs"] = [root]
+            c[k]["globs"] = [glob.escape(root)]
     for k, v in c.items():
         v.setdefault("default", v.get("group") != "Apps" or k in ("discord", "steam_web"))
         v.setdefault("desc", "")
