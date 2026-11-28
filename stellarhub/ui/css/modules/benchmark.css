@@ -101,7 +101,8 @@ html[data-int=min] #v-benchmark .bm-run svg{animation:none}
 #v-benchmark .bm-hi svg{width:var(--ic-l);height:var(--ic-l)}
 #v-benchmark .bm-ht{flex:1;min-width:160px;display:flex;flex-direction:column}
 #v-benchmark .bm-ht b{font:500 var(--fs-h3) var(--display);letter-spacing:-.02em}
-#v-benchmark .bm-ht span{font-size:var(--fs-sm);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* two lines before it is cut: the stress test's sentence is longer than one line in most languages at 1280 x 672 */
+#v-benchmark .bm-ht span{font-size:var(--fs-sm);line-height:1.3;color:var(--mute);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #v-benchmark .bm-opts{display:flex;align-items:center;gap:var(--sp-sm);flex-wrap:wrap}
 #v-benchmark .bm-opts .seg button{height:28px;font-size:var(--fs-sm);padding:0 11px}
 #v-benchmark .bm-sel{height:34px;padding:0 10px;max-width:250px}

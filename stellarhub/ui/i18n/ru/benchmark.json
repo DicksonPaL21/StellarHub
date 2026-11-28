@@ -169,7 +169,7 @@
   "Data used: {n} MB.": "Израсходовано данных: {n} MB.",
   "Connecting to speed.cloudflare.com": "Подключение к speed.cloudflare.com",
   "Graphics card power": "Питание видеокарты",
-  "Full load for a set time, watching heat and clocks": "Полная нагрузка в течение заданного времени, с наблюдением за нагревом и частотами",
+  "Full load for a set time, watching heat and clocks": "Полная нагрузка на заданное время, с контролем нагрева и частот",
   "{n} min": "{n} мин",
   "Start": "Начать",
   "Status": "Состояние",
