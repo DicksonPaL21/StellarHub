@@ -434,8 +434,11 @@ function openFlow(progs, opts = {}) {
     setFoot(`<span class="t">${one && one.silent ? T('This program supports <b>silent uninstall</b>.') : T('A restore point is created before anything is touched.')}</span><button class="btn ghost" data-x>${T('Cancel')}</button><button class="btn pri lg" id="rfGo">${T('Start')}</button>`);
     let armed = 0;
     $('#rfGo', f).onclick = e => {
-      if (mode === 'forced' && !SH.requireAdmin(T('for forced uninstall: it deletes system files.'))) return;
-      if (REAL() && mode === 'forced' && !armed) {  /* the irreversible needs a second click */
+      /* a Store app has no uninstaller to skip: forced removes its package like the other modes (the engine), so it
+         needs neither administrator mode nor the second click that warns there is no official uninstaller */
+      const blind = mode === 'forced' && !progs.every(p => p.store);
+      if (blind && !SH.requireAdmin(T('for forced uninstall: it deletes system files.'))) return;
+      if (REAL() && blind && !armed) {  /* the irreversible needs a second click */
         const b = e.currentTarget; armed = setTimeout(() => { armed = 0; b.textContent = T('Start'); }, 4000);
         b.innerHTML = `${ic('alert')}${T('Click again: no official uninstaller')}`; anim(b, [{ transform: 'scale(.95)' }, { transform: 'none' }], { d: 300, e: EASE.spring }); return;
       }

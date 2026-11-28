@@ -316,7 +316,10 @@ def uninstall(job, pid, opts=None):
     closed = uninstaller.close_processes(p)
     _step(job, "close", "done", ", ".join(closed))
     out["closed"] = closed
-    if mode != "forced":
+    # forced skips a broken official uninstaller; a Store app has none to skip, Windows removes the package: skipping
+    # it left the app installed and offered (preselected) its data folder as a leftover of an "uninstalled" program
+    run_uninstaller = mode != "forced" or p.get("source") == "store"
+    if run_uninstaller:
         _step(job, "uninstall", "running")
         r = uninstaller.uninstall(p, quiet=(mode == "quiet"), cancel=_Cancel(job),
                                   on_tick=lambda s, n: _step(job, "uninstall", "running",
@@ -333,7 +336,7 @@ def uninstall(job, pid, opts=None):
         _step(job, "uninstall", "skipped")
         settings.log("uninstall", p["name"], {"ok": True, "mode": "forced"})
     _step(job, "scan", "running")
-    still = uninstaller.still_registered(p) if mode != "forced" else False
+    still = uninstaller.still_registered(p) if run_uninstaller else False
     res = _scan_into(pid, p, level, job, still=still, step="scan")
     n = len(res["items"])
     _step(job, "scan", "done", tr("{n} item", n=n) if n == 1 else tr("{n} items", n=n))

@@ -761,5 +761,41 @@ class PartlyMoved(unittest.TestCase):
         for rel in (("a.txt",), ("zzz", "d.txt"), ("sub", "b.bin")):              # what never moved is still there
             self.assertTrue(os.path.isfile(os.path.join(self.app, *rel)), rel)
 
+class ForcedStoreApp(unittest.TestCase):
+    """Forced mode skips a broken official uninstaller. A Store app has none: Windows removes its package. Forced used to
+    skip that too, so the app stayed installed while its data folder was offered (preselected) as a leftover."""
+    def run_forced(self, source):
+        from stellarhub.engine import remover
+
+        class Job:
+            cancelled = False
+
+            def progress(self, *a, **k):
+                pass
+
+            def check(self):
+                pass
+        app = {"id": "a", "name": "Some App", "source": source, "protected": {}}
+        with mock.patch.object(remover, "_get", return_value=app), \
+                mock.patch.object(remover.uninstaller, "close_processes", return_value=[]), \
+                mock.patch.object(remover.uninstaller, "uninstall", return_value={"ok": True}) as un, \
+                mock.patch.object(remover.uninstaller, "still_registered", return_value=False), \
+                mock.patch.object(remover.scanner, "scan", return_value={"items": []}), \
+                mock.patch.object(remover.settings, "log"), mock.patch.object(remover, "_all", return_value=[]), \
+                mock.patch.object(remover.settings, "load", return_value={"default_level": "moderate"}):
+            r = remover.uninstall(Job(), "a", {"mode": "forced", "restore_point": False})
+        return r, un
+
+    def test_a_store_app_is_removed_by_windows(self):
+        r, un = self.run_forced("store")
+        un.assert_called_once()
+        self.assertEqual(r["uninstall"], {"ok": True})
+
+    def test_a_win32_program_skips_its_uninstaller(self):
+        r, un = self.run_forced("win32")
+        un.assert_not_called()
+        self.assertNotIn("uninstall", r)
+
+
 if __name__ == "__main__":
     unittest.main()
