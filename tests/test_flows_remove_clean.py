@@ -5,6 +5,8 @@
   restart and never goes back to 0, so the session kept "Restart pending" and no Restore button for good.
 - Restoring from the quarantine: what the engine could not put back is not called "put back in place". Nothing
   restored leaves the session as it was with its button; a part of it reads the list again from the engine.
+- Program Remover > Batch: an uninstaller that failed keeps its warning (not a green leftover count), and the list
+  refreshed after the batch no longer throws on the Uninstall button that Review replaced.
 - Super Optimizer > Services: "Windows defaults" undoes the changes made in this session from their backups. It
   compared each service with its start type at the last read, which after Apply is the new one: it never undid
   anything in the app ("There were no changes to undo.").
@@ -191,6 +193,35 @@ class RemoverBatch(Node):
           out({ refreshers: refreshers.size, n: $('#rbN', el).textContent });
         """)
         self.assertEqual(out, {"refreshers": 1, "n": "1"})
+
+
+    def test_a_failed_uninstaller_in_a_batch_keeps_its_warning(self):
+        src = read("js", "modules", "remover.js")
+        code = "\n".join([js_line(src, "const PL = "), js_line(src, "const wait = "), js_line(src, "const fmtMB = "),
+                          js_line(src, "const mmss = "), js_line(src, "const CHK = "), js_line(src, "const ALLCHK = "),
+                          js_function(src, "setTri"), js_line(src, "const triKeys = "), js_line(src, "const QUEUE_EMPTY = "),
+                          src[src.index("const mapItem = "):src.index("});", src.index("const mapItem = ")) + 3],
+                          js_function(src, "renderBatch")])
+        out = self.run_js(STUBS + r"""
+          const byEid = new Map(), openFlow = noop;
+          El.prototype.insertAdjacentHTML = function (pos, h) { const tmp = new El('div'); tmp.innerHTML = h; for (const k of tmp.children.slice()) this.appendChild(k); };
+          El.prototype.replaceWith = function (n) { const p = this.parentElement; const i = p.children.indexOf(this); n.parentElement = p; p.children[i] = n; this.parentElement = null; };
+          PROGRAMS.push({ id: 'r1', eid: 'E1', name: 'One', pub: 'A', mb: 10, silent: true }, { id: 'r2', eid: 'E2', name: 'Two', pub: 'B', mb: 20, silent: true });
+          PROGRAMS.forEach(p => byEid.set(p.eid, p));
+          SH.job = async () => ({ results: [
+            { program: { id: 'E1', name: 'One' }, uninstall: { ok: true }, scan: { key: 'E1', items: [{ id: 'a', kind: 'folder', target: 'C:/x', score: 90 }] } },
+            { program: { id: 'E2', name: 'Two' }, uninstall: { ok: false, cancelled: true, still_registered: true }, scan: { key: 'E2', items: [] } }] });
+          const el = document.body.appendChild(new El('section'));
+          """ + code + r"""
+          renderBatch(el); await tick(5);
+          $('.pr[data-p="r1"]', el).click(); $('.pr[data-p="r2"]', el).click();
+          $('#rbGo', el).click(); await tick(20);
+          const chip = id => { const c = $('.qi[data-p="' + id + '"] .chip', el); return [c.textContent, c.className]; };
+          out({ one: chip('r1'), two: chip('r2'), toasts });
+        """)
+        self.assertEqual(out["one"], ["1 leftover", "chip ok"])
+        self.assertEqual(out["two"], ["With warnings", "chip warn"])
+        self.assertEqual(out["toasts"], [["The program is still registered: maybe you cancelled the uninstaller. Review the leftovers carefully.", "warning"]])
 
 
 if __name__ == "__main__":

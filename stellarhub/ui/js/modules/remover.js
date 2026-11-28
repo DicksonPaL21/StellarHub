@@ -728,6 +728,8 @@ function renderBatch(el) {
       <div class="list" id="rbQueue">${QUEUE_EMPTY}</div>
       <div class="rd-acts"><button class="btn pri lg" id="rbGo" disabled>${ic('remover')}${T('Uninstall')}</button></div></div>`;
   const list = $('#rbList', el), queue = $('#rbQueue', el); const sel = new Set(); let mode = 'silent', running = false, q = '';
+  /* finished: the batch ran and its leftovers wait for review (Review replaced Uninstall); the queue keeps its results */
+  let finished = false;
   const avail = () => PROGRAMS.filter(p => !p.prot);
   function build() {
     list.innerHTML = avail().map(p => `<button class="pr rv-cols" data-p="${p.id}">${CHK(sel.has(p.id))}<span class="nm">${pi(p)}<span style="min-width:0"><b>${esc(p.name)}</b><span>${esc(p.pub)}</span></span></span><span class="c sz">${fmtMB(p.mb)}</span><span class="c">${fmtDate(p.date)}</span></button>`).join('');
@@ -743,7 +745,7 @@ function renderBatch(el) {
   function syncAll() { const ids = shown(); setTri($('#rbAll', el), ids.filter(id => sel.has(id)).length, ids.length); }
   $('#rbAll', el).addEventListener('keydown', triKeys);
   $('#rbAll', el).addEventListener('click', e => {
-    if (running) return; const ids = shown(); if (!ids.length) return; const all = ids.every(id => sel.has(id));
+    if (running || finished) return; const ids = shown(); if (!ids.length) return; const all = ids.every(id => sel.has(id));
     ids.forEach(id => { if (all) sel.delete(id); else sel.add(id); const c = $(`.pr[data-p="${id}"] .check`, list); if (c) c.classList.toggle('on', sel.has(id)); });
     anim(e.currentTarget, [{ transform: 'scale(.75)' }, { transform: 'none' }], { d: 320, e: EASE.spring }); drawQueue();
   });
@@ -760,7 +762,7 @@ function renderBatch(el) {
       ps.forEach(p => { if (!$(`.qi[data-p="${p.id}"]`, queue)) { queue.insertAdjacentHTML('beforeend', `<div class="qi" data-p="${p.id}">${pi(p)}<span class="rt"><b>${esc(p.name)}</b><span>${p.silent ? T('Silent') : TC('Normal')}, ${fmtMB(p.mb)}</span></span><span class="chip">${TC('Queued')}</span><span class="fill"></span></div>`); const n = queue.lastElementChild; anim(n, [{ opacity: 0, transform: 'translate3d(20px,0,0) scale(.96)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.spring }); } });
     });
   }
-  list.addEventListener('click', e => { if (running) return; const r = e.target.closest('.pr'); if (!r) return; const id = r.dataset.p; sel.has(id) ? sel.delete(id) : sel.add(id); const c = $('.check', r); c.classList.toggle('on', sel.has(id)); anim(c, [{ transform: 'scale(.75)' }, { transform: 'none' }], { d: 320, e: EASE.spring }); drawQueue(); });
+  list.addEventListener('click', e => { if (running || finished) return; const r = e.target.closest('.pr'); if (!r) return; const id = r.dataset.p; sel.has(id) ? sel.delete(id) : sel.add(id); const c = $('.check', r); c.classList.toggle('on', sel.has(id)); anim(c, [{ transform: 'scale(.75)' }, { transform: 'none' }], { d: 320, e: EASE.spring }); drawQueue(); });
   $('#rbGo', el).addEventListener('click', async () => {
     const ps = [...sel].map(id => PROGRAMS.find(p => p.id === id)).filter(Boolean); if (!ps.length || running) return;
     SH.sound('delete');  /* the batch uninstall is confirmed */
@@ -792,13 +794,18 @@ function renderBatch(el) {
           if (d.status === 'running') setChip(p, T('Uninstalling'), 'acc', .6);
           else setChip(p, d.status === 'done' ? T('Done') : d.status === 'warn' ? T('With warnings') : T('Failed'), d.status === 'error' ? 'bad' : d.status === 'warn' ? 'warn' : 'ok', 1);
         } });
-        (r.results || []).forEach(x => { const p = byEid.get(x.program.id); if (x.scan) all = all.concat(x.scan.items.map(mapItem(x.scan.key, p ? p.name : x.program.name))); if (p && !x.error) setChip(p, PL(x.scan ? x.scan.items.length : 0, '{n} leftover', '{n} leftovers'), 'ok'); if (p && x.error) setChip(p, x.error.slice(0, 40), 'bad'); });
+        /* an uninstaller that failed or was cancelled keeps its warning (the program is still there), not a green count */
+        let still = false;
+        (r.results || []).forEach(x => { const p = byEid.get(x.program.id); if (x.scan) all = all.concat(x.scan.items.map(mapItem(x.scan.key, p ? p.name : x.program.name)));
+          const warn = x.uninstall && x.uninstall.ok === false; if (warn && x.uninstall.still_registered) still = true;
+          if (p && !x.error) setChip(p, warn ? T('With warnings') : PL(x.scan ? x.scan.items.length : 0, '{n} leftover', '{n} leftovers'), warn ? 'warn' : 'ok'); if (p && x.error) setChip(p, x.error.slice(0, 40), 'bad'); });
+        if (still) SH.toast(T('The program is still registered: maybe you cancelled the uninstaller. Review the leftovers carefully.'), { ms: 6000, kind: 'warning' });
         SH.logActivity(T('{n} programs uninstalled in a batch', { n: ps.length }), { ic: 'remover', go: 'remover', tab: 'history' });
       } catch (e) { SH.toast(jobErr(e), { kind: 'error' }); } finally { rpStop(); }
       running = false;
       const done = document.createElement('div'); done.className = 'rd-acts'; done.style.marginTop = '8px';
       done.innerHTML = `<button class="btn sec lg" id="rbReview">${ic('eye')}${PL(all.length, 'Review {n} leftover', 'Review {n} leftovers')}</button>`;
-      $('#rbGo', el).parentElement.replaceWith(done); anim(done, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.spring });
+      finished = true; $('#rbGo', el).parentElement.replaceWith(done); anim(done, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.spring });
       $('#rbReview', el).addEventListener('click', () => openFlow(ps, { startAt: 'review', items: all, mode: mode === 'silent' ? 'silent' : 'normal', onDone: () => { sel.clear(); renderBatch(el); } }));
       ensureReal(true).then(refresh);
       return;
@@ -815,14 +822,14 @@ function renderBatch(el) {
     running = false;
     const done = document.createElement('div'); done.className = 'rd-acts'; done.style.marginTop = '8px';
     done.innerHTML = `<button class="btn sec lg" id="rbReview">${ic('eye')}${PL(all.length, 'Review {n} leftover', 'Review {n} leftovers')}</button>`;
-    $('#rbGo', el).parentElement.replaceWith(done); anim(done, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.spring });
+    finished = true; $('#rbGo', el).parentElement.replaceWith(done); anim(done, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 420, e: EASE.spring });
     $('#rbReview', el).addEventListener('click', () => openFlow(ps, { startAt: 'review', items: all, mode: mode === 'silent' ? 'silent' : 'normal', onDone: () => { sel.clear(); renderBatch(el); } }));
   });
   if (REAL()) { list.innerHTML = `<div class="empty"><b>${T('Reading programs…')}</b></div>`; ensureReal().then(() => { build(); drawQueue(); }).catch(e => { list.innerHTML = SH.emptyState({ art: 'error', small: true, title: T('Could not read the list'), text: esc(jobErr(e)) }); }); }
   else { build(); drawQueue(); }
   /* the tab is drawn again after a batch (onDone): this one's list is gone then, and so is its refresher (the old one
      wrote its empty queue's count and a disabled Uninstall over the new view's, even while a new batch ran) */
-  const rf = () => { if (!list.isConnected) { refreshers.delete(rf); return; } if (!running) { const keep = [...sel].filter(id => PROGRAMS.some(p => p.id === id)); sel.clear(); keep.forEach(id => sel.add(id)); build(); drawQueue(); } };
+  const rf = () => { if (!list.isConnected) { refreshers.delete(rf); return; } if (!running) { const keep = [...sel].filter(id => PROGRAMS.some(p => p.id === id)); sel.clear(); keep.forEach(id => sel.add(id)); build(); if (!finished) drawQueue(); } };
   refreshers.add(rf);
 }
 
