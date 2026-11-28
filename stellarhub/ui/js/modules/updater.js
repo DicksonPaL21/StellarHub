@@ -289,7 +289,7 @@ function enqueue(ids) {
 }
 function startQueue() {
   if (Q.running) { if (REAL && !Q.paused) runQueueReal(); return; }  /* resumed or retried while some still run */
-  Q.askedAdmin = false; Q.running = true; Q.paused = false; Q.stop = false;
+  Q.askedAdmin = false; Q.running = true; Q.paused = false;
   Q.act = SH.activity.start(ID, { key: 'queue', label: t('Installing updates'), go: { tab: 'overview' } }); queueAct();
   if (REAL) runQueueReal(); else { clearInterval(Q.timer); Q.timer = setInterval(stepQueue, 60); }
   renderQueueHead();
@@ -302,9 +302,12 @@ function payload(it) {
   return { kind: it.kind, pkgs: it.pkgs, name: it.name };
 }
 /* winget updates run up to PAR at once, each its own engine job: a download no longer waits for the installer before
-   it. Windows Update, Defender, pip and npm run alone, as before (Windows installs one thing at a time). */
+   it. Windows Update, Defender, pip and npm run alone, as before (Windows installs one thing at a time), and so does an
+   installer opened for the user to answer ("Open the installer"): silent ones beside it would only find Windows
+   Installer busy. */
 const PAR = 3;
 const busyQ = () => Q.list.filter(q => q.st === 'down' || q.st === 'inst');
+const alone = q => q.it.kind !== 'winget' || !!q.interactive;
 const qWait = () => new Promise(r => (Q.waiters || (Q.waiters = [])).push(r));
 const qWake = () => { const w = Q.waiters || []; Q.waiters = []; w.forEach(f => f()); };
 function runQueueReal() {
@@ -319,10 +322,10 @@ function queueWorkerDone() {
 }
 async function queueWorker() {
   for (;;) {
-    if (Q.paused || Q.stop) return;
+    if (Q.paused) return;
     const cur = Q.list.find(q => q.st === 'queued'); if (!cur) return;
     const it = cur.it, busy = busyQ();
-    if (busy.length && (it.kind !== 'winget' || busy.some(q => q.it.kind !== 'winget'))) { await qWait(); continue; }
+    if (busy.length && (alone(cur) || busy.some(alone))) { await qWait(); continue; }
     if (it.admin && !state.admin) { cur.st = 'admin'; if (!Q.askedAdmin) { Q.askedAdmin = true; SH.requireAdmin(t('to install Windows updates.')); } updQRow(cur); continue; }
     cur.st = 'down'; cur.p = 0; updQRow(cur); scrollQ(cur);
     const pl = payload(it); if (cur.interactive && it.kind === 'winget') pl.interactive = true;
@@ -342,7 +345,9 @@ async function queueWorker() {
     else if (cur.st === 'fail') SH.logActivity(t('{name} could not be updated', { name: dn(it.name) }), { sub: String(cur.msg || t('Something went wrong.')).slice(0, 120), ic: 'alert', go: ID, tab: 'apps' });
     updQRow(cur);
     qWake();
-    if (cur.cancelAfter) { Q.stop = true; Q.list.forEach(q => { if (q.st === 'queued') { q.st = 'cancel'; updQRow(q); } }); qWake(); return; }
+    /* Cancel while this one installed: what is still queued is cancelled too (as with one at a time), never left
+       waiting for a worker that will not come */
+    if (cur.cancelAfter) { Q.list.forEach(q => { if (q.st === 'queued') { q.st = 'cancel'; updQRow(q); } }); qWake(); return; }
   }
 }
 /* --- sample: simulation --- */

@@ -20,7 +20,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from ..i18n import tr
 from .ps import ps_json, gather, NO_WINDOW, kill_tree, run as _run, ToolError
-from .wingetfail import WINGET_CODES, WINGET_REBOOT_OK, describe, hexcode, open_log, close_held  # noqa: F401
+from .wingetfail import WINGET_CODES, WINGET_REBOOT_OK, describe, hexcode, parse_output, open_log, close_held  # noqa: F401
 
 EXPORTS = {"status", "notes", "pin", "unpin", "set_pause", "store_auto", "set_store_auto", "icon_for", "open_log",
            "close_held"}
@@ -749,8 +749,13 @@ def download_sizes(line):
     return got * _SIZE[m.group(2)], tot * _SIZE[m.group(4)]
 
 
-_INSTALL_BUSY = "0x8A150102"  # winget: another installation is in progress
 _BUSY_TRIES, _BUSY_WAIT = 6, 15
+
+
+def _install_busy(code, out):
+    """Windows was busy with another installation: winget's own code for it (0x8A150102), or the installer's exit code
+    1618 (ERROR_INSTALL_ALREADY_RUNNING) that winget passed on for a package whose manifest does not map it."""
+    return bool(code) and (hexcode(code) == "0x8A150102" or parse_output(out).get("icode") == 1618)
 
 
 def _winget_upgrade(job, it, report):
@@ -790,7 +795,7 @@ def _winget_upgrade(job, it, report):
         code, out = _stream(cmd, on_text, job=job, timeout=3600)
         if job.cancelled:
             return "cancel", tr("Cancelled")
-        if code is None or f"0x{code & 0xFFFFFFFF:08X}" != _INSTALL_BUSY or attempt == _BUSY_TRIES - 1:
+        if not _install_busy(code, out) or attempt == _BUSY_TRIES - 1:
             break
         job.log(f"Another installation is running: trying again in {_BUSY_WAIT} s")
         state.update(phase="down", p=0.0)

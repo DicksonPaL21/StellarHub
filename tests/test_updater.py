@@ -126,11 +126,11 @@ class WingetBusy(unittest.TestCase):
         def log(self, line):
             pass
 
-    def upgrade(self, codes):
+    def upgrade(self, codes, out=""):
         from unittest import mock
         calls = iter(codes)
         with mock.patch.object(u, "_exe", return_value="winget.exe"), \
-                mock.patch.object(u, "_stream", side_effect=lambda *a, **k: (next(calls), "")) as st, \
+                mock.patch.object(u, "_stream", side_effect=lambda *a, **k: (next(calls), out)) as st, \
                 mock.patch.object(u, "_BUSY_WAIT", 0):
             r = u._winget_upgrade(self.Job(), {"wid": "Foo.Bar"}, lambda *a, **k: None)
         return r[0], st.call_count
@@ -143,3 +143,8 @@ class WingetBusy(unittest.TestCase):
 
     def test_gives_up_after_the_last_try(self):
         self.assertEqual(self.upgrade([0x8A150102] * u._BUSY_TRIES), ("fail", u._BUSY_TRIES))
+
+    def test_the_installers_own_busy_code_is_retried_too(self):
+        # an installer whose manifest does not map MSI's 1618: winget says it failed and passes the code on
+        self.assertEqual(self.upgrade([0x8A150006, 0x8A150006, 0], "Installer failed with exit code: 1618"), ("done", 3))
+        self.assertEqual(self.upgrade([0x8A150006], "Installer failed with exit code: 1603")[1], 1)
