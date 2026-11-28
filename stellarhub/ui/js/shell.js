@@ -318,6 +318,10 @@ function go(name, opts = {}) {
   if (name === 'settings') { openSettings(opts.section); return; }
   if (name === 'admin') { askAdmin(); return; }
   const m = modById(name); if (!m) return;
+  /* asked for from outside the sheet (a module or quick action in the tray panel or menu, a notification, a toast's
+     View): shown, not left under Settings or the palette. Quiet when the navigate sound follows */
+  const quiet = name !== state.view && !opts.silent;
+  if (state.setOpen) closeSettings(quiet); if (state.palOpen) closePal(quiet);
   if (name === state.view) { if (opts.tab) setTab(name, opts.tab); return; }
   /* before the boot has built the module views there is nothing to show yet (it used to throw half way, leaving state.view on a view that was never shown):
      remember the last request and take it when the boot is done */

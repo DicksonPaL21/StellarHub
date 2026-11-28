@@ -12,9 +12,22 @@ const VITALS = [
   ['ram', t('Memory'), v => [ok(v.ram) ? SH.fmt1(v.ram) : '—', 'GB'], v => ok(v.ram) && v.ramTotal ? v.ram / v.ramTotal : 0, v => v.ramTotal && v.ram / v.ramTotal > .9],
   ['battery', t('Battery'), v => [ok(v.battery) ? Math.round(v.battery) : '—', '%'], v => (v.battery || 0) / 100, v => !v.charging && v.battery < 15],
 ];
+/* a name too long for its quarter of the panel ("Процессор", "Видеокарта", "Carte graphique") takes the widget's short
+   one; the full name stays as the tile's tooltip */
+const SHORT = { cpu: 'CPU', gpu: 'GPU' };
+function fitLabels() {
+  VITALS.forEach(([k, n]) => {
+    const el = $(`.vt[data-k="${k}"]`), s = el && $('span', el); if (!s) return;
+    s.textContent = n; el.title = n;
+    if (!SHORT[k]) return;
+    const r = document.createRange(); r.selectNodeContents(s);   /* sub-pixel: 56.6 px of text in 56.5 px shows "…" */
+    if (r.getBoundingClientRect().width > s.getBoundingClientRect().width) s.textContent = SHORT[k];
+  });
+}
 
 function build() {
   $('#vit').innerHTML = VITALS.map(([k, n]) => `<div class="vt" data-k="${k}"><span>${n}</span><b>—</b><div class="bar"><u></u></div></div>`).join('');
+  fitLabels(); if (document.fonts) document.fonts.ready.then(fitLabels);  /* measured again in the interface's font */
   const mods = SH.MODS.filter(m => m.id !== 'home');
   $('#capL').textContent = t('Modules');
   $('#mods').innerHTML = mods.map(m => `<button data-m="${m.id}" title="${m.name}" aria-label="${m.name}">${ic(m.icon)}</button>`).join('');
@@ -33,7 +46,7 @@ function build() {
 const noBattery = v => !SH.tele.simulated && !ok(v.battery) && !(SH.PC && SH.PC.real && SH.PC.components.some(c => c.id === 'battery'));
 function paint(v) {
   const nb = noBattery(v), vit = $('#vit');
-  if (vit && vit.dataset.nb !== String(nb)) { vit.dataset.nb = String(nb); const b = $('.vt[data-k="battery"]', vit); if (b) b.hidden = nb; vit.style.gridTemplateColumns = nb ? 'repeat(3,1fr)' : ''; }
+  if (vit && vit.dataset.nb !== String(nb)) { vit.dataset.nb = String(nb); const b = $('.vt[data-k="battery"]', vit); if (b) b.hidden = nb; vit.style.gridTemplateColumns = nb ? 'repeat(3,1fr)' : ''; fitLabels(); }
   VITALS.forEach(([k, , val, frac, hot]) => {
     const el = $(`.vt[data-k="${k}"]`); if (!el) return;
     const [a, u] = val(v); el.querySelector('b').innerHTML = a === '—' ? '—' : `${a}<small>${u}</small>`;

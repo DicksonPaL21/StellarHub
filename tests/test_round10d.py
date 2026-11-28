@@ -14,7 +14,11 @@ checked in the CSS they live in.
   bottom corner, the last setting of a section could take the focus under it.
 - Import settings applied the file's values unchecked until the next start (a volume of "loud", an intensity of
   "turbo"), and a language it brought was saved but the interface stayed in the old one (Settings > Language showed
-  the new one selected); the row now also says what an import leaves as it is (IMPORT_SKIP)."""
+  the new one selected); the row now also says what an import leaves as it is (IMPORT_SKIP).
+- A module or quick action from the tray panel or menu (or a notification, a toast's View) while Settings was open in
+  the main window switched the module under the sheet: the window came up still showing Settings.
+- The tray panel's tiles read "Процесс...", "Видеокар..." (and "Carte graph..." in French): a name that does not fit
+  its quarter takes the widget's short one (CPU, GPU), the full name as the tooltip."""
 import json
 import os
 import re
@@ -178,6 +182,45 @@ console.log(JSON.stringify({ settings: state.settings, log }));
         self.assertIn("t('" + key + "')", read("js", "shell.js"))
         for lang in LANGS:
             self.assertTrue(dictionary(lang).get(key), lang)
+
+
+class GoClosesTheSheet(unittest.TestCase):
+    def run_go(self, view, name, set_open=True, pal_open=False):
+        shell = read("js", "shell.js")
+        code = r"""
+const state = { view: '""" + view + r"""', setOpen: """ + ("true" if set_open else "false") + r""", palOpen: """ + ("true" if pal_open else "false") + r""" };
+const log = [];
+const openSettings = s => log.push('open ' + s), askAdmin = () => log.push('admin');
+const closeSettings = q => { state.setOpen = false; log.push('closeSettings ' + q); };
+const closePal = q => { state.palOpen = false; log.push('closePal ' + q); };
+const modById = id => ['home', 'monitor', 'drivers'].includes(id) ? { id } : null;
+const setTab = (m, t) => log.push('tab ' + t); const viewEl = () => null; const SH = { booted: true }; let pendingGo = null;
+""" + js_function(shell, "go") + r"""
+go('""" + name + r"""', { tab: 'disks' });
+console.log(JSON.stringify(log));
+"""
+        return node(self, code)
+
+    def test_a_module_from_the_tray_closes_settings(self):
+        # another module: the sheet closes quietly (the navigate sound speaks)
+        self.assertEqual(self.run_go("home", "monitor"), ["closeSettings true"])
+        # the module already under the sheet: it closes with its own sound, then the tab
+        self.assertEqual(self.run_go("monitor", "monitor"), ["closeSettings false", "tab disks"])
+        self.assertEqual(self.run_go("home", "drivers", set_open=False, pal_open=True), ["closePal true"])
+        self.assertEqual(self.run_go("home", "settings"), ["open undefined"])
+        self.assertEqual(self.run_go("home", "nothing"), [])
+
+
+class TrayPanelTiles(unittest.TestCase):
+    def test_a_long_name_takes_the_short_one(self):
+        src = read("js", "tray-panel.js")
+        self.assertIn("const SHORT = { cpu: 'CPU', gpu: 'GPU' };", src)
+        body = js_function(src, "fitLabels")
+        self.assertIn("document.createRange()", body)       # sub-pixel: scrollWidth rounds 56.6 px of text to 57
+        self.assertIn("el.title = n", body)
+        self.assertIn("fitLabels(); if (document.fonts) document.fonts.ready.then(fitLabels);", src)
+        # the battery tile going away gives the others a third of the row: measured again
+        self.assertRegex(src, r"vit.style.gridTemplateColumns = nb \? 'repeat\(3,1fr\)' : ''; fitLabels\(\);")
 
 
 if __name__ == "__main__":
