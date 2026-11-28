@@ -17,7 +17,7 @@ _lock = threading.Lock()  # one read-modify-write of the file at a time
 # exclusions, test results), not preferences
 KEEP_ON_RESET = ("autopilotRoutines", "autopilotLog", "autopilotSchema", "autopilotNotify", "activity", "pending",
                  "hangarKits", "updIgnored", "updSchedule", "cleanExclusions", "testerKbMissing", "cpsBest", "uiPort",
-                 "language", "trustedAutostart")
+                 "language", "trustedAutostart", "profiles")
 
 # the choices the installer may write with --setup key=value, and their type
 SETUP_KEYS = {"language": str, "startWithWindows": bool, "alwaysAdmin": bool, "widgetWasOpen": bool, "autoUpdate": bool}
@@ -256,6 +256,96 @@ def trusted_edit(change):
         except OSError:
             return None
     return new
+
+
+# ---------------------------------------------------------------- 3.0.0 settings, as the engine reads them
+# The interface has the same defaults and checks (ui/js/core.js DEFAULTS, ENUM, SHAPE). settings.json is a file any program
+# of the user's can edit, so every reader goes through these: a wrong type falls back to the default, never raises.
+COLOR_MODES = ("system", "light", "dark")   # colorMode (Light mode). NOT lightMode: that one is "Lighter effects"
+PROFILE_NAMES = ("normal", "gaming", "quiet")
+PROFILE_APPS_MAX = 30
+_PROFILE_EXE = re.compile(r"^[\w .()+-]{1,64}\.exe$", re.I)
+_POWER = {"gaming": ("best", "keep"), "quiet": ("efficiency", "keep")}
+PROFILE_DEFAULTS = {
+    "gaming": {"power": "best", "apps": [], "reopen": True, "mute": True, "gameMode": True, "calm": True, "lite": False},
+    "quiet": {"power": "efficiency", "apps": [], "reopen": True, "mute": False, "gameMode": False, "calm": False, "lite": True},
+}
+
+
+def _dict(s):
+    return s if isinstance(s, dict) else {}
+
+
+def color_mode(s):
+    """'system' (Match Windows, the default), 'light' or 'dark'."""
+    v = _dict(s).get("colorMode")
+    return v if v in COLOR_MODES else "system"
+
+
+def health_history_on(s):
+    """Health over time records (Settings > Data > Health history): on unless turned off."""
+    return _dict(s).get("healthHistory", True) is not False
+
+
+def weekly_report_on(s):
+    """The weekly report (Settings > General): its own switch once the user chose; before that, off only for someone who
+    had turned off Scheduled Tasks' weekly notification, which the report replaces (core.js loadSettings does the same)."""
+    s = _dict(s)
+    v = s.get("weeklyReport")
+    if isinstance(v, bool):
+        return v
+    return _dict(s.get("autopilotNotify")).get("weekly", True) is not False
+
+
+def weekly_day(s):
+    """The report's day, Scheduled Tasks' day picker (autopilotNotify.weeklyDay): 0 Monday … 6 Sunday (the default)."""
+    v = _dict(_dict(s).get("autopilotNotify")).get("weeklyDay", 6)
+    if isinstance(v, bool):
+        return 6
+    try:
+        v = int(v)
+    except (TypeError, ValueError):
+        return 6
+    return v if 0 <= v <= 6 else 6
+
+
+def profile_apps(value):
+    """A profile's "Close these apps" list as saved: at most PROFILE_APPS_MAX entries {exe, name}, exe a bare file name
+    (no folder) ending in .exe, no duplicates. Shape only: what may never be closed is engine/profiles.py's to refuse."""
+    out, seen = [], set()
+    if not isinstance(value, list):
+        return out
+    for x in value[:PROFILE_APPS_MAX * 4]:
+        if not isinstance(x, dict):
+            continue
+        exe, name = x.get("exe"), x.get("name", "")
+        if not isinstance(exe, str) or not _PROFILE_EXE.match(exe) or exe.lower() in seen:
+            continue
+        if not isinstance(name, str):
+            name = ""
+        seen.add(exe.lower())
+        out.append({"exe": exe, "name": name.strip()[:80] or exe[:-4]})
+        if len(out) >= PROFILE_APPS_MAX:
+            break
+    return out
+
+
+def profiles_config(s):
+    """What each profile does (Settings > Profiles): the saved "profiles" object over PROFILE_DEFAULTS, field by field;
+    a wrong type or an unknown value keeps the default."""
+    saved = _dict(_dict(s).get("profiles"))
+    out = {}
+    for name, d in PROFILE_DEFAULTS.items():
+        got = _dict(saved.get(name))
+        p = dict(d, apps=[])
+        for k, v in d.items():
+            if isinstance(v, bool) and isinstance(got.get(k), bool):
+                p[k] = got[k]
+        if got.get("power") in _POWER[name]:
+            p["power"] = got["power"]
+        p["apps"] = profile_apps(got.get("apps"))
+        out[name] = p
+    return out
 
 
 # ---------------------------------------------------------------- the installer's --setup key=value

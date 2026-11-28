@@ -5,6 +5,7 @@ const { $, $$, ROOT, state, Spring, EASE, anim, assemble, tickers, ic, MODS, mod
 const S = () => state.settings;
 
 /* ================= stars ================= */
+/* WP1: light mode draws a daylight sky here instead (faint constellations in the gutters, drawn once; spec 1.7) */
 const cv = $('#stars'), cx = cv.getContext('2d'); let SW = 0, SH_ = 0, DPR = 1;
 let stars = [];
 const star = () => ({ x: Math.random(), y: Math.random(), z: .15 + Math.random() * .85, r: Math.random() * 1.1 + .25, p: Math.random() * 6.28, tw: .4 + Math.random() * 1.4 });
@@ -395,6 +396,7 @@ const BUILTIN = [
   { t: SH.t('Change the sound volume'), go: 'settings', section: 'sound', ic: 'speaker' },
   { t: SH.t('Change the Home view'), go: 'settings', section: 'home', ic: 'layers' },
   { t: SH.t('Check for StellarHub updates'), go: 'settings', section: 'updates', ic: 'download' },
+  /* WP1: the 3 color mode actions (Switch to light mode, Switch to dark mode, Match Windows) go here */
 ];
 /* g is the group id (compared below); its name is translated when shown */
 const GROUP = { Modules: SH.t('Modules'), Sections: SH.t('Sections'), Actions: SH.t('Actions') };
@@ -479,7 +481,10 @@ function langPicker() {
   const tiles = [['auto', SH.t('Automatic'), SH.t('Same as Windows: {lang}', { lang: sys[1] })], ...L.LANGS.map(([c, own, eng]) => [c, own, SH.t(eng)])];
   return `<div class="langs">${tiles.map(([c, a, b]) => `<button class="lang${c === cur ? ' on' : ''}" data-lang="${c}">${flag(c)}<span><b>${a}</b><small>${b}</small></span>${ic('check')}</button>`).join('')}</div>`;
 }
-const SECTIONS = [['look', SH.t('Appearance'), 'palette'], ['language', SH.t('Language'), 'globe'], ['background', SH.t('Background'), 'sparkle'], ['motion', SH.t('Animation'), 'play'], ['sound', SH.t('Sound'), 'speaker'], ['home', SH.t('Home'), 'home'], ['widget', SH.t('Widget'), 'monitor'], ['general', SH.t('General'), 'sliders'], ['tools', SH.t('Tools'), 'wrench'], ['data', SH.t('Data'), 'folder'], ['backups', SH.t('Backups and restore'), 'restore'], ['privacy', SH.t('Privacy & Security'), 'privacy'], ['keys', SH.t('Shortcuts'), 'keyboard'], ['admin', SH.t('Administrator'), 'shield'], ['updates', SH.t('Updates'), 'download'], ['about', SH.t('About'), 'info']];
+const SECTIONS = [['look', SH.t('Appearance'), 'palette'], ['language', SH.t('Language'), 'globe'], ['background', SH.t('Background'), 'sparkle'], ['motion', SH.t('Animation'), 'play'], ['sound', SH.t('Sound'), 'speaker'], ['home', SH.t('Home'), 'home'], ['profiles', SH.t('Profiles'), 'gamepad'], ['widget', SH.t('Widget'), 'monitor'], ['general', SH.t('General'), 'sliders'], ['tools', SH.t('Tools'), 'wrench'], ['data', SH.t('Data'), 'folder'], ['backups', SH.t('Backups and restore'), 'restore'], ['privacy', SH.t('Privacy & Security'), 'privacy'], ['keys', SH.t('Shortcuts'), 'keyboard'], ['admin', SH.t('Administrator'), 'shield'], ['updates', SH.t('Updates'), 'download'], ['about', SH.t('About'), 'info']];
+/* sections drawn by a file of their own (SH.settingsSections, below) that are only listed once that file registers them:
+   Profiles (3.0.0, js/profiles.js). Without it Settings looks as in 2.x. */
+const OWN_FILE = new Set(['profiles']);
 const seg = (key, opts) => `<div class="seg" data-key="${key}"><span class="ind"></span>${opts.map(([v, l]) => `<button data-v="${v}"${String(S()[key]) === v ? ' class="on"' : ''}>${l}</button>`).join('')}</div>`;
 const tog = (key, label, sub) => `<div class="set inline"><div class="lbl"><div>${label}${sub ? `<span>${sub}</span>` : ''}</div></div><button class="toggle${S()[key] ? ' on' : ''}" data-key="${key}" aria-label="${label}"><i></i></button></div>`;
 /* slider: live value, saved on release */
@@ -494,10 +499,19 @@ const TOOLS = [['devmgmt', SH.t('Device Manager'), 'drivers'], ['services', SH.t
 const INT_HINT = { max: SH.t('Everything moves: stars, camera flights and full transitions.'), normal: SH.t('Shorter animations and slower stars.'), min: SH.t('Brief transitions. The stars stand still.') };
 /* sections that live in their own file register here: SH.settingsSections[id] = { html(), mount(el) } */
 SH.settingsSections = SH.settingsSections || {};
+/* rows that live in another file, inside a built-in section: SH.settingsRows.add('general', { html(), mount(el) }). Each
+   section has one marked place for them (3.0.0: WP4's Weekly report switch in General, WP2's Health history in Data).
+   SH.settingsKit has the helpers the built-in rows use (tog, seg, rng): a toggle or segmented control with a data-key is
+   saved and applied like any other setting (applySetting). */
+const EXT_ROWS = {};
+SH.settingsRows = { add(sec, row) { (EXT_ROWS[sec] ||= []).push(row); } };
+const extRows = id => (EXT_ROWS[id] || []).map(r => { try { return r.html() || ''; } catch (e) { console.error(e); return ''; } }).join('');
 function sectionHTML(id) {
   if (SH.settingsSections[id]) return SH.settingsSections[id].html();
   const st = S(), t = SH.t;
   switch (id) {
+    /* WP1: the new first row "Mode" (colorMode: Match Windows, Light, Dark), the light-mode hint under Theme and the note
+       under Colors go in this case */
     case 'look': return `<h3>${t('Appearance')}</h3><p>${t('How StellarHub looks.')}</p>
       <div class="set"><div class="lbl">${t('Theme')}</div>${seg('theme', [['deep', t('Deep space')], ['dusk', t('Dusk')], ['eclipse', t('Eclipse')]])}</div>
       <div class="set"><div class="lbl">${t('Colors')}</div><div class="sw-row" id="swatches">${ACCENTS.map(([a, b, n]) => `<button class="swatch${st.accent === a && st.accent2 === b ? ' on' : ''}" style="--s:${a};--s2:${b}" data-a="${a}" data-b="${b}" aria-label="${n}" title="${n}"></button>`).join('')}
@@ -507,6 +521,7 @@ function sectionHTML(id) {
       <div class="set"><div class="lbl">${t('Density')}</div>${seg('density', [['comfortable', t('Comfortable')], ['compact', t('Compact')]])}</div>
       <div class="set"><div class="lbl">${t('Corners')}</div>${seg('corners', [['soft', t('Very round')], ['mid', t('Round')], ['sharp', t('Square')]])}</div>
       ${rng('panelAlpha', t('Solid panels'), t('Raise it so the stars show less behind the panels.'), 1, 2, .05, RNG_FMT.panelAlpha)}`;
+    /* WP1: in light mode Stardust reads "Constellations", the star rows are hidden and one note line says why */
     case 'background': return `<h3>${t('Background')}</h3><p>${t('The space behind everything.')}</p>
       ${tog('stars', t('Stardust'), t('The animated background.'))}
       ${rng('starCount', t('Number of stars'), '', 0, 900, 10, RNG_FMT.starCount)}
@@ -555,13 +570,15 @@ function sectionHTML(id) {
       ${tog('registryCleaner', t('Registry cleaner'), t("Microsoft doesn't usually recommend registry cleaners: Windows doesn't need one to stay fast. You can turn it on if you'd like to use it; everything it changes is backed up and can be undone."))}
       ${tog('confirmDanger', t('Confirm anything that cannot be undone'), t('Everything else always has an undo button.'))}
       <div class="set"><div class="lbl"><div>${t('Live data refresh rate')}<span>${t('Faster is smoother; slower uses less power.')}</span></div></div>${seg('teleRate', [['500', t('Fast')], ['1000', t('Normal')], ['2000', t('Saver')]])}</div>
-      ${tog('measurePing', t('Measure the connection latency'), t('Every 2 seconds while StellarHub is open, it opens a connection to 1.1.1.1 (Cloudflare) and times it. Nothing is sent. Turn it off and latency shows as —.'))}`;
+      ${tog('measurePing', t('Measure the connection latency'), t('Every 2 seconds while StellarHub is open, it opens a connection to 1.1.1.1 (Cloudflare) and times it. Nothing is sent. Turn it off and latency shows as —.'))}
+      ${extRows('general') /* WP4: the Weekly report switch (weeklyReport) */}`;
     case 'tools': return `<h3>${t('Windows tools')}</h3><p>${t('The system tools that are usually hidden away, one click away.')}</p>
       <div class="tools">${TOOLS.map(([k, n, i]) => `<button class="tool" data-tool="${k}"><span class="ti">${ic(i)}</span>${n}</button>`).join('')}</div>`;
     case 'data': return `<h3>${t('Data')}</h3><p>${t('Your settings and the data StellarHub keeps on this PC.')}</p>
       <div class="set inline"><div class="lbl"><div>${t('Export settings')}<span>${t('A .json file to take them to another PC.')}</span></div></div><button class="btn sec" data-act="export">${ic('upload')}${t('Export')}</button></div>
       <div class="set inline"><div class="lbl"><div>${t('Import settings')}<span>${t('From a file you exported before. What you marked as safe and the switches that belong to this PC (open when Windows starts, always open as administrator) stay as they are.')}</span></div></div><button class="btn sec" data-act="import">${ic('download')}${t('Import')}</button></div>
       <div class="set inline"><div class="lbl"><div>${t('Data folder')}<span>${t('Settings, logs and quarantine.')}</span></div></div><button class="btn sec" data-act="datadir">${ic('folder')}${t('Open')}</button></div>
+      ${extRows('data') /* WP2: Health history (healthHistory switch and Clear) */}
       <div class="set inline"><div class="lbl"><div>${t('Reset settings')}<span>${t('Puts the settings back the way they came. Your scheduled tasks, history and kits are kept. You can undo it.')}</span></div></div><button class="btn danger" data-act="reset">${t('Reset')}</button></div>`;
     case 'keys': return `<h3>${t('Shortcuts')}</h3><p>${t('To get around without the mouse.')}</p>
       <div class="keys">${[['Ctrl K', t('Search for a tool or action')], ['Ctrl ,', t('Open settings')], [t('Ctrl 1 to 9'), t('Go to a module')], ['Alt ← / Alt →', t('Back and forward')], [t('Mouse side buttons'), t('Back and forward')], ['Esc', t('Close or go back Home')], [t('Double-click the top bar'), t('Maximize or restore')]].map(([k, d]) => `<div><kbd>${k}</kbd><span>${d}</span></div>`).join('')}</div>`;
@@ -594,12 +611,22 @@ function variantCards() {
   if (!vs.length) return `<div class="muted">${SH.t('No views installed yet.')}</div>`;
   return vs.map(v => `<button class="vcard${S().homeVariant === v.id ? ' on' : ''}" data-variant="${v.id}"><b>${esc(v.name)}</b><span>${esc(v.desc || '')}</span></button>`).join('');
 }
+SH.settingsKit = { tog, seg, rng };
 SH.on('variant:registered', () => { const c = $('#vcards'); if (c) c.innerHTML = variantCards(); });
 let secOn = 'look'; const secInd = new Spring(0, 380, 30);
 const sheet = $('#sheet');
-sheet.innerHTML = `<nav><h2>${SH.t('Settings')}</h2><span class="ind" id="secInd"></span>${SECTIONS.map(([id, n, i]) => `<button data-sec="${id}" title="${n}"${id === secOn ? ' class="on"' : ''}>${ic(i)}<span>${n}</span></button>`).join('')}<div class="ver">StellarHub ${state.version}</div></nav>
+sheet.innerHTML = `<nav><h2>${SH.t('Settings')}</h2><span class="ind" id="secInd"></span>${SECTIONS.map(([id, n, i]) => `<button data-sec="${id}" title="${n}"${id === secOn ? ' class="on"' : ''}${OWN_FILE.has(id) ? ' hidden' : ''}>${OWN_FILE.has(id) ? '' : ic(i)}<span>${n}</span></button>`).join('')}<div class="ver">StellarHub ${state.version}</div></nav>
   <div class="body" id="setBody"></div><button class="iconbtn x" data-close aria-label="${SH.t('Close')}">${ic('x')}</button>`;
+/* a section of OWN_FILE shows in the list once its file registered it (its icon is drawn then: it may come from that file) */
+function syncSections() {
+  for (const [id, , i] of SECTIONS) {
+    if (!OWN_FILE.has(id)) continue;
+    const b = $(`nav [data-sec="${id}"]`, sheet), on = !!SH.settingsSections[id]; if (!b) continue;
+    b.hidden = !on; if (on && !b.querySelector('svg')) b.insertAdjacentHTML('afterbegin', ic(i));
+  }
+}
 function showSection(id, first) {
+  if (OWN_FILE.has(id) && !SH.settingsSections[id]) id = 'look';
   secOn = id; $$('nav [data-sec]', sheet).forEach(b => b.classList.toggle('on', b.dataset.sec === id));
   const b = $(`nav [data-sec="${id}"]`, sheet); b.scrollIntoView({ block: 'nearest' }); secInd.t = b.offsetTop; if (first) secInd.set(secInd.t); $('#secInd').style.height = b.offsetHeight + 'px';
   const body = $('#setBody'); body.innerHTML = `<div class="sec">${sectionHTML(id)}</div>`;
@@ -608,6 +635,7 @@ function showSection(id, first) {
   if (id === 'about') renderLangs();
   if (id === 'updates' && SH.selfUpdate) SH.selfUpdate.paintSettings($('#updState', body));
   const ext = SH.settingsSections[id]; if (ext && ext.mount) ext.mount($('.sec', body));
+  for (const r of EXT_ROWS[id] || []) if (r.mount) { try { r.mount($('.sec', body)); } catch (e) { console.error(e); } }
 }
 tickers.add(dt => { if (!state.setOpen) return; secInd.step(dt); $('#secInd').style.transform = `translateY(${secInd.v.toFixed(2)}px)`; });
 sheet.addEventListener('click', e => {
@@ -703,6 +731,7 @@ function applySetting(key, val) {
   if (key === 'intensity') { applyLook(); const h = $('#intHint'); if (h) { h.textContent = INT_HINT[val]; anim(h, [{ opacity: 0, transform: 'translate3d(0,4px,0)' }, { opacity: 1, transform: 'none' }], { d: 260 }); } }
   if (['theme', 'density', 'corners', 'twinkle', 'shooting', 'quickActions', 'countUp'].includes(key)) applyLook();
   if (key === 'zoom') applyZoom();
+  /* WP1: colorMode -> SH.applyMode() */
   if (key === 'startWithWindows') SH.call('set_autostart', !!val).then(r => { if (r === false) toast(SH.t('Windows did not allow changing automatic startup.')); });
   if (key === 'teleRate' && SH.tele.setRate) SH.tele.setRate(+val);
   if (key === 'registryCleaner' && val) toast(SH.t('The Registry tab is now in Super Optimizer. Every fix is backed up; you can restore it from Settings > Backups and restore.'));
@@ -716,7 +745,7 @@ function alwaysAdminOn() {
   else SH.call('set_always_admin', true).then(r => { if (r === false) toast(SH.t('Could not set up starting as administrator.')); });
 }
 /* what Reset settings keeps: the user's data, not preferences (engine side: app.py reset_settings, same list) */
-const RESET_KEEP = ['autopilotRoutines', 'autopilotLog', 'autopilotSchema', 'autopilotNotify', 'activity', 'pending', 'hangarKits', 'updIgnored', 'updSchedule', 'cleanExclusions', 'testerKbMissing', 'cpsBest', 'uiPort', 'language', 'trustedAutostart'];
+const RESET_KEEP = ['autopilotRoutines', 'autopilotLog', 'autopilotSchema', 'autopilotNotify', 'activity', 'pending', 'hangarKits', 'updIgnored', 'updSchedule', 'cleanExclusions', 'testerKbMissing', 'cpsBest', 'uiPort', 'language', 'trustedAutostart', 'profiles'];
 /* Interface size: the rules are in js/zoom.js (SH.zoomRule, tested in tests/test_zoom.py). Automatic never leaves the
    layouts less room than they are designed for when a smaller zoom can give it to them (a handheld's 1080p screen at
    150 % gets 90 %), and grows only where there is room to spare. Measured on the window itself (not the screen), so it
@@ -773,14 +802,16 @@ function applyLook() {
   ROOT.style.setProperty('--f', SH.FACT[SH.effInt()] / (st.animSpeed || 1)); ROOT.style.setProperty('--accent', st.accent); ROOT.style.setProperty('--accent2', st.accent2);
   ROOT.style.setProperty('--pa', st.panelAlpha); ROOT.style.setProperty('--neb', st.nebula); ROOT.dataset.neb = st.nebula > 1 ? 'hi' : 'lo';
   if (stars.length !== st.starCount) makeStars(st.starCount);
+  /* WP1: SH.applyMode() (mode, toned accents, --brand) before 'look' */
   SH.emit('look');
 }
 function applyAll() { applyLook(); applyZoom(); syncAllTabs(); SH.power && SH.power.set(SH.power.forced); }
 SH.on('power', () => applyLook());
+SH.on('profile', () => applyLook());  /* the Gaming profile's Calm StellarHub: state.fxPaused makes effInt() 'min' */
 function openSettings(section) {
   if (state.palOpen) closePal(true);
   if (!state.setOpen) SH.sound('panel_open');
-  state.setOpen = true; const o = $('#setO'); o.classList.add('on');
+  state.setOpen = true; const o = $('#setO'); o.classList.add('on'); syncSections();
   anim($('.scrim', o), [{ opacity: 0 }, { opacity: 1 }], { d: 240 });
   anim(sheet, [{ opacity: 0, transform: 'translate3d(48px,0,0) scale(.97)', filter: 'blur(8px)' }, { opacity: 1, transform: 'translate3d(0,0,0) scale(1)', filter: 'blur(0px)' }], { d: 460, e: EASE.spring });
   requestAnimationFrame(() => showSection(section || secOn, true));

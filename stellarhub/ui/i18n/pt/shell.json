@@ -451,5 +451,6 @@
   "That changed while StellarHub reopened, so it was not done. Check it and try again.": "Isso mudou enquanto o StellarHub reabria, então não foi feito. Confira e tente de novo.",
   "You're in administrator mode now. Pick up where you left off.": "Agora você está no modo administrador. Continue de onde parou.",
   "Windows asks each time.": "O Windows pergunta toda vez.",
-  "Windows denied access.": "O Windows negou o acesso."
+  "Windows denied access.": "O Windows negou o acesso.",
+  "Profiles": "Perfis"
 }

@@ -451,5 +451,6 @@
   "That changed while StellarHub reopened, so it was not done. Check it and try again.": "StellarHub 重新打开期间情况已有变化，所以未执行。请检查后重试。",
   "You're in administrator mode now. Pick up where you left off.": "你现在处于管理员模式。可以从刚才的地方继续。",
   "Windows asks each time.": "Windows 每次都会询问。",
-  "Windows denied access.": "Windows 拒绝了访问。"
+  "Windows denied access.": "Windows 拒绝了访问。",
+  "Profiles": "情景模式"
 }

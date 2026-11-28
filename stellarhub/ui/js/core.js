@@ -28,19 +28,36 @@ const DEFAULTS = {
   /* analyses (Storage's scan, Super Optimizer's analysis, Privacy's check, Program Updater's searches) run only when the
      user presses their button; true brings back the old behaviour of running them as soon as the module opens */
   autoAnalyze: false,
+  /* 3.0.0. colorMode: light or dark (Match Windows, Light, Dark). It is NOT lightMode, which is "Lighter effects".
+     healthHistory: Health over time records a few numbers a day (Settings > Data). weeklyReport: one summary a week, on
+     the day Scheduled Tasks' picker sets (autopilotNotify.weeklyDay); see loadSettings for the migration. The profiles'
+     own options are the "profiles" object (SHAPE below; the engine checks every field, settings.py profiles_config). */
+  colorMode: 'system', healthHistory: true, weeklyReport: true,
 };
-const state = { view: 'home', admin: false, palOpen: false, setOpen: false, version: '0.2.0', settings: { ...DEFAULTS }, lite: false };
+/* fxPaused: the Gaming profile's "Calm StellarHub" (effInt() is 'min': nothing loops); profileLite: the Quiet profile's
+   Lighter effects (telemetry.js); profile: 'normal' | 'gaming' | 'quiet'. The engine is the truth: SH.emit('profile',
+   { active, calm, lite }) (on() below) keeps these three in step, before any other listener runs. */
+const state = { view: 'home', admin: false, palOpen: false, setOpen: false, version: '0.2.0', settings: { ...DEFAULTS }, lite: false,
+  fxPaused: false, profileLite: false, profile: 'normal' };
 const FACT = { max: 1, normal: .72, min: .3 };
 const ORBIT = { max: 1, normal: .55, min: 0 };
 /* state.lite: lighter effects are on (setting lightMode: automatic = on battery or integrated graphics only, always, never; telemetry.js sets it). The intensity the
    user chose stays as it is in the settings; effInt() is the one the animations use: one step lower while lite. */
-const effInt = () => { const i = state.settings.intensity; return state.lite && i === 'max' ? 'normal' : i; };
+const effInt = () => { if (state.fxPaused) return 'min'; const i = state.settings.intensity; return state.lite && i === 'max' ? 'normal' : i; };
 const motion = () => FACT[effInt()] ?? 1;
 
 /* simple events between parts of the UI */
 const bus = {};
 const on = (ev, fn) => { (bus[ev] ||= new Set()).add(fn); return () => bus[ev].delete(fn); };
 const emit = (ev, data) => (bus[ev] || []).forEach(fn => { try { fn(data); } catch (e) { console.error(e); } });
+/* the active profile (Profiles, 3.0.0): registered first, so every other 'profile' listener already reads the new state */
+on('profile', d => {
+  if (!d || typeof d !== 'object') return;
+  state.profile = ['gaming', 'quiet'].includes(d.active) ? d.active : 'normal';
+  if ('calm' in d) state.fxPaused = !!d.calm;
+  if ('lite' in d) state.profileLite = !!d.lite;
+  if (state.profile === 'normal') { state.fxPaused = false; state.profileLite = false; }
+});
 
 /* bridge to Python (window.pywebview.api); outside the app it falls back to localStorage */
 const api = () => (window.pywebview && window.pywebview.api) || null;
@@ -147,9 +164,11 @@ function job(mod, fn, args = [], o = {}) {
    default must have the same type (numbers also inside their range); keys without one (the lists and maps the
    modules keep) must have the shape below. Anything else falls back to the default, or is dropped, key by key. */
 const RANGE = { starCount: [0, 3000], starSpeed: [0, 5], starBright: [0, 3], nebula: [0, 3], animSpeed: [.25, 3], panelAlpha: [0, 3], soundVolume: [0, 1] };
-const ENUM = { intensity: ['max', 'normal', 'min'], lightMode: ['auto', 'always', 'never'], widgetLayout: ['grid', 'list', 'row'] };
+const ENUM = { intensity: ['max', 'normal', 'min'], lightMode: ['auto', 'always', 'never'], widgetLayout: ['grid', 'list', 'row'],
+  colorMode: ['system', 'light', 'dark'] };
 const SHAPE = { activity: 'a', hangarKits: 'a', cleanExclusions: 'a', autopilotRoutines: 'a', autopilotLog: 'a',
-  pending: 'o', updIgnored: 'o', updSchedule: 'o', testerKbMissing: 'o', autopilotNotify: 'o', cpsBest: 'n', autopilotSchema: 'n', adminAsked: 'n' };
+  pending: 'o', updIgnored: 'o', updSchedule: 'o', testerKbMissing: 'o', autopilotNotify: 'o', cpsBest: 'n', autopilotSchema: 'n', adminAsked: 'n',
+  profiles: 'o' };
 const isObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
 function sanitizeSettings(saved) {
   const out = {};
@@ -177,6 +196,9 @@ async function loadSettings() {
   Object.assign(state.settings, sanitizeSettings(saved));
   /* before the three-way "Lighter effects" choice there was a yes/no (batterySaver): no becomes Never, yes is Automatic */
   if (saved && typeof saved === 'object' && saved.lightMode === undefined && saved.batterySaver === false) state.settings.lightMode = 'never';
+  /* the weekly report (3.0.0) replaces Scheduled Tasks' weekly notification: someone who had turned that one off starts
+     with the report off too (nothing is saved: settings.py weekly_report_on reads it the same way, until a choice is made) */
+  if (isObj(saved) && typeof saved.weeklyReport !== 'boolean' && isObj(saved.autopilotNotify) && saved.autopilotNotify.weekly === false) state.settings.weeklyReport = false;
   /* before 2.0.0 "sounds" was one off-by-default chime for finished tasks, and its false was saved in nearly every
      settings file. The 2.0.0 interface sounds are on by default: settings from before them (no soundVolume yet) start
      with sounds on once; the volume is saved with it so this runs a single time and a later "off" is kept. */
@@ -210,6 +232,17 @@ function setSetting(key, val) {
   });
   emit('setting', { key, val });
 }
+
+/* ---------- color mode (WP1) ----------
+   Light mode (3.0.0). The contract is frozen here; WP1 writes the bodies inside this block only.
+   resolveMode() -> 'light' | 'dark': the setting colorMode, for 'system' Windows' apps theme. applyMode(): sets
+   html[data-mode], the toned accents, --on-accent, --brand/--brand2, saves localStorage 'sh.mode', emits 'look', tells the
+   engine (set_color_mode). tone(hex, mode): the accent drawn deep enough to read in light mode (unchanged in dark).
+   Until then StellarHub stays dark, as in 2.x (index.html's head script honours ?mode= for previews only). */
+function resolveMode() { return ROOT.dataset.mode === 'light' ? 'light' : 'dark'; }
+function applyMode() {}
+function tone(hex) { return hex; }
+/* ---------- end of color mode (WP1) ---------- */
 
 /* ---------- springs ---------- */
 class Spring {
@@ -588,6 +621,7 @@ function logActivity(text, o = {}) {
   /* t / sub: the text as it was written (kept for old readers); k / sk: English key + vars, translated when shown */
   const e = { t: text, sub: o.sub || '', ic: o.ic || 'check', go: o.go || '', tab: o.tab || '', at: Date.now() };
   const k = src(text), sk = src(o.sub); if (k) e.k = k; if (sk) e.sk = sk;
+  /* weekly x (WP4) */
   list.unshift(e);
   state.settings.activity = undefined; setSetting('activity', list);
 }
@@ -1101,6 +1135,7 @@ const compIcon = c => !c ? 'cpu' : c.id === 'sys' ? 'windows'
   : c.id === 'wifi' && /ethernet|gbe\b|gigabit|\blan\b|2\.5 ?g|10 ?g/i.test(`${c.title || ''} ${(c.rows || []).flat().join(' ')}`) && !/wi-?fi|wireless|802\.11/i.test(c.title || '') ? 'ethernet' : c.id;
 window.SH = Object.assign(window.SH || {}, {
   $, $$, ROOT, state, DEFAULTS, FACT, ORBIT, motion, effInt, on, emit, call, apiReady, loadSettings, sanitizeSettings, setSetting, compIcon,
+  resolveMode, applyMode, tone,
   engine, job, activity, logActivity, activityText, fmtUptime, setPending, Spring, springEase, EASE, anim, assemble, tickers, fmt1, fmtInt, fmtBytes, countUp, rollNumber, fitText, esc,
   ic, icons, emptyState, emptyArt, ago, lastRun, onScreen, autoAnalyze, chartKit, PC, MODS, modById, registry, module, homeVariant, actions,
   go: () => {}, toast: () => {}, openComponent: () => {}, sfScan, sound,

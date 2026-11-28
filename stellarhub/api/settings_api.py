@@ -40,7 +40,7 @@ class SettingsApi:
         if self._panel is not None:   # built once: it reloads (hidden) in the new language
             self._js(reload, self._panel)
 
-    LOOK_KEYS = ("theme", "accent", "accent2", "intensity", "animSpeed")
+    LOOK_KEYS = ("theme", "accent", "accent2", "intensity", "animSpeed", "colorMode")
 
     def _look_changed(self):
         """Theme, accent or animation changed: the widget and the tray panel re-read the settings and re-apply them."""

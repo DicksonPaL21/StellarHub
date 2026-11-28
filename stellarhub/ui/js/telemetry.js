@@ -106,7 +106,8 @@ function apply() {
   const onB = power.forced !== null ? !!power.forced : v.charging === false;
   const igpu = drawsOnIntegrated();
   const S = SH.state.settings, mode = ['auto', 'always', 'never'].includes(S.lightMode) ? S.lightMode : (S.batterySaver === false ? 'never' : 'auto');
-  const lite = mode === 'always' || (mode === 'auto' && (onB || igpu));
+  /* the Quiet profile (3.0.0) turns Lighter effects on while it is active, whatever the setting says */
+  const lite = !!SH.state.profileLite || mode === 'always' || (mode === 'auto' && (onB || igpu));
   const changed = lite !== SH.state.lite, rateChanged = onB !== power.onBattery;
   power.onBattery = onB; power.igpuOnly = igpu; SH.state.lite = lite;
   if (owner && (changed || rateChanged)) sendRate();
@@ -131,6 +132,7 @@ SH.tele = {
 SH.power = power;
 SH.tele.on(() => { if (v.charging !== lastCharging) { lastCharging = v.charging; apply(); } });
 SH.on && SH.on('setting', d => { if (d.key === 'lightMode' || d.key === 'batterySaver') apply(); });
+SH.on && SH.on('profile', apply);
 /* inside the app: real from the start (even if the first sample takes a moment) */
 SH.apiReady.then(a => { if (a) goReal(); });
 SH.on && SH.on('boot', () => { owner = true; apply(); SH.tele.setRate(+(SH.state.settings.teleRate || 1000)); });

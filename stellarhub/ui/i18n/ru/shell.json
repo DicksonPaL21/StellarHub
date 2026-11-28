@@ -451,5 +451,6 @@
   "That changed while StellarHub reopened, so it was not done. Check it and try again.": "Это изменилось, пока StellarHub открывался заново, поэтому действие не выполнено. Проверьте и повторите.",
   "You're in administrator mode now. Pick up where you left off.": "Теперь вы в режиме администратора. Продолжайте с того же места.",
   "Windows asks each time.": "Windows спрашивает каждый раз.",
-  "Windows denied access.": "Windows отказала в доступе."
+  "Windows denied access.": "Windows отказала в доступе.",
+  "Profiles": "Профили"
 }
