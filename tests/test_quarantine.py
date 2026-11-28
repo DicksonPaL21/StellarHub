@@ -727,5 +727,39 @@ class WriteAhead(unittest.TestCase):
         self.assertEqual(registry.read_value_full(ref)[0], "data")
 
 
+class PartlyMoved(unittest.TestCase):
+    """A folder whose move stops halfway with an error (here a subfolder the quarantine can't make, as with a path too
+    long for it) keeps what already moved restorable: it was marked failed, and no restore reads a failed item."""
+    setUp, _drop_key, items = Quarantine.setUp, Quarantine._drop_key, Quarantine.items
+
+    def test_what_moved_before_the_error_comes_back(self):
+        for sub, name in (("aaa", "c.txt"), ("zzz", "d.txt")):     # read in this order: aaa, sub, zzz, then the root
+            os.makedirs(os.path.join(self.app, sub))
+            with open(os.path.join(self.app, sub, name), "w") as f:
+                f.write(sub)
+        real = os.makedirs
+
+        def makedirs(p, *a, **k):
+            if os.path.basename(os.path.normpath(p)) == "zzz" and quarantine.qroot() in p:
+                raise FileNotFoundError(2, "The filename or extension is too long", p)
+            return real(p, *a, **k)
+        locked = open(os.path.join(self.app, "sub", "b.bin"), "rb")   # the folder can't be renamed: file by file
+        try:
+            with mock.patch.object(quarantine.os, "makedirs", makedirs):
+                r = quarantine.remove(self.prog, self.items()[:1], [self.prog])
+        finally:
+            locked.close()
+        self.addCleanup(quarantine.delete_session, r["session"])
+        self.assertEqual(r["failed"], 1, r)                                         # said as an error
+        self.assertFalse(os.path.exists(os.path.join(self.app, "aaa", "c.txt")))    # c.txt reached the quarantine
+        s = next(x for x in quarantine.sessions() if x["id"] == r["session"])
+        self.assertEqual((s["items"][0]["status"], s["items"][0]["restorable"]), ("done", True))
+        rr = quarantine.restore(r["session"])
+        self.assertEqual(rr["failed"], 0, rr["errors"])
+        with open(os.path.join(self.app, "aaa", "c.txt")) as f:
+            self.assertEqual(f.read(), "aaa")
+        for rel in (("a.txt",), ("zzz", "d.txt"), ("sub", "b.bin")):              # what never moved is still there
+            self.assertTrue(os.path.isfile(os.path.join(self.app, *rel)), rel)
+
 if __name__ == "__main__":
     unittest.main()

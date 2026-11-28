@@ -385,7 +385,15 @@ def remove(program, items, programs=(), mode="quarantine", progress=None):
                 rec["status"] = "done"
             result["ok"] += 1
         except Exception as e:
-            rec.update(status="failed", error=str(e)[:300])
+            stored = rec.get("stored") if it["kind"] in ("file", "folder") else None
+            if stored and os.path.lexists(stored):
+                # part of a folder reached the quarantine before the error (a folder it could not make there, a path
+                # too long for it): what moved stays restorable, as after a crash (_reconcile); "failed" would have
+                # left it in the quarantine where no restore reads it, until the purge deleted it
+                rec.update(status="done", left=rec.get("left") or 1, error=str(e)[:300])
+                rec.setdefault("size", paths.path_size(stored))
+            else:
+                rec.update(status="failed", error=str(e)[:300])
             result["failed"] += 1
             result["errors"].append(f"{rec['display'][:90]}: {str(e)[:160]}")
         finally:
