@@ -563,7 +563,7 @@ function confirmRun(ids, label, go) {
   d = document.createElement('div'); d.className = 'u-confirm';
   const adm = list.filter(i => i.admin && !state.admin).length, reb = list.some(i => i.reboot);
   d.innerHTML = `<div class="u-cbox pan" role="dialog" aria-modal="true"><h3>${esc(label)}</h3>
-    <p class="muted">${t('{n} updates will be installed, one after another. Open programs may close while they install and Windows may ask for permission on some of them.', { n: list.length })}${reb ? ' ' + t('Some need a restart at the end.') : ''}${adm ? ' ' + t('{n} need admin mode.', { n: adm }) : ''}</p>
+    <p class="muted">${t('{n} updates will be installed, up to three at a time. Open programs may close while they install and Windows may ask for permission on some of them.', { n: list.length })}${reb ? ' ' + t('Some need a restart at the end.') : ''}${adm ? ' ' + t('{n} need admin mode.', { n: adm }) : ''}</p>
     <div class="u-clist">${list.slice(0, 8).map(i => `<div>${tile(i)}<span>${esc(i.name)}</span>${vers(i)}</div>`).join('')}${list.length > 8 ? `<div class="faint">${t('and {n} more', { n: list.length - 8 })}</div>` : ''}</div>
     <div class="u-cbtns"><button class="btn ghost" data-cno>${t('Not now')}</button><button class="btn pri" data-cyes>${ic('download')}${t('Update')}</button></div></div>`;
   v.appendChild(d);
@@ -806,7 +806,7 @@ function refreshAppsFilter(animate) {
   if (animate) $$('.u-row, .empty', list).slice(0, 14).forEach((r, i) => anim(r, [{ opacity: 0, transform: 'translate3d(0,10px,0)' }, { opacity: 1, transform: 'none' }], { d: 380, delay: i * 28, e: EASE.spring }));
   const pend = pendingIn('apps'); const cnt = $('.u-apend', el);
   if (cnt && +(cnt.dataset.v || 0) !== pend.length) SH.countUp(cnt, pend.length, 600);
-  const sz = $('.u-asz', el); if (sz) sz.textContent = pend.length ? t('They install silently, one after another. Windows may ask for permission on some.') : t('Everything winget knows about is up to date.');
+  const sz = $('.u-asz', el); if (sz) sz.textContent = pend.length ? t('They install silently, up to three at a time. Windows may ask for permission on some.') : t('Everything winget knows about is up to date.');
   const ac = $('.u-acount', el); if (ac) { const nOpt = apps.filter(i => i.optional).length; ac.textContent = nOpt && appsFilter === 'all' ? (apps.length === 1 ? t('{n} app, {m} optional', { n: 1, m: nOpt }) : t('{n} apps, {m} optional', { n: apps.length, m: nOpt })) : apps.length === 1 ? t('{n} app', { n: 1 }) : t('{n} apps', { n: apps.length }); }
   updateSelBars();
 }
