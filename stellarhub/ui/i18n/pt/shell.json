@@ -322,7 +322,7 @@
   "Arrows to move": "Setas para navegar",
   "Enter to open": "Enter para abrir",
   "Esc to close": "Esc para fechar",
-  "to install drivers, clean system files and repair Windows. Without it, StellarHub runs in limited mode.": "para instalar drivers, limpar arquivos do sistema e reparar o Windows. Sem ele, o StellarHub funciona em modo limitado.",
+  "<b>Turn on administrator mode</b> to install drivers, clean system files and repair Windows. Without it, StellarHub runs in limited mode.": "<b>Ative o modo administrador</b> para instalar drivers, limpar arquivos do sistema e reparar o Windows. Sem ele, o StellarHub funciona em modo limitado.",
   "New version available": "Nova versão disponível",
   "StellarHub {v} is here": "Chegou o StellarHub {v}",
   "Your version": "Sua versão",

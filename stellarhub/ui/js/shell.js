@@ -791,10 +791,11 @@ $$('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target.clos
    so it cannot sit over the buttons of whatever you open. Started by the app, it shows once per session. */
 const note = $('#adminNote'); let noteShown = false, lastHint = 0, noteTimer = 0;
 const armNote = ms => { clearTimeout(noteTimer); noteTimer = setTimeout(hideNote, ms * (S().intensity === 'min' ? 1.4 : 1)); };
-function showNote(reason, auto) {
+function showNote(auto) {
   if (state.admin || noteShown) return; noteShown = true; lastHint = Date.now();
   armNote(auto ? 6000 : 10000);
-  $('#noteReason').textContent = SH.t(reason || 'to install drivers, clean system files and repair Windows. Without it, StellarHub runs in limited mode.');
+  /* one sentence with its bold start, so each language places its own punctuation (Russian needs a comma before «чтобы») */
+  $('#noteText').innerHTML = SH.t('<b>Turn on administrator mode</b> to install drivers, clean system files and repair Windows. Without it, StellarHub runs in limited mode.');
   note.classList.add('on');
   anim(note, [{ opacity: 0, transform: 'translate3d(0,-8px,0) scale(.94)', filter: 'blur(6px)' }, { opacity: 1, transform: 'translate3d(0,0,0) scale(1)', filter: 'blur(0px)' }], { d: 420, e: EASE.spring });
 }
@@ -1075,7 +1076,7 @@ SH.boot = async () => {
   anim(dock, [{ opacity: 0, transform: 'translateX(-50%) translate3d(0,30px,0) scale(.9)' }, { opacity: 1, transform: 'translateX(-50%) translate3d(0,0,0) scale(1)' }], { d: 800, delay: 900, e: EASE.spring });
   /* once per session: reloading for a language change does not bring it back */
   let seen = false; try { seen = !!sessionStorage.getItem('sh.noteAuto'); } catch {}
-  if (!state.admin && S().adminHints && !seen) setTimeout(() => { try { sessionStorage.setItem('sh.noteAuto', '1'); } catch {} if (!state.setOpen && !state.palOpen) showNote(undefined, true); }, 4200);
+  if (!state.admin && S().adminHints && !seen) setTimeout(() => { try { sessionStorage.setItem('sh.noteAuto', '1'); } catch {} if (!state.setOpen && !state.palOpen) showNote(true); }, 4200);
   SH.emit('boot');
   /* startup time goes to the log; ui_ready reveals the window and answers whether it is on screen ('shown': the start sound) */
   SH.booted = true; requestAnimationFrame(() => SH.call('ui_ready').then(v => SH.emit('shown', { shown: v !== false })));

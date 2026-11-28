@@ -322,7 +322,7 @@
   "Arrows to move": "矢印キーで移動",
   "Enter to open": "Enter で開く",
   "Esc to close": "Esc で閉じる",
-  "to install drivers, clean system files and repair Windows. Without it, StellarHub runs in limited mode.": "ドライバーのインストール、システム ファイルのクリーンアップ、Windows の修復を行うために必要です。オンにしない場合、StellarHub は制限モードで動作します。",
+  "<b>Turn on administrator mode</b> to install drivers, clean system files and repair Windows. Without it, StellarHub runs in limited mode.": "ドライバーのインストール、システム ファイルのクリーンアップ、Windows の修復には<b>管理者モードをオン</b>にしてください。オンにしない場合、StellarHub は制限モードで動作します。",
   "New version available": "新しいバージョンがあります",
   "StellarHub {v} is here": "StellarHub {v} が登場しました",
   "Your version": "現在のバージョン",

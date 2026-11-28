@@ -322,7 +322,7 @@
   "Arrows to move": "方向键移动",
   "Enter to open": "Enter 打开",
   "Esc to close": "Esc 关闭",
-  "to install drivers, clean system files and repair Windows. Without it, StellarHub runs in limited mode.": "以安装驱动、清理系统文件和修复 Windows。没有它，StellarHub 以受限模式运行。",
+  "<b>Turn on administrator mode</b> to install drivers, clean system files and repair Windows. Without it, StellarHub runs in limited mode.": "<b>开启管理员模式</b>以安装驱动、清理系统文件和修复 Windows。没有它，StellarHub 以受限模式运行。",
   "New version available": "有新版本可用",
   "StellarHub {v} is here": "StellarHub {v} 来了",
   "Your version": "你的版本",
