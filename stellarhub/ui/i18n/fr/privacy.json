@@ -472,5 +472,6 @@
   "Its file changed since the last check. Check again before marking it as safe.": "Son fichier a changé depuis la dernière vérification. Vérifiez à nouveau avant de le marquer comme sûr.",
   "Its command is too long to mark as safe.": "Sa commande est trop longue pour être marquée comme sûre.",
   "The settings file can't be saved right now. Try again in a moment.": "Impossible d'enregistrer le fichier des paramètres pour l'instant. Réessayez dans un moment.",
-  "You have marked {n} items as safe, the most StellarHub keeps. Remove some in Settings > Privacy & Security first.": "Vous avez déjà marqué {n} éléments comme sûrs, le maximum que StellarHub conserve. Retirez-en d'abord dans Paramètres > Confidentialité et sécurité."
+  "You have marked {n} items as safe, the most StellarHub keeps. Remove some in Settings > Privacy & Security first.": "Vous avez déjà marqué {n} éléments comme sûrs, le maximum que StellarHub conserve. Retirez-en d'abord dans Paramètres > Confidentialité et sécurité.",
+  "Its path is too long to mark as safe.": "Son chemin est trop long pour le marquer comme sûr."
 }

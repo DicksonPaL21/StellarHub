@@ -472,5 +472,6 @@
   "Its file changed since the last check. Check again before marking it as safe.": "前回のチェック以降にファイルが変わりました。安全としてマークする前に、もう一度チェックしてください。",
   "Its command is too long to mark as safe.": "コマンドが長すぎるため、安全としてマークできません。",
   "The settings file can't be saved right now. Try again in a moment.": "現在、設定ファイルを保存できません。しばらくしてからもう一度お試しください。",
-  "You have marked {n} items as safe, the most StellarHub keeps. Remove some in Settings > Privacy & Security first.": "安全としてマークした項目が {n} 件あり、StellarHub が保持できる上限です。先に「設定 > プライバシーとセキュリティ」でいくつか削除してください。"
+  "You have marked {n} items as safe, the most StellarHub keeps. Remove some in Settings > Privacy & Security first.": "安全としてマークした項目が {n} 件あり、StellarHub が保持できる上限です。先に「設定 > プライバシーとセキュリティ」でいくつか削除してください。",
+  "Its path is too long to mark as safe.": "パスが長すぎるため、安全としてマークできません。"
 }
