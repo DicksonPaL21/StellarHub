@@ -556,7 +556,7 @@ function sectionHTML(id) {
       <div class="tools">${TOOLS.map(([k, n, i]) => `<button class="tool" data-tool="${k}"><span class="ti">${ic(i)}</span>${n}</button>`).join('')}</div>`;
     case 'data': return `<h3>${t('Data')}</h3><p>${t('Your settings and the data StellarHub keeps on this PC.')}</p>
       <div class="set inline"><div class="lbl"><div>${t('Export settings')}<span>${t('A .json file to take them to another PC.')}</span></div></div><button class="btn sec" data-act="export">${ic('upload')}${t('Export')}</button></div>
-      <div class="set inline"><div class="lbl"><div>${t('Import settings')}<span>${t('From a file you exported before.')}</span></div></div><button class="btn sec" data-act="import">${ic('download')}${t('Import')}</button></div>
+      <div class="set inline"><div class="lbl"><div>${t('Import settings')}<span>${t('From a file you exported before. What you marked as safe and the switches that belong to this PC (open when Windows starts, always open as administrator) stay as they are.')}</span></div></div><button class="btn sec" data-act="import">${ic('download')}${t('Import')}</button></div>
       <div class="set inline"><div class="lbl"><div>${t('Data folder')}<span>${t('Settings, logs and quarantine.')}</span></div></div><button class="btn sec" data-act="datadir">${ic('folder')}${t('Open')}</button></div>
       <div class="set inline"><div class="lbl"><div>${t('Reset settings')}<span>${t('Puts the settings back the way they came. Your scheduled tasks, history and kits are kept. You can undo it.')}</span></div></div><button class="btn danger" data-act="reset">${t('Reset')}</button></div>`;
     case 'keys': return `<h3>${t('Shortcuts')}</h3><p>${t('To get around without the mouse.')}</p>
@@ -647,7 +647,13 @@ async function runAct(a) {
   else if (a === 'export') { const p = await SH.call('export_settings'); if (p) toast(SH.t('Settings exported.')); }
   else if (a === 'import') {
     const d = await SH.call('import_settings'); if (d === false) toast(SH.t('That file has no valid settings.'));
-    else if (d) { Object.assign(state.settings, d); applyAll(); showSection(secOn); toast(SH.t('Settings imported.')); }
+    else if (d) {
+      /* checked like a saved file (an edited one could hold anything: the engine keeps it as it is until the next
+         start), and a language it brings reloads the interface in it, as the Language section does */
+      const s = SH.sanitizeSettings(d); Object.assign(state.settings, s); applyAll(); showSection(secOn); toast(SH.t('Settings imported.'));
+      const L = SH.i18n; if (L && s.language && s.language !== L.pref) { L.remember(s.language);
+        if (L.resolve(s.language) !== L.lang) { try { sessionStorage.setItem('sh.reopenSettings', 'data'); } catch {} setTimeout(() => location.reload(), 1200); } }
+    }
   } else if (a === 'reset') {
     const old = { ...state.settings }; await SH.call('reset_settings'); try { localStorage.removeItem('sh.settings'); } catch {}
     /* the engine keeps the user's data (and turns off the startup entry and the always-admin task itself): same here */

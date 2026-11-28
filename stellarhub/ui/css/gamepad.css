@@ -45,7 +45,8 @@ html.pad-mode #padHints.on{display:flex}
 .pg text{fill:var(--ink);font:600 10px var(--text);stroke:none}
 @media (max-width:900px){#padHints{gap:10px;padding:6px 12px}#padHints .ph b{display:none}}
 #padHints.in-sheet{left:24px;bottom:98px;transform:none;z-index:120}
-@media (max-width:1240px){#padHints.in-sheet{left:auto;right:30px;bottom:18px;padding:6px 14px;gap:12px}}
+@media (max-width:1240px){#padHints.in-sheet{left:auto;right:30px;bottom:18px;padding:6px 14px;gap:12px}
+  html.pad-hints .sheet .body{padding-bottom:84px}}  /* the last setting scrolls clear of it */
 
 /* inside a panel that scrolls (A entered it, B leaves): a calm, steady frame around the panel; the ring stays on the item */
 #padPanel{position:fixed;left:0;top:0;z-index:299;pointer-events:none;opacity:0;border-radius:var(--rr,14px);--rr:14px;

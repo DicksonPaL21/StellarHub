@@ -177,7 +177,7 @@
   "A .json file to take them to another PC.": "Файл .json для переноса на другой компьютер.",
   "Export": "Экспорт",
   "Import settings": "Импорт параметров",
-  "From a file you exported before.": "Из ранее экспортированного файла.",
+  "From a file you exported before. What you marked as safe and the switches that belong to this PC (open when Windows starts, always open as administrator) stay as they are.": "Из ранее экспортированного файла. Элементы, отмеченные как безопасные, и собственные настройки этого компьютера (запуск вместе с Windows, запуск от имени администратора) останутся без изменений.",
   "Import": "Импорт",
   "Data folder": "Папка данных",
   "Settings, logs and quarantine.": "Параметры, журналы и карантин.",

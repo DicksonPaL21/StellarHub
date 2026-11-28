@@ -177,7 +177,7 @@
   "A .json file to take them to another PC.": "导出为 .json 文件，可带到另一台电脑。",
   "Export": "导出",
   "Import settings": "导入设置",
-  "From a file you exported before.": "从之前导出的文件导入。",
+  "From a file you exported before. What you marked as safe and the switches that belong to this PC (open when Windows starts, always open as administrator) stay as they are.": "从之前导出的文件导入。你标记为安全的项目以及本机专属的选项（开机时启动、始终以管理员身份打开）保持不变。",
   "Import": "导入",
   "Data folder": "数据文件夹",
   "Settings, logs and quarantine.": "设置、日志和隔离区。",

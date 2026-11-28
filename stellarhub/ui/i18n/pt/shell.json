@@ -177,7 +177,7 @@
   "A .json file to take them to another PC.": "Um arquivo .json para levá-las a outro PC.",
   "Export": "Exportar",
   "Import settings": "Importar configurações",
-  "From a file you exported before.": "De um arquivo que você exportou antes.",
+  "From a file you exported before. What you marked as safe and the switches that belong to this PC (open when Windows starts, always open as administrator) stay as they are.": "De um arquivo que você exportou antes. O que você marcou como seguro e as opções próprias deste PC (abrir ao iniciar o Windows, sempre abrir como administrador) ficam como estão.",
   "Import": "Importar",
   "Data folder": "Pasta de dados",
   "Settings, logs and quarantine.": "Configurações, logs e quarentena.",

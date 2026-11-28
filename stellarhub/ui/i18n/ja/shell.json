@@ -177,7 +177,7 @@
   "A .json file to take them to another PC.": "別の PC に移すための .json ファイルです。",
   "Export": "エクスポート",
   "Import settings": "設定のインポート",
-  "From a file you exported before.": "以前エクスポートしたファイルから読み込みます。",
+  "From a file you exported before. What you marked as safe and the switches that belong to this PC (open when Windows starts, always open as administrator) stay as they are.": "以前エクスポートしたファイルから読み込みます。安全としてマークした項目と、この PC 固有の設定（Windows の起動時に開く、常に管理者として開く）はそのまま残ります。",
   "Import": "インポート",
   "Data folder": "データ フォルダー",
   "Settings, logs and quarantine.": "設定、ログ、隔離。",

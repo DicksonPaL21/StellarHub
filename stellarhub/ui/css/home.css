@@ -159,4 +159,13 @@ html[data-int=min] .pend.act.ind .ring{animation:none}
    on the 3D view pans the page vertically and still turns the model sideways */
 html[data-layout=scroll] .home-grid{position:relative;inset:auto;margin:8px 30px 0;height:max(calc(100% - 8px - var(--dockspace)),calc(var(--fit-h) - 8px - var(--dockspace)))}
 html[data-layout=scroll] .hv-model3d .m3-canvas{touch-action:pan-y}
+/* a narrow compact window (below 1200 px wide: a handheld at a high scaling, 1160 x 610 or 1050 x 610): the third column goes under the other two
+   as a row of three panels, so the components, the live values and the header get the width their names need */
+@media (max-width:1199px){
+  html[data-layout=scroll] #v-home{--lw:clamp(256px,28vw,300px)}
+  html[data-layout=scroll] .home-grid{margin:8px 18px 0;column-gap:18px;grid-template-columns:var(--lw) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) 236px;
+    height:max(calc(100% - 8px - var(--dockspace)),calc(var(--fit-h) - 8px - var(--dockspace) + 250px))}
+  html[data-layout=scroll] .home-grid>.h-col:last-child{grid-column:1 / -1;flex-direction:row}
+  html[data-layout=scroll] .home-grid>.h-col:last-child>.pan{flex:1 1 0;min-width:0}
+}
 @container (max-height:110px){.nx-empty button{display:none}.nx-empty{padding:4px 10px}}

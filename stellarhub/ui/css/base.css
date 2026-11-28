@@ -576,12 +576,11 @@ html[data-corners=soft] :is(.row,.vit,.pend,.nx,.tool,.dk,.pal .it,.pal .hl,.cs-
   .top{gap:var(--sp-sm);padding:0 16px}
   .search{width:min(480px,30vw)}
   .search .kbd{display:none}
-  .mode #modeTxt{max-width:104px}
+  .mode #modeTxt{max-width:150px}  /* the longest, Russian "Режим администратора", in full: the right column takes the room it needs (1fr auto 1fr) */
   .mode{padding:0 11px;gap:var(--sp-sm)}
 }
 @media (max-width:1160px){
   .search{width:min(480px,27vw)}
-  .mode #modeTxt{max-width:92px}
 }
 @media (max-height:760px){
   .sheet nav h2{padding-bottom:10px}
@@ -605,6 +604,9 @@ html[data-layout=scroll] .view>.mod{position:relative;inset:auto;margin:6px 30px
 html[data-layout=scroll] .view .tab{overscroll-behavior:auto}
 /* a module's own dialogs cover what is on screen, wherever the page is scrolled */
 html[data-layout=scroll] :is(#v-monitor .mdlg,#v-drivers .dq-o,#v-hangar .hg-dlg,#v-updater .u-confirm){position:fixed;inset:var(--top) 0 0 0}
+/* a module's dialog centres its box above the dock and the controller's hint bar (which raises --dockspace): a tall one
+   (Mark as safe in Russian at 1280 x 672) had its buttons under them */
+html :is(#v-monitor .mdlg,#v-drivers .dq-o,#v-hangar .hg-dlg,#v-updater .u-confirm,#v-privacy .pv-tdlg){padding-bottom:var(--dockspace)}
 @media (max-width:1099px){
   html[data-layout=scroll] .view>.mod{margin:6px 18px 0}
   html[data-layout=scroll] .mhead{flex-wrap:wrap;row-gap:10px}

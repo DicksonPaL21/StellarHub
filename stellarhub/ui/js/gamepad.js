@@ -259,8 +259,14 @@ function pageScroller() {
 }
 /* the dock and the hint bar float over the bottom of the page: what is behind them is not "in view" */
 function floorY() {
-  if (scope() !== document.body) return innerHeight;
-  let y = innerHeight; const d = $('#dock'); if (d) { const r = rectOf(d); if (r.height) y = Math.min(y, r.top); }
+  let y = innerHeight;
+  /* Settings in a window 1240 px wide or less: the hint bar sits in the sheet's bottom corner (.in-sheet), over its list */
+  if (scope() !== document.body) {
+    const s = state.setOpen && hints.classList.contains('on') && hints.classList.contains('in-sheet') && $('#sheet');
+    if (s) { const r = rectOf(hints), q = rectOf(s); if (r.height && r.left < q.right && r.right > q.left) y = Math.min(y, r.top); }
+    return y;
+  }
+  const d = $('#dock'); if (d) { const r = rectOf(d); if (r.height) y = Math.min(y, r.top); }
   if (hints.classList.contains('on')) { const r = rectOf(hints); if (r.height) y = Math.min(y, r.top); }
   return y;
 }
@@ -564,7 +570,9 @@ function setMode(on) {
   ROOT.classList.toggle('pad-mode', on); ring.classList.toggle('on', on && !capture); showHints(on && !capture);
   if (on) {
     hintKey = ''; paintHints();
-    if (!isMin()) anim(hints, [{ opacity: 0, transform: 'translate3d(-50%,10px,0) scale(.96)' }, { opacity: 1, transform: 'translate3d(-50%,0,0) scale(1)' }], { d: 420, e: EASE.spring });
+    /* translate and scale, not transform: the bar's own transform (centred, or none in the Settings corner, .in-sheet)
+       stays the CSS one; a held translateX(-50%) put it half off the left edge of the window there */
+    if (!isMin()) anim(hints, [{ opacity: 0, translate: '0 10px', scale: '.96' }, { opacity: 1, translate: '0 0', scale: '1' }], { d: 420, e: EASE.spring });
     const sc = scope(); scopeRoot = sc; if (!usable(cur, sc)) { const n = initialFor(sc); if (n) setCur(n, true); } else aimRing(true);
     ringShown = true; ringSnap = true;
     if (!isMin() && cur) anim($('.pr-in', ring), [{ transform: 'scale(1.18)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { d: 460, e: EASE.spring });
