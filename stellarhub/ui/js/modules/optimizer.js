@@ -1507,8 +1507,11 @@ function renderDebloat(el, ctx) {
       const x = twBy(tu.dataset.tu); if (!x) return;
       if (x.admin && !state.admin && !SH.requireAdmin(t('to change settings for all users.'))) return;
       SH.sound('undo'); busyBtn(tu, t('Undoing…'));
-      if (REAL) { try { await engD('tweak_undo', x.id); } catch (err) { freeBtn(tu); if (!err.needAdmin) SH.toast(err.message, { kind: 'error' }); return; } await reload('dbTweaks'); }
+      let r = null;
+      if (REAL) { try { r = await engD('tweak_undo', x.id); } catch (err) { freeBtn(tu); if (!err.needAdmin) SH.toast(err.message, { kind: 'error' }); return; } await reload('dbTweaks'); }
       else { await wait(400); x.state = 'on'; x.ours = false; x.vals.forEach(v => { v.now = null; }); draw(); }
+      /* a value Windows didn't take back: the engine keeps its backup and says so (ok false, never thrown) */
+      if (r && r.ok === false) { SH.toast(t("Windows didn't accept the change: {error}", { error: (r.errors || [])[0] || '' }), { kind: 'error' }); return; }
       SH.toast(t('{name}: back as it was.', { name: x.t }));
       if (REAL) SH.logActivity(t('Debloat setting undone'), { sub: x.t, ic: 'undo', go: 'optimizer', tab: 'debloat' });
       return;
@@ -1655,7 +1658,7 @@ function renderDebloat(el, ctx) {
     const un = $('#dbUndoRun', ov); if (un) un.addEventListener('click', async () => {
       SH.sound('undo'); busyBtn(un, t('Undoing…')); const errs = [];
       for (const id of ranTw) { const x = twBy(id) || { t: id };
-        if (REAL) { try { await engD('tweak_undo', id); } catch (err) { errs.push(x.t); } } else { x.state = 'on'; x.ours = false; } }
+        if (REAL) { try { const r = await engD('tweak_undo', id); if (!r || r.ok === false) errs.push(x.t); } catch (err) { errs.push(x.t); } } else { x.state = 'on'; x.ours = false; } }
       for (const a of ranApps) {
         if (a.restore === 'none') { errs.push(a.label); continue; }
         if (REAL) { try { const r = await jobD('reinstall', [a.name]); if (!r || !r.ok) errs.push(a.label); } catch (err) { errs.push(a.label); } }

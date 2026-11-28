@@ -11,6 +11,7 @@
   compared each service with its start type at the last read, which after Apply is the new one: it never undid
   anything in the app ("There were no changes to undo.").
 - Super Optimizer > Optimize everything: Undo changes undoes that run only, not what an earlier run changed.
+- Super Optimizer > Debloat: a setting Windows did not take back is said, not called undone.
 
 The pieces are taken from the real files and run in Node against the small DOM of test_ui_dialogs."""
 import os
@@ -169,6 +170,17 @@ class OptimizerUndo(Node):
         run = js_function(read("js", "modules", "optimizer.js"), "runPlan")
         # what an earlier run changed is forgotten before this one starts, so its Undo only puts back what it did
         self.assertRegex(run, r"let freed = 0; const log = \[\];\s*/\*[^*]*\*/\s*last\.startupChanged = \[\]; last\.svcBackup = null; last\.prevAc = null;\s*for \(const s of steps\)")
+
+
+    def test_a_debloat_setting_windows_did_not_take_back_is_not_called_undone(self):
+        # tweak_undo answers { ok: false, errors } (it does not throw) when a value could not be put back: the row's
+        # Undo said "{name}: back as it was." and the run's Undo "Changes undone." for it
+        src = read("js", "modules", "optimizer.js")
+        self.assertIn("r = await engD('tweak_undo', x.id);", src)
+        self.assertRegex(src, r"if \(r && r\.ok === false\) \{ SH\.toast\(t\(\"Windows didn't accept the change: \{error\}\", "
+                              r"\{ error: \(r\.errors \|\| \[\]\)\[0\] \|\| '' \}\), \{ kind: 'error' \}\); return; \}\s*"
+                              r"SH\.toast\(t\('\{name\}: back as it was\.'")
+        self.assertIn("const r = await engD('tweak_undo', id); if (!r || r.ok === false) errs.push(x.t);", src)
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node.js")
