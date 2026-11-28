@@ -193,6 +193,17 @@ class CheckAndDownload(ServedUpdates):
         self.assertTrue(r["unsigned"])
         self.assertEqual(r["latest"], "9.9.9")
 
+    def test_check_asks_github_once(self):
+        """A release without a file for this kind of copy (a portable copy, no .zip) is offered as its page: check()
+        asked GitHub a second time for it, one more of the 60 requests an hour it allows unauthenticated."""
+        self.serve()
+        real = su._latest
+        with mock.patch.object(su, "_latest", side_effect=real) as latest, mock.patch.object(su, "_portable", lambda: True):
+            r = su.check()
+        self.assertEqual(latest.call_count, 1)
+        self.assertTrue(r["ok"] and r["newer"])
+        self.assertEqual((r["mode"], r["latest"]), ("page", "9.9.9"))
+
     def test_check_offline_is_not_an_exception(self):
         with mock.patch.dict(os.environ, {"STELLARHUB_UPDATE_URL": "http://127.0.0.1:9/none.json"}):
             r = su.check()

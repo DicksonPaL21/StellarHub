@@ -358,7 +358,8 @@ def check(force=False):
     """Read-only: is there a newer StellarHub on GitHub?"""
     out = {"current": VERSION, "mode": mode()}
     try:
-        info = _pick(_latest())
+        rel = _latest()
+        info = _pick(rel)
     except Exception as e:  # offline, GitHub down or rate-limited: say so, nothing else
         out.update(ok=False, error=str(e)[:200])
         return out
@@ -370,9 +371,10 @@ def check(force=False):
             out.update(ok=True, newer=False)
         return out
     if not info:
-        # a newer release without a file for this kind of copy (e.g. no portable .zip): offer its page instead
+        # a newer release without a file for this kind of copy (e.g. no portable .zip): offer its page instead.
+        # The answer already read is used (it was asked for a second time: one more of the 60 requests an hour GitHub
+        # allows, and a second wait offline)
         try:
-            rel = _latest()
             any_ver = str(rel.get("tag_name") or "").lstrip("vV")
             if newer(any_ver, VERSION):
                 out.update(ok=True, newer=True, latest=any_ver, notes=str(rel.get("body") or "")[:20000],
