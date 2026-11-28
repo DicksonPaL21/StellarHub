@@ -346,5 +346,10 @@
   "Could not restore the DNS: {msg}": "Не удалось восстановить DNS: {msg}",
   "Could not restore the DNS.": "Не удалось восстановить DNS.",
   "Wait until the current change finishes.": "Дождитесь завершения текущего изменения.",
-  "Active": "Активно"
+  "Active": "Активно",
+  "According to Windows. This drive does not report SMART data (temperature, wear), which is normal for USB flash drives and memory cards.": "По данным Windows. Этот накопитель не передаёт данные SMART (температуру, износ) — это нормально для USB-флешек и карт памяти.",
+  "{t} °C, warning at {max} °C": "{t} °C, предупреждение при {max} °C",
+  "Data written": "Записано данных",
+  "Spare blocks": "Резервные блоки",
+  "Media errors": "Ошибки носителя"
 }

@@ -357,5 +357,19 @@
   "{s} s": "{s} с",
   "{version} ({date}), replaced by {newer} ({newerDate})": "{version} ({date}), заменена на {newer} ({newerDate})",
   "{n} driver update available": "Доступно обновление драйвера: {n}",
-  "{n} driver updates available": "Доступно обновлений драйверов: {n}"
+  "{n} driver updates available": "Доступно обновлений драйверов: {n}",
+  "For {device}, which is not connected to this PC": "Для устройства {device}, которое не подключено к этому компьютеру",
+  "No device on this PC matches it, version {ver}": "Ни одно устройство этого компьютера не подходит, версия {ver}",
+  "Not connected": "Не подключено",
+  "Windows Update offers it for a device that was connected to this PC once but is not now. Installing it can replace a driver that works with an old one.": "Центр обновления Windows предлагает его для устройства, которое когда-то подключалось к этому компьютеру, но сейчас не подключено. Его установка может заменить работающий драйвер старым.",
+  "Older": "Более старый",
+  "This driver is older than the one in use ({date}).": "Этот драйвер старее используемого ({date}).",
+  "Another kind": "Другого типа",
+  "It would replace a driver of another kind ({from}) with this one ({to}), as when a storage controller driver from the manufacturer is swapped for a generic one. Install it only if you know you need it.": "Он заменит драйвер другого типа ({from}) этим ({to}) — так бывает, когда драйвер контроллера хранилища от производителя меняют на стандартный. Устанавливайте его, только если точно знаете, что он нужен.",
+  "Optional driver": "Необязательный",
+  "Windows lists it under Optional updates and does not install it by itself. Install it if a device is not working as it should.": "Windows показывает его в разделе «Необязательные обновления» и не устанавливает сама. Установите его, если устройство работает неправильно.",
+  "Only drivers Windows would install by itself, for devices that are connected, are ticked. Optional drivers, older ones and drivers for devices that are no longer connected are left for you to choose.": "Отмечены только драйверы, которые Windows установила бы сама, для подключённых устройств. Необязательные, более старые драйверы и драйверы для уже отключённых устройств вы выбираете сами.",
+  "This driver is for a device that is not connected, older than the one in use or of another kind.": "Этот драйвер — для неподключённого устройства, старее используемого или другого типа.",
+  "{n} of them is for a device that is not connected, older than the driver in use or of another kind.": "Из них {n} — для неподключённого устройства, старее используемого драйвера или другого типа.",
+  "{n} of them are for devices that are not connected, older than the drivers in use or of another kind.": "Из них {n} — для неподключённых устройств, старее используемых драйверов или другого типа."
 }
