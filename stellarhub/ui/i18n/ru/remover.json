@@ -498,5 +498,6 @@
   "1 uninstall is kept until the PC restarts: some of its files are still waiting to be moved.": "1 удаление хранится до перезагрузки компьютера: некоторые его файлы ещё ожидают перемещения.",
   "{n} uninstalls are kept until the PC restarts: some of their files are still waiting to be moved.": "Удалений, хранящихся до перезагрузки компьютера: {n}. Некоторые их файлы ещё ожидают перемещения.",
   "Confidence": "Уверенность",
-  "How sure StellarHub is that this belongs to the program, from 0 to 100.": "Насколько StellarHub уверен, что это относится к программе, от 0 до 100."
+  "How sure StellarHub is that this belongs to the program, from 0 to 100.": "Насколько StellarHub уверен, что это относится к программе, от 0 до 100.",
+  "Interrupted before it was removed: nothing was changed.": "Прервано до удаления: ничего не изменено."
 }

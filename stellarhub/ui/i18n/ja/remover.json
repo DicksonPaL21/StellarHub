@@ -498,5 +498,6 @@
   "1 uninstall is kept until the PC restarts: some of its files are still waiting to be moved.": "1 件のアンインストールは PC の再起動まで保持されます。一部のファイルがまだ移動を待っています。",
   "{n} uninstalls are kept until the PC restarts: some of their files are still waiting to be moved.": "{n} 件のアンインストールは PC の再起動まで保持されます。一部のファイルがまだ移動を待っています。",
   "Confidence": "信頼度",
-  "How sure StellarHub is that this belongs to the program, from 0 to 100.": "この項目がプログラムのものである確からしさ (0～100)。"
+  "How sure StellarHub is that this belongs to the program, from 0 to 100.": "この項目がプログラムのものである確からしさ (0～100)。",
+  "Interrupted before it was removed: nothing was changed.": "削除する前に中断されました。何も変更されていません。"
 }
