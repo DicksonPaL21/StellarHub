@@ -177,5 +177,64 @@ class MonitorHealthTests(unittest.TestCase):
             self.assertEqual(monitor.health()["classes"], whole["classes"])
 
 
+RU_LOG = "\r\n".join([
+    "=== Ведение журнала начато: 28.11.2026  19:40:01 ===",
+    "Информация 1603. Файл C:\\Program Files\\Foxit Software\\Foxit PDF Editor\\FoxitPDFEditor.exe используется "
+    "следующим процессом: Имя: FoxitPDFEditor, Идентификатор: 5400, Заголовок окна: \"Foxit PDF Editor\". "
+    "Закройте это приложение и повторите попытку.",
+    "Ошибка 1920. Не удалось запустить службу \"Foxit PDF Editor Update Service\" (FoxitPDFEditorUpdateService).",
+    "Действие завершено 19:41:07: InstallPDFPrinterWin8.0D75A8F9_7D69_45B2_8FCA_D8FCA48808A3. Возвращенное значение 3.",
+    "Действие завершено 19:41:08: INSTALL. Возвращенное значение 3.",
+    "MSI (s) (A4:B8) [19:41:09:120]: Продукт: Foxit PDF Editor -- Ошибка установки.",
+])
+
+
+class RussianMsiLogTests(unittest.TestCase):
+    def test_a_russian_log_names_the_step_the_process_and_the_errors(self):
+        from stellarhub.engine import wingetfail as w
+        r = w.parse_msi_log(RU_LOG)
+        self.assertEqual(r["held"], [{"name": "FoxitPDFEditor", "pid": 5400}])
+        self.assertEqual(r["action"], "InstallPDFPrinterWin8")
+        self.assertEqual(r["errors"], [1920])
+        self.assertEqual(r["product"], "Foxit PDF Editor")
+        self.assertTrue(r["failed"])
+
+    def test_the_held_word_before_the_number_may_be_long(self):
+        from stellarhub.engine import wingetfail as w
+        for word in ("Id", "id.", "Kennung", "Идентификатор", "Ид."):
+            line = f"Info 1603. The file C:\\A\\b.exe is being held in use by the following process: Name: Bee, {word}: 77, Window Title: 'x'."
+            self.assertEqual(w.parse_msi_log(line)["held"], [{"name": "Bee", "pid": 77}], word)
+
+    def test_an_ansi_log_is_read_with_windows_code_page(self):
+        from stellarhub.engine import wingetfail as w
+        raw = RU_LOG.encode("cp1251")
+        with mock.patch.object(w, "_ansi", return_value="cp1251"):
+            self.assertEqual(w.decode(raw), RU_LOG)
+        self.assertEqual(w.decode("Café".encode("cp1252")), "Café".encode("cp1252").decode(w._ansi(), "replace"))
+
+    def test_utf8_cut_in_the_middle_of_a_character(self):
+        from stellarhub.engine import wingetfail as w
+        raw = ("Продукт: Ёлка -- Ошибка установки.\r\n" * 3).encode("utf-8")
+        tail = w.decode(raw[1:], cut=True)                        # a tail that starts inside "П"
+        self.assertTrue(tail.startswith("родукт: Ёлка"), tail[:20])
+        head = w.decode(raw[:len(raw) - 40], cut=True)            # a head cut inside a Cyrillic letter
+        self.assertTrue(head.startswith("Продукт: Ёлка") and "�" not in head and "Ð" not in head, head)
+        self.assertEqual(w.decode(raw), raw.decode("utf-8"))      # a whole log is decoded strictly
+
+    def test_a_huge_russian_utf8_log_keeps_its_summary(self):
+        import os
+        import shutil
+        import tempfile
+        from stellarhub.engine import wingetfail as w
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        p = os.path.join(d, "big.log")
+        with open(p, "wb") as fh:
+            fh.write(("Свойство: ЗНАЧЕНИЕ = 1\r\n" * 3000 + RU_LOG).encode("utf-8"))
+        for limit in (40001, 40002, 40003):  # every cut position inside a two-byte letter
+            r = w.parse_msi_log(w.read_log(p, limit=limit))
+            self.assertEqual((r["product"], r["action"]), ("Foxit PDF Editor", "InstallPDFPrinterWin8"), limit)
+
+
 if __name__ == "__main__":
     unittest.main()

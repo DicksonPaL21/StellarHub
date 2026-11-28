@@ -189,7 +189,7 @@ def read_log(path, limit=MAX_LOG):
             tail = fh.read()
     except (OSError, TypeError, ValueError):
         return ""
-    return decode(head, enc) + "\n" + decode(tail, enc)
+    return decode(head, enc, cut=True) + "\n" + decode(tail, enc, cut=True)
 
 
 def _encoding(raw):
@@ -200,7 +200,8 @@ def _encoding(raw):
     return "utf-8"
 
 
-def decode(raw, enc=None):
+def decode(raw, enc=None, cut=False):
+    """Text of a log's bytes. cut=True for a piece of a bigger log (its start and end may fall inside a character)."""
     enc = enc or _encoding(raw)
     if enc.startswith("utf-16"):
         if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
@@ -208,23 +209,38 @@ def decode(raw, enc=None):
         return raw[: len(raw) // 2 * 2].decode(enc, "replace")
     if raw[:3] == b"\xef\xbb\xbf":
         raw = raw[3:]
+    # the tail of a huge log starts (and its head ends) in the middle of a character: those few bytes are skipped
+    import codecs
+    start = 0
+    while cut and start < 3 and start < len(raw) and 0x80 <= raw[start] <= 0xBF:
+        start += 1
     try:
-        return raw.decode("utf-8")
+        return codecs.getincrementaldecoder("utf-8")().decode(raw[start:], final=not cut)
     except UnicodeDecodeError:
+        pass
+    # not UTF-8: Windows' ANSI code page (cp1251 on a Russian Windows, cp1252 on a Western one, ...), not always cp1252
+    try:
+        return raw.decode(_ansi(), "replace")
+    except LookupError:  # not Windows
         return raw.decode("cp1252", "replace")
+
+
+def _ansi():
+    return "mbcs"
 
 
 # "Info 1603. The file C:\...\X.exe is being held in use by the following process: Name: X, Id: 5400, Window Title:
 # '...'. Close that application and retry." Windows writes it in its own language ("Información 1603. ... nombre: X,
 # id.: 5400"): the shape is the same, a name and a number after two colons, so the words are not needed.
-_HELD = re.compile(r"[:：]\s*([^\s,，:：\\][^,，:：\\]{0,80}?)\s*[,，]\s*[^,，:：\d\\]{1,10}[:：]\s*(\d{1,7})\b")
+_HELD = re.compile(r"[:：]\s*([^\s,，:：\\][^,，:：\\]{0,80}?)\s*[,，]\s*[^,，:：\d\\]{1,16}[:：]\s*(\d{1,7})\b")
 _RM_HELD = re.compile(r"RESTART MANAGER: Detected that application with id (\d+), friendly name '([^']+)'", re.I)
 _CA_FAIL = re.compile(r"CustomAction (\S+) returned actual error code (-?\d+)", re.I)
 _RET3 = re.compile(r"\d{1,2}:\d{2}:\d{2}\s*[:：]\s*([A-Za-z_][\w.\-]*?)\.\s+\S[^\r\n]*?\b3\s*\.?\s*$")
 _RET_WORDS = re.compile(r"return value|valor devuelto|valeur de retour|valore restituito|valor de retorno|valor retornado|"
-                        r"返回值|戻り値", re.I)
-_ERRNUM = re.compile(r"(?:^|[\s:\]])(?:Error|Erreur|Errore|Erro|错误|エラー)\s+(\d{4})\b")
-_PRODUCT = re.compile(r"Product:\s*(.+?)\s+--\s", re.I)
+                        r"返回值|戻り値|возвращ\w* значени|rückgabewert", re.I)
+_ERRNUM = re.compile(r"(?:^|[\s:\]])(?:Error|Erreur|Errore|Erro|Fehler|Ошибка|错误|エラー)\s+(\d{4})\b")
+# "Product: X -- Installation failed." in the Windows language (MSI writes this summary line localized)
+_PRODUCT = re.compile(r"(?:Product|Producto|Produit|Prodotto|Produto|Produkt|Продукт|产品|製品)\s*[:：]\s*(.+?)\s+--\s", re.I)
 _GUID_TAIL = re.compile(r"\.[0-9A-F]{8}(?:_[0-9A-F]{4}){3}_[0-9A-F]{12}$", re.I)
 # the top of the sequence: they end with 3 because a step inside them did
 _SEQUENCE = {"install", "installfinalize", "installexecute", "installexecuteagain", "executeaction", "admin",
@@ -301,7 +317,7 @@ def parse_msi_log(text):
             m = _PRODUCT.search(ln)
             if m:
                 out["product"] = m.group(1).strip()
-                if re.search(r"fail|error|fall[oó]|échou|non riusc|falhou|失败|失敗", ln, re.I):
+                if re.search(r"fail|error|fall[oó]|échou|non riusc|falhou|fehler|ошибк|сбой|не удал|失败|失敗", ln, re.I):
                     out["failed"] = True
     if not out["action"] and ret3:
         out["action"] = ret3
