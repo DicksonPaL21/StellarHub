@@ -57,7 +57,9 @@ class WidgetApi:
             winmgr.tool_window_style(hwnd)
         except Exception as e:
             print("widget style:", e)
-        winmgr.keep_topmost(hwnd, lambda: self._widget is w and not self._quitting)
+        # (_quit_started, not _quitting: Windows signing out sets that one, and a sign-out called off left the widget
+        # no longer kept on top for the rest of the session)
+        winmgr.keep_topmost(hwnd, lambda: self._widget is w and not self._quit_started)
 
     def _widget_saved_pos(self, w):
         """Where the widget was left: (x, y) in logical px for create_window, or None when there is nothing saved or

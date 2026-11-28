@@ -277,5 +277,52 @@ class StagedUpdateAtStart(unittest.TestCase):
                 self.assertEqual(apply.called, installs, prefs)
 
 
+class SessionEndCalledOff(unittest.TestCase):
+    """Windows signing out, restarting or shutting down marks StellarHub as quitting (every close goes through, the
+    Autopilot stops). When that was called off (another program held it up, the user chose Cancel) it stayed so for
+    good: Alt+F4 quit instead of hiding in the tray, with no "still running" question, and no routine ran again."""
+
+    def _api(self):
+        from stellarhub.api.main_window import MainWindowApi
+
+        class A(MainWindowApi):
+            def __init__(self):
+                self._quitting = False
+        return A()
+
+    def test_a_cancelled_session_end_is_undone(self):
+        from stellarhub import startup
+        from stellarhub.engine import autopilot
+        api = self._api()
+        with mock.patch.object(autopilot, "stop") as stop, mock.patch.object(autopilot, "start") as start, \
+                mock.patch.object(startup, "_autopilot_alive", side_effect=[True, False]):
+            t = startup.session_ending(api, after=0.05)
+            self.assertTrue(api._quitting)
+            stop.assert_called_once()
+            t.join(2)
+            # (session_end_cancelled runs on the timer: wait for it to have polled the Autopilot's threads)
+            end = time.monotonic() + 3
+            while not start.called and time.monotonic() < end:
+                time.sleep(0.02)
+        self.assertFalse(api._quitting)
+        start.assert_called_once()
+
+    def test_a_real_quit_or_a_second_session_end_is_left_alone(self):
+        from stellarhub import startup
+        from stellarhub.engine import autopilot
+        api = self._api()
+        with mock.patch.object(autopilot, "stop"), mock.patch.object(autopilot, "start") as start, \
+                mock.patch.object(startup, "_autopilot_alive", return_value=False):
+            startup.session_ending(api, after=60).cancel()
+            gen = api._session_end_gen
+            startup.session_ending(api, after=60).cancel()  # Windows asked again: the first timer must do nothing
+            self.assertFalse(startup.session_end_cancelled(api, gen, True))
+            self.assertTrue(api._quitting)
+            api._quit_started = True  # the user quit meanwhile
+            self.assertFalse(startup.session_end_cancelled(api, api._session_end_gen, True))
+            self.assertTrue(api._quitting)
+        start.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

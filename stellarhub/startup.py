@@ -404,20 +404,68 @@ def prefetch():
 def let_windows_shut_down(api):
     """Closing the window normally hides it to the tray (_on_closing cancels the close). When Windows is signing out,
     restarting or shutting down, that cancel would block it ("StellarHub is preventing restart"), so on SessionEnding
-    StellarHub marks itself as quitting and lets every close through."""
+    StellarHub marks itself as quitting and lets every close through. A session end that was called off (another
+    program held it up and the user chose Cancel) is undone a minute later: session_end_cancelled."""
     try:
         import clr  # noqa: F401
         clr.AddReference("System")
         from Microsoft.Win32 import SystemEvents, SessionEndingEventHandler
 
         def ending(sender, args):
-            api._quitting = True
-            try:
-                from .engine import autopilot
-                autopilot.stop()
-            except Exception:
-                pass
+            session_ending(api)
         SystemEvents.SessionEnding += SessionEndingEventHandler(ending)
         api._session_handler = ending  # keep a reference so it is not collected
     except Exception as e:
         print("session end hook:", e)
+
+
+SESSION_END_CANCELLED_AFTER = 60  # s: still running this long after Windows said the session ends, it did not
+_AUTOPILOT_THREADS = ("autopilot", "autopilot-worker")
+
+
+def _autopilot_alive():
+    return any(t.is_alive() and t.name in _AUTOPILOT_THREADS for t in threading.enumerate())
+
+
+def session_ending(api, after=SESSION_END_CANCELLED_AFTER):
+    """SessionEnding (on .NET's SystemEvents thread: returns at once). Every close goes through from now on and the
+    Autopilot stops; a timer undoes both if this process is still running a minute later (session_end_cancelled)."""
+    api._quitting = True
+    gen = api._session_end_gen = getattr(api, "_session_end_gen", 0) + 1
+    was_on = _autopilot_alive()
+    try:
+        from .engine import autopilot
+        autopilot.stop()
+    except Exception:
+        pass
+    t = threading.Timer(after, session_end_cancelled, (api, gen, was_on))
+    t.daemon = True
+    t.start()
+    return t
+
+
+def session_end_cancelled(api, gen, autopilot_was_on, poll=10.0, tries=60):
+    """A sign-out, restart or shutdown that was called off: Windows ends the processes within seconds of the real
+    thing, so a StellarHub still running a minute later is staying. It stayed marked as quitting for good: Alt+F4 and
+    the taskbar's Close quit it (without the "still running" question) instead of hiding it in the tray, and its
+    Autopilot no longer ran any routine. Both come back, unless the user really quit meanwhile or another session
+    end began (gen). The Autopilot starts again once its threads have ended (stop() lets a routine finish), never two."""
+    lock = getattr(api, "_quit_lock", None) or threading.Lock()
+    with lock:  # quit() marks itself started under this lock: never clears the flag of a quit under way
+        if getattr(api, "_session_end_gen", 0) != gen or getattr(api, "_quit_started", False):
+            return False
+        api._quitting = False
+    print("[session] Windows did not end the session: StellarHub goes on", flush=True)
+    if autopilot_was_on:
+        for _ in range(tries):
+            if getattr(api, "_session_end_gen", 0) != gen or getattr(api, "_quit_started", False):
+                return True
+            if not _autopilot_alive():
+                try:
+                    from .engine import autopilot
+                    autopilot.start()
+                except Exception as e:
+                    print("[session] autopilot:", e, flush=True)
+                break
+            time.sleep(poll)
+    return True
