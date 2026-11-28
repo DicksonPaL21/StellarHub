@@ -1728,34 +1728,39 @@ def _tick_locked():
 
 
 def _weekly(st, nt, now):
-    """One notification with the whole week, on the chosen day after 18:00."""
-    if not nt.get("weekly", True) or now.weekday() != int(nt.get("weeklyDay", 6)) or now.hour < 18:
-        return
-    wk = now.strftime("%G-%V")
-    if st.get("weekly") == wk:
-        return
-    st["weekly"] = wk
-    since = time.time() - 7 * 86400
-    week = []
+    """Retired in 3.0.0: the weekly report (engine/weekly.py) replaces this notification, so nobody gets two. Its switch in
+    Scheduled Tasks > Notifications is the report's own (weeklyReport) and its day picker sets the report's day; what the
+    routines did becomes the report's "Scheduled tasks ran {n} times" line (week_counts). Silent, whatever the settings."""
+    return None
+
+
+def week_counts(since, until=None):
+    """What the routines did between since and until (epoch s), for the weekly report: runs (a run skipped because a
+    condition was not met is not one), GB freed, programs updated and, of those, drivers (Driver Updater steps), runs that
+    failed. A routine with "Include it in the weekly summary" off is left out."""
+    until = time.time() if until is None else until
+    off = {r.get("id") for r in (_settings().get("autopilotRoutines") or [])
+           if isinstance(r, dict) and isinstance(r.get("notify"), dict) and r["notify"].get("weekly") is False}
+    out = {"runs": 0, "gb": 0.0, "upd": 0, "drv": 0, "bad": 0}
     for e in log(200):
         try:
-            if datetime.fromisoformat(e["when"]).timestamp() >= since:
-                week.append(e)
-        except (KeyError, ValueError):
-            pass
-    if not week:
-        return
-    gb = sum(e.get("gb") or 0 for e in week)
-    upd = sum(e.get("upd") or 0 for e in week)
-    bad = sum(1 for e in week if e.get("st") == "bad")
-    parts = [_m("{n} run", n=1) if len(week) == 1 else _m("{n} runs", n=len(week))]
-    if gb >= .1:
-        parts.append(_m("{gb} GB freed", gb=_n1(gb)))
-    if upd:
-        parts.append(_m("{n} updated", n=upd))
-    if bad:
-        parts.append(_m("{n} with problems", n=bad))
-    _say_notify(tc("autopilot", "Scheduled tasks this week"), _sep().join(_txt(x) for x in parts))
+            ts = datetime.fromisoformat(e["when"]).timestamp()
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not since <= ts < until or e.get("st") == "skip" or e.get("rid") in off:
+            continue
+        out["runs"] += 1
+        out["gb"] += float(e.get("gb") or 0)
+        out["upd"] += int(e.get("upd") or 0)
+        out["bad"] += e.get("st") == "bad"
+        for step in e.get("steps") or []:
+            m = step[2] if isinstance(step, list) and len(step) > 2 else None
+            res = (m.get("v") or {}).get("result") if isinstance(m, dict) else None
+            if isinstance(res, dict) and res.get("t") == "{n} of {total} drivers installed":
+                out["drv"] += int((res.get("v") or {}).get("n") or 0)
+    out["drv"] = min(out["drv"], out["upd"])
+    out["gb"] = round(out["gb"], 2)
+    return out
 
 
 def _loop(stop=None):
