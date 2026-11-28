@@ -6,7 +6,8 @@ const { $, $$, anim, EASE, ic, esc, fmt1, fmtInt, tickers, state } = SH;
 const T = SH.tele, v = () => T.v, dash = '—';
 const f = (k, fn = x => Math.round(x), suf = '') => T.has(k) ? fn(T.v[k]) + suf : dash;
 const comp = id => SH.PC.components.find(x => x.id === id) || { name: id, title: '', rows: [] };
-const upt = s => { const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h >= 48 ? `${Math.floor(h / 24)} d ${h % 24} h` : `${h} h ${m} min`; };
+/* the same "8 days 11 h" / "2 h 5 min" as Home and Live Monitor, in the interface language (it was always English here) */
+const upt = s => SH.fmtUptime(s);
 const t = SH.t;
 const CFG = {
   cpu: { big: () => [f('cpu'), t('% usage')], chart: { key: 'cpu', max: 100, label: t('Usage over the last minute') },
@@ -48,7 +49,7 @@ const ICON = { sys: 'windows', wifi: 'wifi', ssd: 'ssd' };
 const root = document.createElement('div'); root.className = 'cs-o'; root.innerHTML = '<div class="cs-scrim"></div><div class="cs" role="dialog" aria-modal="true"></div>';
 document.body.appendChild(root);
 const sheet = $('.cs', root), scrim = $('.cs-scrim', root);
-let open = null, origin = null, chart = null, lastTick = performance.now(), thumbTimer = null;
+let open = null, origin = null, chart = null, lastTick = performance.now(), thumbTimer = null, thumbGen = 0;
 let lastPointer = null; addEventListener('pointerdown', e => { lastPointer = e.target; }, true);
 
 /* ---------- displays: a drawing of each one showing what it displays right now ---------- */
@@ -79,11 +80,14 @@ async function displaysHTML() {
       <span>${[`${d.w} × ${d.h}`, d.hz ? `${d.hz} Hz` : '', d.primary ? t('primary') : ''].filter(Boolean).join(', ')}</span></figcaption></figure>`;
   }).join('')}</div>`;
 }
-async function refreshThumbs() {
-  if (open !== 'display') return;
+/* one loop per opening: closing and opening the displays again while a capture was still on its way left the old loop
+   running next to the new one (two screen captures at a time, one more for every reopening) */
+async function refreshThumbs(gen = ++thumbGen) {
+  const live = () => open === 'display' && gen === thumbGen;
+  if (!live()) return;
   const imgs = $$('img[data-thumb]', sheet);
-  for (const img of imgs) { const u = await SH.call('screen_thumb', +img.dataset.thumb, 520); if (u && open === 'display') { img.src = u; img.classList.add('on'); } }
-  if (open === 'display') thumbTimer = setTimeout(refreshThumbs, 700);
+  for (const img of imgs) { const u = await SH.call('screen_thumb', +img.dataset.thumb, 520); if (!live()) return; if (u) { img.src = u; img.classList.add('on'); } }
+  if (live()) thumbTimer = setTimeout(() => refreshThumbs(gen), 700);
 }
 
 async function html(id) {
@@ -157,7 +161,7 @@ async function openComponent(id, given) {
   setTimeout(() => { const x = $('.cs-x', sheet); x && x.focus({ preventScroll: true }); }, 50);
 }
 function close(instant) {
-  if (!open) return; const was = origin; open = null; chart = null; clearTimeout(thumbTimer);
+  if (!open) return; const was = origin; open = null; chart = null; clearTimeout(thumbTimer); thumbGen++;
   if (instant) { root.classList.remove('on'); if (was) was.style.visibility = ''; return; }
   anim(scrim, [{ opacity: 1 }, { opacity: 0 }], { d: 220 });
   $$('.cs-h, .cs-b', sheet).forEach(el => anim(el, [{ opacity: 1 }, { opacity: 0 }], { d: 120 }));
