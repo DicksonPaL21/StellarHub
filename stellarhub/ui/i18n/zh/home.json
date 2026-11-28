@@ -87,5 +87,6 @@
   "One tile per component, with its live stat.": "每个组件一个磁贴，显示其实时数据。",
   "{n}\" built-in screen": "{n}\" 内置屏幕",
   "built-in screen": "内置屏幕",
-  "Controller built in": "内置手柄"
+  "Controller built in": "内置手柄",
+  "None of your routines is on.": "你的例程都没有开启。"
 }

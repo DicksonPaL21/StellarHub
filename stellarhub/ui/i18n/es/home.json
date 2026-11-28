@@ -87,5 +87,6 @@
   "One tile per component, with its live stat.": "Un mosaico por componente, con su dato en vivo.",
   "{n}\" built-in screen": "pantalla integrada de {n}\"",
   "built-in screen": "pantalla integrada",
-  "Controller built in": "Mando integrado"
+  "Controller built in": "Mando integrado",
+  "None of your routines is on.": "Ninguna de tus rutinas está activada."
 }

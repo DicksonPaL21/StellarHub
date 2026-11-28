@@ -87,5 +87,6 @@
   "One tile per component, with its live stat.": "Une tuile par composant, avec sa statistique en direct.",
   "{n}\" built-in screen": "écran intégré de {n}\"",
   "built-in screen": "écran intégré",
-  "Controller built in": "Manette intégrée"
+  "Controller built in": "Manette intégrée",
+  "None of your routines is on.": "Aucune de vos routines n’est activée."
 }

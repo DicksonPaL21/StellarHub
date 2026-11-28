@@ -402,6 +402,14 @@ function nextText(r) {
   if (r.pausedUntil) return tr('Paused until {date}', { date: fmtDate(r.pausedUntil) });
   return free ? cap(sayOf('t', free)) : tr('No upcoming date');
 }
+/* Home's "Coming up": the routines that are on (r.on), the next timed run first, each with the same "Next: ..." line
+   as the list here. It reads the saved routines it is given and changes nothing. */
+SH.autopilotUpcoming = (list, n = 3) => {
+  const now = new Date(), to = new Date(now.getTime() + 70 * 864e5);
+  return (Array.isArray(list) ? list : []).filter(r => r && r.on && Array.isArray(r.triggers) && Array.isArray(r.conds) && Array.isArray(r.acts))
+    .map((r, i) => { let at = Infinity, text = ''; try { const o = occ(r, now, to)[0]; if (o) at = +o.d; text = nextText(r); } catch { /* a trigger this version does not know */ } return { r, at, i, text }; })
+    .sort((a, b) => a.at - b.at || a.i - b.i).slice(0, n);
+};
 
 /* ================= controles ================= */
 const segH = (key, list, val, cls = '') => `<div class="seg ${cls}" data-seg="${key}"><span class="ind"></span>${list.map(([v, n]) => `<button data-v="${v}"${String(val) === String(v) ? ' class="on"' : ''}>${n}</button>`).join('')}</div>`;

@@ -87,5 +87,6 @@
   "One tile per component, with its live stat.": "Одна плитка на компонент с текущими показателями.",
   "{n}\" built-in screen": "Встроенный экран {n}\"",
   "built-in screen": "встроенный экран",
-  "Controller built in": "Контроллер встроен"
+  "Controller built in": "Контроллер встроен",
+  "None of your routines is on.": "Ни один из ваших сценариев не включён."
 }

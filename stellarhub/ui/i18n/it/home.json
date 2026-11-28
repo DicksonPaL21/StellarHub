@@ -87,5 +87,6 @@
   "One tile per component, with its live stat.": "Un riquadro per componente, con il suo dato in tempo reale.",
   "{n}\" built-in screen": "schermo integrato da {n}\"",
   "built-in screen": "schermo integrato",
-  "Controller built in": "Controller integrato"
+  "Controller built in": "Controller integrato",
+  "None of your routines is on.": "Nessuna delle tue routine è attiva."
 }

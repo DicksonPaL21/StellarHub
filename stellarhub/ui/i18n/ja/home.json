@@ -87,5 +87,6 @@
   "One tile per component, with its live stat.": "コンポーネントごとに 1 つのタイルで、ライブの統計を表示します。",
   "{n}\" built-in screen": "{n}\" 内蔵ディスプレイ",
   "built-in screen": "内蔵ディスプレイ",
-  "Controller built in": "コントローラー内蔵"
+  "Controller built in": "コントローラー内蔵",
+  "None of your routines is on.": "オンになっているルーチンはありません。"
 }

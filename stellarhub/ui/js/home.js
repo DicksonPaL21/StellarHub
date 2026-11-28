@@ -32,7 +32,7 @@ function render() {
     <div class="facts">
       <div><b data-count="${PC.facts.drivers ?? ''}">${PC.facts.drivers == null ? dash : 0}</b><span>${t('drivers')}</span></div>
       <div><b data-count="${PC.facts.programs ?? ''}">${PC.facts.programs == null ? dash : 0}</b><span>${t('programs')}</span></div>
-      <div><b data-count="${PC.facts.freeC ?? ''}">0</b><span>${t('GB free on C:')}</span></div>
+      <div><b data-count="${PC.facts.freeC ?? ''}">${PC.facts.freeC == null ? dash : 0}</b><span>${t('GB free on C:')}</span></div>
     </div>
     <div class="h-quick"><button class="btn sec wbtn" data-widget-btn title="${t('Always-on-top widget')}"><span class="wdot"></span><span class="lbl">${t('Widget')}</span></button></div>
   </header>
@@ -191,8 +191,11 @@ async function loadHealth() {
 /* ---------- coming up (Autopilot routines) and recently (real activity) ---------- */
 function renderNext() {
   const box = $('#nxNext'); if (!box) return;
-  const rs = (state.settings.autopilotRoutines || []).filter(r => r.enabled !== false && !r.paused).slice(0, 3);
-  box.innerHTML = rs.length ? rs.map(r => `<button class="nx" data-go="autopilot" data-tab="calendar"><span class="ni">${ic('autopilot')}</span><span class="nt"><b>${esc(r.name || t('Routine'))}</b><span>${esc(r.summary || t('Scheduled task'))}</span></span></button>`).join('')
+  /* the routines that are on (a routine's switch is r.on), the next run first, with Scheduled Tasks' own "Next: ..." line */
+  const all = Array.isArray(state.settings.autopilotRoutines) ? state.settings.autopilotRoutines : [];
+  const rs = SH.autopilotUpcoming ? SH.autopilotUpcoming(all, 3) : all.filter(r => r && r.on).slice(0, 3).map(r => ({ r, text: '' }));
+  box.innerHTML = rs.length ? rs.map(({ r, text }) => `<button class="nx" data-go="autopilot" data-tab="calendar"><span class="ni">${ic('autopilot')}</span><span class="nt"><b>${esc(r.name || t('Routine'))}</b><span>${esc(text || t('Scheduled task'))}</span></span></button>`).join('')
+    : all.length ? `<div class="nx-empty"><span>${t('None of your routines is on.')}</span><button class="btn sm sec" data-go="autopilot" data-tab="routines">${ic('autopilot')}${t('Scheduled Tasks')}</button></div>`
     : `<div class="nx-empty"><span>${t('No routines yet.')}</span><button class="btn sm sec" data-go="autopilot" data-tab="routines">${ic('plus')}${t('Create one')}</button></div>`;
 }
 function renderRecent() {
