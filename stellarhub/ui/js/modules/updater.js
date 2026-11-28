@@ -329,7 +329,7 @@ async function queueWorker() {
     const cur = Q.list.find(q => q.st === 'queued'); if (!cur) return;
     const it = cur.it, busy = busyQ();
     if (busy.length && (alone(cur) || busy.some(alone))) { await qWait(); continue; }
-    if (it.admin && !state.admin) { cur.st = 'admin'; if (!Q.askedAdmin) { Q.askedAdmin = true; SH.requireAdmin(t('to install Windows updates.')); } updQRow(cur); continue; }
+    if (it.admin && !state.admin) { cur.st = 'admin'; if (!Q.askedAdmin) { Q.askedAdmin = true; SH.requireAdmin(t('to install Windows updates.')); } updQRow(cur); unqueued(it); continue; }
     cur.st = 'down'; cur.p = 0; updQRow(cur); scrollQ(cur);
     const pl = payload(it); if (cur.interactive && it.kind === 'winget') pl.interactive = true;
     const job = SH.job(ID, 'install', [[pl]], { sound: 'task', onProgress: m => {
@@ -351,7 +351,7 @@ async function queueWorker() {
     if (cur.st === 'done') { it.done = true; onItemDone(it); SH.logActivity(t('{name} updated', { name: dn(it.name) }), { sub: it.to && it.kind !== 'wu' ? t('to version {v}', { v: it.to }) : (it.kb || ''), ic: 'updater', go: ID, tab: 'apps' }); }
     /* a failed update stays in the history too, with the reason: nobody should believe it was installed */
     else if (cur.st === 'fail') SH.logActivity(t('{name} could not be updated', { name: dn(it.name) }), { sub: String(cur.msg || t('Something went wrong.')).slice(0, 120), ic: 'alert', go: ID, tab: 'apps' });
-    updQRow(cur);
+    updQRow(cur); if (cur.st !== 'done') unqueued(it);
     } catch (e) { console.error(e); }
     qWake();
     /* Cancel while this one installed: Cancel itself cancelled everything queued then, so what is queued now was added
@@ -385,6 +385,14 @@ function finishedToast() {
   const kind = fail && !done ? 'error' : fail || adm ? 'warning' : 'success';
   if (act && act.end({ ok: !(fail && !done), summary: msg.join(' '), error: fail && !done ? msg.join(' ') : '', kind })) return;
   SH.toast(msg.join(' '), S.reboot ? { kind, action: { label: t('Restart now'), run: () => SH.toast(t('Save your work and restart from the Start menu when you can.')) }, group: 'upd-done' } : { kind, group: 'upd-done' });
+}
+/* an update that ended without installing (failed, cancelled, waiting for admin mode): its rows offer Update again.
+   They kept a disabled "Queued" until the tab was drawn again, and the pip and npm buttons kept it for good. */
+function unqueued(it) {
+  if (inQueue(it)) return;
+  $$(`#v-${ID} [data-item="${CSS.escape(it.id)}"] .u-act button[disabled]`).forEach(b => { if (b.hasAttribute('data-queued') || b.dataset.one === it.id) b.outerHTML = `<button class="btn sm sec" data-one="${esc(it.id)}">${t('Update')}</button>`; });
+  if ((it.kind === 'pip' || it.kind === 'npm') && !Q.list.some(q => q.it.kind === it.kind && ['queued', 'down', 'inst'].includes(q.st)))
+    $$(`#v-${ID} [data-pkgo="${it.kind}"]`).forEach(g => { if (!g.disabled) return; g.disabled = false; g.innerHTML = `${ic('download')}${t('Update packages')}`; });
 }
 function onItemDone(it) {
   const now = S.byId[it.id]; if (now) now.done = true;  /* the same update, listed again by a check meanwhile */
@@ -552,7 +560,7 @@ function queueClicks(e) {
   if (e.target.closest('[data-qresume]')) { Q.paused = false; startQueue(); return true; }
   if (e.target.closest('[data-qcancel]')) {
     Q.list.forEach(q => {
-      if (q.st === 'queued') { q.st = 'cancel'; updQRow(q); }
+      if (q.st === 'queued') { q.st = 'cancel'; updQRow(q); unqueued(q.it); }
       else if (q.st === 'down' && q.job) q.job.cancel();
       else if (q.st === 'inst') { q.cancelAfter = true; updQRow(q, true); }
       else if (!REAL && ['down', 'inst'].includes(q.st)) { q.st = 'cancel'; updQRow(q); }
@@ -603,7 +611,7 @@ function itemRow(it, o = {}) {
     ${tile(it)}
     <button class="u-name" data-notes="${esc(it.id)}" title="${esc(t('See the release notes'))}"><b>${esc(dn(it.name))}</b><span>${[esc(it.pub || ''), it.kb ? esc(it.kb) : '', it.reboot ? t('needs a restart') : ''].filter(Boolean).join(', ')}</span></button>
     ${vers(it)}<span class="u-size">${mb(it.mb)}</span>
-    <span class="u-act">${done ? `<span class="chip ok">${ic('check')}${t('Updated')}</span>` : queued ? `<button class="btn sm sec" disabled><span class="u-spin"></span>${t('Queued')}</button>` : `<button class="btn sm sec" data-one="${esc(it.id)}">${t('Update')}</button>`}${!done && o.menu !== false && it.kind !== 'wu' ? `<button class="iconbtn u-more" data-menu="${esc(it.id)}" aria-label="${esc(t('More options'))}">${ic('dots')}</button>` : ''}</span>
+    <span class="u-act">${done ? `<span class="chip ok">${ic('check')}${t('Updated')}</span>` : queued ? `<button class="btn sm sec" disabled data-queued><span class="u-spin"></span>${t('Queued')}</button>` : `<button class="btn sm sec" data-one="${esc(it.id)}">${t('Update')}</button>`}${!done && o.menu !== false && it.kind !== 'wu' ? `<button class="iconbtn u-more" data-menu="${esc(it.id)}" aria-label="${esc(t('More options'))}">${ic('dots')}</button>` : ''}</span>
     <div class="u-notes"><div>${notes ? `<ul>${notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : `<ul class="u-nload"><li>${REAL && it.kind === 'winget' ? t('Looking for the release notes…') : t('No release notes from the publisher.')}</li></ul>`}</div></div>
   </div>`;
 }

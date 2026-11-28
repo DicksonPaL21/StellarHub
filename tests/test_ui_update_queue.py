@@ -29,7 +29,8 @@ const SH = { logActivity() {}, requireAdmin() { return false; },
     return p;
   } };
 const queueAct = () => {}, updQRow = () => {}, scrollQ = () => {}, renderQueueHead = () => {}, publishPending = () => {};
-const onItemDone = () => {}, scanApps = () => {}, scanDev = () => {};
+const onItemDone = () => {}, scanApps = () => {}, scanDev = () => {}, unqueued = it => { unq.push(it.name); };
+const unq = [];
 const finishedToast = () => { toasts++; Q.act = null; };
 const item = (name, kind = 'winget', extra = {}) => ({ it: { name, kind, wid: name, ...extra }, st: 'queued', p: 0 });
 const until = (f, ms = 4000) => new Promise((res, rej) => { const t0 = Date.now(); const k = () => f() ? res() : Date.now() - t0 > ms ? rej(new Error('timeout: ' + JSON.stringify(Q.list.map(q => q.it.name + ':' + q.st)))) : setTimeout(k, 5); k(); });
@@ -177,6 +178,22 @@ class ParallelQueue(unittest.TestCase):
         self.assertEqual(r["started"], ["A", "B"])
         self.assertEqual(r["n"], 2)
         self.assertTrue(r["doneNow"])
+
+    def test_an_update_that_did_not_install_gives_its_rows_back(self):
+        """Failed, cancelled or waiting for admin mode: its rows offer Update again (they kept a disabled "Queued", and
+        the pip and npm buttons kept it for good); one that installed is marked done instead. The DOM side was checked
+        in a browser with a fake engine."""
+        r = self.run_js("""
+          let k = 0; const real = SH.job;
+          SH.job = (m, n, a, o) => { const p = real(m, n, a, o); const st = ['done', 'fail', 'cancel'][k++ % 3]; return p.then(() => ({ items: [{ st }] })); };
+          state.admin = false;
+          Q.list.push(item('A'), item('B'), item('C'), item('KB', 'wu', { admin: true }));
+          startQueue();
+          await until(() => !Q.running);
+          out({ unq: unq.sort(), sts: Q.list.map(q => q.st) });
+        """)
+        self.assertEqual(r["sts"], ["done", "fail", "cancel", "admin"])
+        self.assertEqual(r["unq"], ["B", "C", "KB"])
 
     def test_an_error_after_an_update_still_ends_the_queue(self):
         r = self.run_js("""
