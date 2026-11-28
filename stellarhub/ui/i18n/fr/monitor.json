@@ -346,5 +346,10 @@
   "Could not restore the DNS: {msg}": "Impossible de restaurer le DNS : {msg}",
   "Could not restore the DNS.": "Impossible de restaurer le DNS.",
   "Wait until the current change finishes.": "Attendez la fin de la modification en cours.",
-  "Active": "Actif"
+  "Active": "Actif",
+  "According to Windows. This drive does not report SMART data (temperature, wear), which is normal for USB flash drives and memory cards.": "Selon Windows. Ce lecteur ne fournit pas de données SMART (température, usure), ce qui est normal pour les clés USB et les cartes mémoire.",
+  "{t} °C, warning at {max} °C": "{t} °C, alerte à {max} °C",
+  "Data written": "Données écrites",
+  "Spare blocks": "Blocs de réserve",
+  "Media errors": "Erreurs du support"
 }

@@ -346,5 +346,10 @@
   "Could not restore the DNS: {msg}": "DNS を復元できませんでした: {msg}",
   "Could not restore the DNS.": "DNS を復元できませんでした。",
   "Wait until the current change finishes.": "現在の変更が完了するまでお待ちください。",
-  "Active": "アクティブ"
+  "Active": "アクティブ",
+  "According to Windows. This drive does not report SMART data (temperature, wear), which is normal for USB flash drives and memory cards.": "Windows の情報です。このドライブは SMART データ (温度、消耗) を報告しません。USB フラッシュ ドライブやメモリ カードでは普通のことです。",
+  "{t} °C, warning at {max} °C": "{t} °C、警告 {max} °C",
+  "Data written": "書き込み量",
+  "Spare blocks": "予備ブロック",
+  "Media errors": "メディア エラー"
 }

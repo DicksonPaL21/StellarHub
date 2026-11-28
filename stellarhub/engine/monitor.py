@@ -499,7 +499,111 @@ def disks():
         except Exception:
             return None
     phys, vols, trim = gather(get_phys, get_vols, get_trim)  # three independent reads, at the same time
+    phys = [_with_nvme(_tidy_smart(dict(x))) for x in (phys or []) if isinstance(x, dict)]
     return {"physical": phys, "volumes": vols, "admin": _admin(), "trim": trim}
+
+
+_SMART_KEYS = ("temp", "wear", "hours", "starts", "readErr", "writeErr")
+
+
+def _tidy_smart(x):
+    """Windows' reliability counters as they really are. Get-StorageReliabilityCounter answers for drives that keep no
+    SMART data at all (USB flash drives, memory cards) with every counter at 0, which read as "0 °C, 0 % used, 100 %
+    of its lifespan left" (issue #28); and some NVMe drives get a Wear of 0 and no power-on hours even after years.
+    A temperature of 0 °C is never a reading, a wear of 0 without any power-on hours is not one either, and a drive
+    whose counters are all empty or zero does not report SMART: noSmart=True (the interface says so)."""
+    if not x.get("smart"):
+        return x
+    for k in ("temp", "tempMax"):
+        if not x.get(k) or x[k] < 0:
+            x[k] = None
+    if x.get("wear") == 0 and not x.get("hours"):
+        x["wear"] = None
+    if all(not x.get(k) for k in _SMART_KEYS):
+        for k in _SMART_KEYS + ("tempMax",):
+            x[k] = None
+        x["smart"], x["noSmart"] = False, True
+    return x
+
+
+# NVMe drives answer their own SMART / health log (and identify data) through IOCTL_STORAGE_QUERY_PROPERTY on the
+# inbox driver (stornvme), with a handle opened without any access rights: no administrator mode, no third-party
+# driver. It is what Windows' own counters are made from, but complete: Windows' Wear and PowerOnHours stay empty on
+# some drives (a WD SN5000S showed 0 % used where CrystalDiskInfo read 18 %).
+_IOCTL_STORAGE_QUERY_PROPERTY = 0x2D1400
+_PROTOCOL_PROPERTY, _PROTOCOL_NVME = 50, 3          # StorageDeviceProtocolSpecificProperty, ProtocolTypeNvme
+_NVME_IDENTIFY, _NVME_LOG_PAGE = 1, 2               # NVMeDataTypeIdentify, NVMeDataTypeLogPage
+_NVME_LOG_HEALTH, _NVME_CNS_CONTROLLER = 2, 1
+
+
+def _nvme_query(disk_no, data_type, value, length):
+    """Raw bytes of one NVMe protocol-specific query on \\\\.\\PhysicalDrive<n>, or None (not NVMe, no access...)."""
+    from ctypes import wintypes
+    import struct
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.restype = wintypes.HANDLE
+    k32.CreateFileW.argtypes = [wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD,
+                                wintypes.DWORD, wintypes.HANDLE]
+    k32.DeviceIoControl.argtypes = [wintypes.HANDLE, wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD, ctypes.c_void_p,
+                                    wintypes.DWORD, ctypes.POINTER(wintypes.DWORD), ctypes.c_void_p]
+    k32.CloseHandle.argtypes = [wintypes.HANDLE]
+    h = k32.CreateFileW(f"\\\\.\\PhysicalDrive{int(disk_no)}", 0, 3, None, 3, 0, None)  # no access: queries only
+    if not h or h == wintypes.HANDLE(-1).value:
+        return None
+    try:
+        head = 8 + 40  # STORAGE_PROPERTY_QUERY up to AdditionalParameters, then STORAGE_PROTOCOL_SPECIFIC_DATA
+        size = head + length
+        buf = ctypes.create_string_buffer(size)
+        struct.pack_into("<II", buf, 0, _PROTOCOL_PROPERTY, 0)
+        struct.pack_into("<IIIIII", buf, 8, _PROTOCOL_NVME, data_type, value, 0, 40, length)
+        got = wintypes.DWORD()
+        if not k32.DeviceIoControl(h, _IOCTL_STORAGE_QUERY_PROPERTY, buf, size, buf, size, ctypes.byref(got), None):
+            return None
+        return buf.raw[head:head + length] if got.value >= head + 6 else None
+    finally:
+        k32.CloseHandle(h)
+
+
+def _parse_nvme_health(d):
+    """The NVMe SMART / Health Information log page (NVMe base spec, log identifier 02h) -> the disk card's fields."""
+    if not d or len(d) < 192:
+        return None
+    u128 = lambda o: int.from_bytes(d[o:o + 16], "little")  # noqa: E731
+    kelvin = int.from_bytes(d[1:3], "little")
+    return {"crit": d[0], "temp": kelvin - 273 if kelvin > 273 else None, "spare": d[3], "spareMin": d[4], "wear": d[5],
+            "written": u128(48) * 512000, "starts": u128(112), "hours": u128(128), "unsafe": u128(144),
+            "mediaErr": u128(160)}
+
+
+def _parse_nvme_identify(d):
+    """Warning and critical composite temperature thresholds (WCTEMP, CCTEMP) from Identify Controller, in °C."""
+    if not d or len(d) < 270:
+        return {}
+    w, c = int.from_bytes(d[266:268], "little"), int.from_bytes(d[268:270], "little")
+    return {"tempLimit": w - 273 if w > 273 else None, "tempCrit": c - 273 if c > 273 else None}
+
+
+def _with_nvme(x, query=None):
+    """An NVMe disk's card from its own health log (when it answers): every counter, without administrator mode."""
+    query = query or _nvme_query
+    if str(x.get("bus") or "").lower() != "nvme" or not str(x.get("id") or "").isdigit():
+        return x
+    try:
+        h = _parse_nvme_health(query(int(x["id"]), _NVME_LOG_PAGE, _NVME_LOG_HEALTH, 512))
+    except Exception:
+        h = None
+    if not h:
+        return x
+    try:
+        h.update(_parse_nvme_identify(query(int(x["id"]), _NVME_IDENTIFY, _NVME_CNS_CONTROLLER, 4096)))
+    except Exception:
+        pass
+    x.update(h, smart=True, noSmart=False, src="nvme", tempMax=None, readErr=None, writeErr=None)
+    # the drive's own warning bits: spare below its threshold, too hot, reliability degraded, read-only, backup failed
+    if h["crit"] or h["wear"] >= 100 or (h["spareMin"] and h["spare"] < h["spareMin"]):
+        if str(x.get("health") or "").lower() == "healthy":
+            x["health"] = "Warning"
+    return x
 
 
 _PHYS_PS = r"""

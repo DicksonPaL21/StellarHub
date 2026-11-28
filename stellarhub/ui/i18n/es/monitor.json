@@ -346,5 +346,10 @@
   "Could not restore the DNS: {msg}": "No se pudo restaurar el DNS: {msg}",
   "Could not restore the DNS.": "No se pudo restaurar el DNS.",
   "Wait until the current change finishes.": "Espera a que termine el cambio en curso.",
-  "Active": "Activa"
+  "Active": "Activa",
+  "According to Windows. This drive does not report SMART data (temperature, wear), which is normal for USB flash drives and memory cards.": "Según Windows. Esta unidad no informa de datos SMART (temperatura, desgaste), algo normal en memorias USB y tarjetas de memoria.",
+  "{t} °C, warning at {max} °C": "{t} °C, aviso a {max} °C",
+  "Data written": "Datos escritos",
+  "Spare blocks": "Bloques de reserva",
+  "Media errors": "Errores del soporte"
 }

@@ -346,5 +346,10 @@
   "Could not restore the DNS: {msg}": "无法恢复 DNS：{msg}",
   "Could not restore the DNS.": "无法恢复 DNS。",
   "Wait until the current change finishes.": "请等待当前更改完成。",
-  "Active": "活动"
+  "Active": "活动",
+  "According to Windows. This drive does not report SMART data (temperature, wear), which is normal for USB flash drives and memory cards.": "根据 Windows 的报告。此驱动器不提供 SMART 数据（温度、磨损），这对于 U 盘和存储卡来说很正常。",
+  "{t} °C, warning at {max} °C": "{t} °C，警告温度 {max} °C",
+  "Data written": "写入量",
+  "Spare blocks": "备用块",
+  "Media errors": "介质错误"
 }

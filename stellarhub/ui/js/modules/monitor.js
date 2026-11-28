@@ -413,7 +413,8 @@ R.memory = (el, t) => {
 
 /* ---------- disks: real SMART health and partitions ---------- */
 const gb = b => b >= 1e12 ? fmt1(b / 1e12) + ' TB' : b >= 1e9 ? fmtInt(b / 1e9) + ' GB' : fmtInt(b / 1e6) + ' MB';
-const MOCK_DISKS = { admin: true, trim: true, physical: [{ name: 'WD PC SN5000S SDEQNSJ-1T00', media: 'SSD', bus: 'NVMe', size: 1024209543168, health: 'Healthy', fw: '34230100', temp: 41, tempMax: 70, wear: 2, hours: 1204, starts: 412, readErr: 0, writeErr: 0, smart: true }],
+const MOCK_DISKS = { admin: true, trim: true, physical: [{ name: 'WD PC SN5000S SDEQNSJ-1T00', media: 'SSD', bus: 'NVMe', size: 1024209543168, health: 'Healthy', fw: '34230100', temp: 41, tempLimit: 84, wear: 2, hours: 1204, starts: 412, written: 18.4e12, spare: 100, mediaErr: 0, smart: true, src: 'nvme' },
+    { id: 1, name: 'Kingston DataTraveler 3.0', media: 'Unspecified', bus: 'USB', size: 30943995904, health: 'Healthy', smart: false, noSmart: true }],
   volumes: [{ disk: 0, letter: 'C', type: 'Basic', size: 1023141740544, hidden: false, fs: 'NTFS', free: 382796140544 }, { disk: 0, letter: '', type: 'Recovery', size: 943718400, hidden: true, fs: 'NTFS', free: null }, { disk: 0, letter: '', type: 'System', size: 104857600, hidden: true, fs: '', free: null }] };
 R.disks = (el, t) => {
   el.innerHTML = `<div class="grid g-disk">
@@ -438,16 +439,21 @@ R.disks = (el, t) => {
     const okOf = x => (x.health || '').toLowerCase() === 'healthy';
     const card = (x, i) => {
       const ok = okOf(x), title = many ? `<p class="dname">${esc(short(x.name) || _t('Disk {n}', { n: x.id ?? i }))}${String(x.id) === String(sysNo) ? ` <em>${_t('system')}</em>` : ''}</p>` : '';
-      if (!x.smart) return `<div class="dcard">${title}<div class="health-big">${ring('dRing' + i, ok ? 'var(--ok)' : 'var(--warn)')}<div><b>${ok ? _t('Good') : esc(_t(x.health || 'Unknown'))}</b><span>${_t('According to Windows. SMART details need administrator mode.')}</span></div></div></div>`;
-      const life = nil(x.wear) ? null : 100 - x.wear;
+      /* a drive that keeps no SMART data (USB flash drives, memory cards): Windows' own status, and no made-up 0 °C or
+         "100% of its lifespan left" (issue #28) */
+      if (x.noSmart) return `<div class="dcard">${title}<div class="health-big">${ring('dRing' + i, ok ? 'var(--ok)' : 'var(--warn)')}<div><b>${ok ? _t('Good') : esc(_t(x.health || 'Unknown'))}</b><span>${_t('According to Windows. This drive does not report SMART data (temperature, wear), which is normal for USB flash drives and memory cards.')}</span></div></div></div>`;
+      if (!x.smart) return `<div class="dcard">${title}<div class="health-big">${ring('dRing' + i, ok ? 'var(--ok)' : 'var(--warn)')}<div><b>${ok ? _t('Good') : esc(_t(x.health || 'Unknown'))}</b><span>${d.admin ? _t('According to Windows. This drive does not report SMART data (temperature, wear), which is normal for USB flash drives and memory cards.') : _t('According to Windows. SMART details need administrator mode.')}</span></div></div></div>`;
+      const life = nil(x.wear) ? null : Math.max(0, 100 - x.wear);
+      const temp = nil(x.temp) ? null : x.tempLimit ? _t('{t} °C, warning at {max} °C', { t: x.temp, max: x.tempLimit }) : x.tempMax ? _t('{t} °C, max {max} °C', { t: x.temp, max: x.tempMax }) : `${x.temp} °C`;
       return `<div class="dcard">${title}<div class="health-big">${ring('dRing' + i, ok ? 'var(--ok)' : 'var(--warn)')}<div><b>${ok ? _t('Good') : esc(_t(x.health || 'Unknown'))}</b><span>${life == null ? _t('The disk reports no errors.') : _t('{n}% of its lifespan left.', { n: life })}</span></div></div>
       <dl class="spec">${[[_t('Life used'), nil(x.wear) ? null : x.wear + PCT_SP + '%'], [_t('Power-on hours'), nil(x.hours) ? null : fmtInt(x.hours) + ' h'], [_t('Power cycles'), nil(x.starts) ? null : fmtInt(x.starts)],
-        [_t('Temperature'), nil(x.temp) ? null : x.tempMax ? _t('{t} °C, max {max} °C', { t: x.temp, max: x.tempMax }) : `${x.temp} °C`], [_t('Read errors'), nil(x.readErr) ? null : fmtInt(x.readErr)], [_t('Write errors'), nil(x.writeErr) ? null : fmtInt(x.writeErr)]]
+        [_t('Temperature'), temp], [_t('Data written'), nil(x.written) ? null : gb(x.written)], [_t('Spare blocks'), nil(x.spare) ? null : x.spare + PCT_SP + '%'],
+        [_t('Media errors'), nil(x.mediaErr) ? null : fmtInt(x.mediaErr)], [_t('Read errors'), nil(x.readErr) ? null : fmtInt(x.readErr)], [_t('Write errors'), nil(x.writeErr) ? null : fmtInt(x.writeErr)]]
         .filter(y => y[1] != null).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('') || `<dt>SMART</dt><dd>${_t('no manufacturer data')}</dd>`}</dl></div>`;
     };
     hd.innerHTML = (phys.length ? phys.map(card).join('') : `<p class="mnote">${_t('Could not read the disk.')}</p>`)
-      + (phys.some(x => !x.smart) ? `<button class="btn sec sm" data-act="admin">${ic('shield')}${_t('See SMART details')}</button>` : '');
-    phys.forEach((x, i) => { const ok = okOf(x); arc(t, S(el, 'dRing' + i), () => ok ? (nil(x.wear) ? .96 : 1 - x.wear / 100) : .5, 100.5, 100.5); });
+      + (!d.admin && phys.some(x => !x.smart && !x.noSmart) ? `<button class="btn sec sm" data-act="admin">${ic('shield')}${_t('See SMART details')}</button>` : '');
+    phys.forEach((x, i) => { const ok = okOf(x); arc(t, S(el, 'dRing' + i), () => ok ? (nil(x.wear) ? .96 : Math.max(0, 1 - x.wear / 100)) : .5, 100.5, 100.5); });
     refresh(t);
     const vols = vAll.filter(v => v.size > 50e6);
     const vName = v => v.letter && v.letter.trim() && v.letter !== '\u0000' ? v.letter + ':' : ({ Recovery: _tc('Recovery'), System: _t('EFI boot'), Reserved: _tc('Reserved') }[v.type] || v.type || _t('Partition'));
