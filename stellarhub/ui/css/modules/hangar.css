@@ -79,7 +79,7 @@
 #v-hangar .hg-app.sk-app{pointer-events:none;border-color:transparent}
 #v-hangar .hg-at{min-width:0;display:block}
 #v-hangar .hg-at b{display:block;font-weight:500;font-size:var(--fs-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#v-hangar .hg-at>span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;font-size:var(--fs-cap);line-height:1.35;color:var(--mute);overflow:hidden;margin-top:2px}
+#v-hangar .hg-at>span{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;font-size:var(--fs-cap);line-height:1.35;color:var(--mute);overflow:hidden;margin-top:2px}
 #v-hangar .hg-at>.sk{display:block}
 #v-hangar .hg-app.is-inst:not(.on) .hg-ic{opacity:.8}
 #v-hangar .hg-empty{padding:var(--sp-xl) 20px}
@@ -129,6 +129,7 @@
 #v-hangar .hg-opts{flex:none;display:flex;flex-direction:column;gap:var(--sp-md);padding-top:12px;margin-top:4px;border-top:1px solid var(--line)}
 #v-hangar .hg-opt{display:flex;flex-direction:column;gap:var(--sp-sm)}
 #v-hangar .hg-opt>span{font-size:var(--fs-sm);color:var(--mute)}
+#v-hangar .hg-scope{grid-auto-columns:auto}  /* each choice as wide as its words (equal thirds cut "Только для меня") */
 #v-hangar .hg-scope button{padding:0 6px;overflow:hidden;text-overflow:ellipsis}
 #v-hangar .hg-opt2{display:flex;align-items:center;gap:var(--sp-md)}
 #v-hangar .hg-opt2>div{flex:1;min-width:0}
