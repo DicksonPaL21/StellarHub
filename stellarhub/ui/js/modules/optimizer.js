@@ -190,6 +190,11 @@ let REAL = false;
 const realP = SH.apiReady.then(a => { REAL = !!a; if (REAL) { DB.clean = []; DB.startup = []; DB.services = []; DB.registry = []; DB.boots = []; DB.bios = null; DBX.apps = []; DBX.tweaks = []; DBX.removed = []; } return REAL; });
 const loaded = {};
 const last = { svcBackup: null, regBackup: null, prevAc: null, startupChanged: [] };
+/* every services backup made in this session (Apply, Optimize everything), oldest first: "Windows defaults" in the
+   Services tab undoes them newest first, which puts each service back as it was when StellarHub opened (its delayed
+   start and running state too). A fresh read takes each service's start type as it is now, so it can't tell that. */
+const svcBids = [];
+const dropBid = b => { const i = svcBids.indexOf(b); if (i >= 0) svcBids.splice(i, 1); };
 /* engine call: if administrator rights are needed it says so (without nagging) and stops */
 async function eng(fn, ...a) {
   const r = await SH.engine('optimizer', fn, ...a);
@@ -583,6 +588,8 @@ async function runPlan(el, steps) {
   await wait(520);
   $('#optState', el).textContent = t('Working…'); $('#optSub', el).textContent = t('You can keep using your PC in the meantime.'); $('.ring', el).classList.add('scanning');
   let freed = 0; const log = [];
+  /* Undo changes undoes this run only: what an earlier run changed (and was kept) is not put back by it */
+  last.startupChanged = []; last.svcBackup = null; last.prevAc = null;
   for (const s of steps) {
     const ph = $(`.phase[data-ph="${s.id}"]`, right); if (!ph) continue; ph.classList.add('run');
     const k = steps.indexOf(s); act.progress(k / steps.length, s.t);
@@ -590,7 +597,7 @@ async function runPlan(el, steps) {
     if (s.admin && !state.admin) { msg.textContent = t('Skipped: needs administrator mode'); ph.classList.remove('run'); ph.classList.add('skip'); log.push(['skip', s.t]); await wait(260); continue; }
     if (REAL) {
       try { const r = await realStep(s, msg, setP); if (r && r.freed !== undefined) { freed += r.freed; const f = $('#optFreed', el); if (f) f.textContent = t('{size} freed', { size: gb(freed) }); } log.push(['ok', r && r.log || s.t]); }
-      catch (e) { msg.textContent = t("Couldn't do it: {error}", { error: e.message }); ph.classList.remove('run'); ph.classList.add('skip'); log.push(['skip', `${s.t}: ${e.message}`]); continue; }
+      catch (e) { msg.textContent = t("Couldn't do it: {error}", { error: e.message }); ph.classList.remove('run'); ph.classList.add('skip'); log.push(['skip', s.t, t("Couldn't do it: {error}", { error: e.message })]); continue; }
       setP(1); ph.classList.remove('run'); ph.classList.add('done');
       anim($('.ph-dot', ph), [{ transform: 'scale(.4)' }, { transform: 'scale(1.35)', offset: .5 }, { transform: 'scale(1)' }], { d: 420 });
       continue;
@@ -618,7 +625,7 @@ async function runPlan(el, steps) {
   ovMode = 'done';
   swap(right, `<h4 class="pan-h">${t('Done')} <em>${t('just now')}</em></h4>
     <div class="result"><div><b class="big" id="rFreed">0</b><span>${t('GB freed')}</span></div><div><b class="big" id="rBoot">0</b><span>${t('seconds faster boot')}</span></div></div>
-    <div class="rows res-log">${log.map(([k, line]) => `<div class="row"><span class="ri ${k}">${ic(k === 'ok' ? 'check' : 'shield')}</span><span class="rt"><b>${esc(line)}</b><span>${k === 'ok' ? t('Done') : t('Skipped: turn on administrator mode to do it')}</span></span></div>`).join('')}</div>
+    <div class="rows res-log">${log.map(([k, line, why]) => `<div class="row"><span class="ri ${k}">${ic(k === 'ok' ? 'check' : 'shield')}</span><span class="rt"><b>${esc(line)}</b><span>${k === 'ok' ? t('Done') : esc(why || t('Skipped: turn on administrator mode to do it'))}</span></span></div>`).join('')}</div>
     <div class="plan-acts"><button class="btn sec" id="optUndo">${ic('undo')}${t('Undo changes')}</button><button class="btn ghost" id="optBack">${t('Back to overview')}</button></div>`, () => {
     SH.countUp($('#rFreed', right), freed / 1e9, 1100, 1); SH.countUp($('#rBoot', right), gained, 1100, 1);
     $$('.res-log .row', right).forEach((r, i) => anim(r, [{ opacity: 0, transform: 'translate3d(0,8px,0)' }, { opacity: 1, transform: 'none' }], { d: 380, delay: 200 + i * 60, e: EASE.spring }));
@@ -660,7 +667,7 @@ async function realStep(s, msg, setP) {
     const r = await eng('services_apply', changes);
     /* no backup could be saved: nothing was changed (not "adjusted"), and there is nothing to undo */
     if (!r || (r.ok === false && !r.backup)) throw new Error((r && r.error) || t("Nothing was changed: the backup of the services couldn't be saved."));
-    last.svcBackup = r.backup; await load('services', true);
+    last.svcBackup = r.backup; if (r.backup) svcBids.push(r.backup); await load('services', true);
     msg.textContent = r.ok ? t('{n} services adjusted', { n: sv.length }) : t("{n} services adjusted (one didn't accept the change)", { n: sv.length }); return { log: t('Services: {n} adjusted', { n: sv.length }) };
   }
   if (s.id === 'power') {
@@ -686,7 +693,7 @@ async function undo(el, btn) {
       last.startupChanged = [];
       let svc = false;
       if (last.svcBackup) { phase(t('Restoring services…'));
-        try { await engJob('services_undo_job', [last.svcBackup], { onProgress: m => { if (m.text && m.kind === 'progress') sub.textContent = m.text; } }); last.svcBackup = null; svc = true; } catch (e) { errs.push(t('services')); } }
+        try { await engJob('services_undo_job', [last.svcBackup], { onProgress: m => { if (m.text && m.kind === 'progress') sub.textContent = m.text; } }); dropBid(last.svcBackup); last.svcBackup = null; svc = true; } catch (e) { errs.push(t('services')); } }
       if (last.prevAc && last.prevAc !== DB.perf.ac) { try { Object.assign(DB.perf, await eng('perf_set', 'ac', last.prevAc)); } catch (e) { errs.push(t('power mode')); } }
       if (svc) { phase(t('Checking again…')); await load('services', true).catch(() => {}); }
       score = calcScore(); SH.rollNumber($('#optScore', el), score);
@@ -1049,7 +1056,7 @@ function renderServices(el) {
     SH.toast(t('Restoring services…'), g);
     try {
       if (REAL) {
-        await engJob('services_undo_job', [bid], { bg: true, label: t('Restoring services…'), onProgress: m => { if (m.kind === 'progress' && m.text) SH.toast(m.text, g); } });
+        await engJob('services_undo_job', [bid], { bg: true, label: t('Restoring services…'), onProgress: m => { if (m.kind === 'progress' && m.text) SH.toast(m.text, g); } }); dropBid(bid);
         SH.toast(t('Checking again…'), g);
         await load('services', true);
       } else { await wait(900); DB.services.forEach(s => s.cur = s.orig); }
@@ -1066,7 +1073,7 @@ function renderServices(el) {
       if (REAL) {
         let r; try { r = await eng('services_apply', { ...want }); } catch (e) { SH.toast(e.message, { kind: 'error' }); return; }
         if (r && r.ok === false && !r.backup) { SH.toast(r.error || t("Nothing was changed: the backup of the services couldn't be saved."), { ms: 9000, kind: 'error' }); return; }
-        Object.keys(want).forEach(k => delete want[k]); const bid = r.backup;
+        Object.keys(want).forEach(k => delete want[k]); const bid = r.backup; if (bid) svcBids.push(bid);
         busyBtn(ap, t('Checking again…'));
         try { await load('services', true); } catch (e) { SH.toast(t("Couldn't refresh from Windows: {error}", { error: e.message }), { kind: 'error' }); }
         SH.logActivity(t('{n} services adjusted', { n: ids.length }), { ic: 'service', go: 'optimizer', tab: 'services' });
@@ -1081,7 +1088,9 @@ function renderServices(el) {
     if (busy) return;
     const rb = $('#svReset', el);
     Object.keys(want).forEach(k => delete want[k]); $$('.sv-pr', el).forEach(x => x.classList.toggle('on', x.dataset.v === 'none')); prof = 'none';
-    const changed = DB.services.filter(s => s.cur !== s.orig);
+    /* in the app: the backups of this session's changes (a fresh read after Apply takes the new start types as the
+       original ones, so comparing with them found nothing to undo); in sample mode the start types it opened with */
+    const changed = REAL ? svcBids.slice() : DB.services.filter(s => s.cur !== s.orig);
     if (changed.length && REAL && !state.admin && !SH.requireAdmin(t('to change how Windows services start.'))) { draw(false); return; }
     let ok = true;
     if (changed.length) {
@@ -1089,8 +1098,14 @@ function renderServices(el) {
       lockSv(true); busyBtn(rb, t('Restoring…'));
       try {
         if (REAL) {
-          const ch = {}; changed.forEach(s => ch[s.id] = s.orig);
-          try { const rr = await eng('services_apply', ch); if (rr && rr.ok === false && !rr.backup) throw new Error(rr.error || t("Nothing was changed: the backup of the services couldn't be saved.")); busyBtn(rb, t('Checking again…')); await load('services', true); } catch (e) { ok = false; SH.toast(e.message, { kind: 'error' }); }
+          try {
+            for (const bid of changed.reverse()) {
+              const rr = await engJob('services_undo_job', [bid], { bg: true, label: t('Restoring services…'), onProgress: m => { if (m.kind === 'progress' && m.text) busyBtn(rb, m.text); } });
+              dropBid(bid); if (last.svcBackup === bid) last.svcBackup = null;
+              if (rr && rr.ok === false) throw new Error(t('Undone, except: {list}.', { list: (rr.failed || []).join(', ') }));
+            }
+          } catch (e) { ok = false; SH.toast(e.message, { kind: 'error' }); }
+          busyBtn(rb, t('Checking again…')); await load('services', true).catch(() => {});
         } else { await wait(900); DB.services.forEach(s => s.cur = s.orig); }
       } finally { lockSv(false); freeBtn(rb); }
     }

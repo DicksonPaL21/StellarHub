@@ -311,17 +311,23 @@ const API = {
     history.unshift({ type: 'uninstall', title: T('{name} uninstalled', { name: s.prog }), sub: parts([SMODE[mode], PL(items.length, '{n} leftover to the quarantine', '{n} leftovers to the quarantine')]), date: new Date(TODAY) });
     return s;
   },
+  /* the engine's answer ({ ok, failed, errors }) in the app; what could not be put back stays in the quarantine and
+     is said, never "put back in place" for it */
   async restore(session, item, onProgress) {
+    let r = null;
     if (REAL()) {
-      const r = await SH.job('remover', 'quarantine_restore', [session.id, item ? [item.idx] : null], { sound: 'task', onProgress: m => { if (onProgress) onProgress(m); } });
-      if (r && r.failed) SH.toast(PL(r.failed, 'Could not restore {n} item: {error}', 'Could not restore {n} items: {error}', { error: (r.errors || [])[0] || '' }), { ms: 6000, kind: 'error' });
-      if (r && r.needs_reboot) SH.toast(T('Some services or rules are fully restored after a restart.'), { ms: 5000, kind: 'warning' });
-      SH.logActivity(item ? T('Restored an item from the quarantine') : T('{name}: put back in place', { name: session.prog }), { ic: 'restore', go: 'remover', tab: 'quarantine' });
+      r = await SH.job('remover', 'quarantine_restore', [session.id, item ? [item.idx] : null], { sound: 'task', onProgress: m => { if (onProgress) onProgress(m); } }) || {};
+      if (r.failed) SH.toast(PL(r.failed, 'Could not restore {n} item: {error}', 'Could not restore {n} items: {error}', { error: (r.errors || [])[0] || '' }), { ms: 6000, kind: 'error' });
+      if (r.needs_reboot) SH.toast(T('Some services or rules are fully restored after a restart.'), { ms: 5000, kind: 'warning' });
+      if (r.ok) SH.logActivity(item ? T('Restored an item from the quarantine') : T('{name}: put back in place', { name: session.prog }), { ic: 'restore', go: 'remover', tab: 'quarantine' });
       ensureReal(true).then(refresh).catch(() => {});
+      if (!r.ok) return r;          // nothing came back: the session stays as it is
+      if (r.failed) return r;       // some came back: the list is read again from the engine (the refresh above)
     } else await wait(350);
     if (item) { session.items = session.items.filter(x => x !== item); history.unshift({ type: 'restore', title: T('Restored: {name}', { name: item.path.split('\\').pop() }), sub: T('From {name}', { name: session.prog }), date: new Date(TODAY) }); }
     else { history.unshift({ type: 'restore', title: T('{name}: everything restored', { name: session.prog }), sub: PL(session.items.length, '{n} item put back in place', '{n} items put back in place'), date: new Date(TODAY) }); session.items = []; if (session.progs) session.progs.forEach(p => PROGRAMS.push(p)); }
     if (!session.items.length) sessions.splice(sessions.indexOf(session), 1);
+    return r;
   },
 };
 
@@ -968,11 +974,14 @@ function renderQuarantine(el) {
       SH.sound('undo');  /* putting it back from the quarantine */
       const html = a.innerHTML; busyBtn(a, T('Restoring…'));
       $$('[data-a]', qs).forEach(x => { if (x !== a) x.disabled = true; });   // one restore per uninstall at a time
-      let ok = false;
+      let ok = false, r = null;
       try {
-        if (a.dataset.a === 'all') await API.restore(s, null, onProg(a));
-        else { const row = a.closest('.qit'); await API.restore(s, s.items.find(l => l.id === row.dataset.l), onProg(a)); }
-        ok = true;
+        if (a.dataset.a === 'all') r = await API.restore(s, null, onProg(a));
+        else { const row = a.closest('.qit'); r = await API.restore(s, s.items.find(l => l.id === row.dataset.l), onProg(a)); }
+        /* the engine's answer: nothing put back (it said why) leaves the row as it was; a part of it, the list is
+           read again from the engine and shows what stayed */
+        ok = !r || r.ok > 0;
+        if (ok && r && r.failed) return;
       } catch (err) { SH.toast(jobErr(err), { ms: 6000, kind: 'error' }); }
       finally { if (a.isConnected && !ok) { a.disabled = false; a.classList.remove('rv-busy'); a.innerHTML = html; a.title = ''; } $$('[data-a]', qs).forEach(x => { if (x !== a) x.disabled = false; }); }
       if (!ok) return;
@@ -1011,7 +1020,10 @@ async function loadRealSessions() {
   sessions.splice(0, sessions.length, ...list.map(s => {
     const name = s.program || T('Unnamed');
     return { id: s.id, prog: name, pub: s.publisher || '', h: hueOf(name), ini: iniOf(name), date: s.created ? new Date(s.created * 1000) : null,
-      mode: s.mode === 'quarantine' ? 'quarantine' : 'delete', restorable: s.restorable, pending: s.pendingRestart || 0,
+      mode: s.mode === 'quarantine' ? 'quarantine' : 'delete', restorable: s.restorable,
+      /* still waiting for the restart that moves its files in (waitingRestart is read from the disk each time);
+         pendingRestart only counts the items that once needed one, and stays after the restart */
+      pending: s.waitingRestart ? (s.pendingRestart || 1) : 0,
       items: (s.items || []).filter(i => i.status === 'done').map(i => ({ id: 'q' + i.idx, idx: i.idx, type: typeOf({ kind: i.kind, target: i.target || i.display }), path: i.display, mb: (i.size || 0) / 1048576, restorable: i.restorable !== false })) };
   }).filter(s => s.items.length));
 }
