@@ -138,8 +138,10 @@ html[data-int=min] #v-updater .btn.u-busy svg{animation-duration:2.4s}
 #v-updater .u-qfx .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #v-updater .u-qlink{background:none;border:0;padding:2px 0;font:inherit;font-size:var(--fs-cap);color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-decoration-color:transparent;transition:color calc(167ms*var(--f)),text-decoration-color calc(167ms*var(--f))}
 #v-updater .u-qlink:hover{color:var(--ink);text-decoration-color:currentColor}
-#v-updater .u-qdet{display:flex;flex-direction:column;gap:3px;margin-top:6px;padding:8px 10px;border-radius:var(--r-s);background:var(--raise);color:var(--mute)}
-#v-updater .u-qdet>span:not(.u-qfx){display:grid;grid-template-columns:minmax(80px,auto) minmax(0,1fr);gap:var(--sp-sm)}
+/* one label column for every row (subgrid), so "Занято процессом" or "Code de l'installateur" no longer shifts its value */
+#v-updater .u-qdet{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:var(--sp-sm);row-gap:3px;margin-top:6px;padding:8px 10px;border-radius:var(--r-s);background:var(--raise);color:var(--mute)}
+#v-updater .u-qdet>span{grid-column:1/-1}
+#v-updater .u-qdet>span:not(.u-qfx){display:grid;grid-template-columns:subgrid}
 #v-updater .u-qdet em{font-style:normal;color:var(--faint)}
 #v-updater .u-qdet code{font-size:var(--fs-cap);color:var(--ink);overflow-wrap:anywhere;user-select:text}
 #v-updater .u-qdet .u-qfx{margin-top:2px}

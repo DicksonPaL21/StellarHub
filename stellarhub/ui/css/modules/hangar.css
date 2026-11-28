@@ -231,8 +231,10 @@
 #v-hangar .hg-qfx .btn{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 #v-hangar .hg-qlink{background:none;border:0;padding:2px 0;font:inherit;font-size:var(--fs-sm);color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px;text-decoration-color:transparent;transition:color calc(167ms*var(--f)),text-decoration-color calc(167ms*var(--f))}
 #v-hangar .hg-qlink:hover{color:var(--ink);text-decoration-color:currentColor}
-#v-hangar .hg-qdet{display:flex;flex-direction:column;gap:3px;margin-top:6px;padding:8px 10px;border-radius:var(--r-s);background:var(--raise);color:var(--mute);font-size:var(--fs-cap)}
-#v-hangar .hg-qdet>span:not(.hg-qfx){display:grid;grid-template-columns:minmax(80px,auto) minmax(0,1fr);gap:var(--sp-sm)}
+/* one label column for every row (subgrid), so "Занято процессом" or "Code de l'installateur" no longer shifts its value */
+#v-hangar .hg-qdet{display:grid;grid-template-columns:max-content minmax(0,1fr);column-gap:var(--sp-sm);row-gap:3px;margin-top:6px;padding:8px 10px;border-radius:var(--r-s);background:var(--raise);color:var(--mute);font-size:var(--fs-cap)}
+#v-hangar .hg-qdet>span{grid-column:1/-1}
+#v-hangar .hg-qdet>span:not(.hg-qfx){display:grid;grid-template-columns:subgrid}
 #v-hangar .hg-qdet em{font-style:normal;color:var(--faint)}
 #v-hangar .hg-qdet code{font-size:var(--fs-cap);color:var(--ink);overflow-wrap:anywhere;user-select:text}
 #v-hangar .hg-qdet .hg-qfx{margin-top:2px}
@@ -265,7 +267,8 @@ html[data-int=min] #v-hangar .hg-qrow.st-inst .hg-qbar>span{animation:none}
   transition:stroke calc(300ms*var(--f))}
 #v-hangar .hg-ringc.is-paused .hg-ringv{stroke:var(--warn)}
 #v-hangar .hg-ringt{align-self:center;text-align:center;max-width:130px}
-#v-hangar .hg-ringt .big{font-size:var(--fs-n3)}
+#v-hangar .hg-ringt .big{font-size:var(--fs-n3);white-space:nowrap}  /* "100" and its % on one line */
+#v-hangar .hg-ringt .hg-qnum{max-width:112px;margin-inline:auto}  /* "Завершено: 9 из 9" wraps inside the ring */
 #v-hangar .hg-ringt .big small{font-size:var(--fs-lg)}
 #v-hangar .hg-qnum{display:block;font-size:var(--fs-sm);margin-top:6px;line-height:1.3}
 #v-hangar .hg-qnow{display:block;max-width:100%;margin-top:14px;font-weight:500;font-size:var(--fs-body);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
