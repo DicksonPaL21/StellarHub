@@ -27,10 +27,14 @@ from .startup import refresh_ui_cache  # noqa: F401
 from .winmgr import panel_geometry as _panel_geometry, style_titlebar  # noqa: F401
 
 
-def _drop_test_profile(wait=3.0):
+def _drop_test_profile(wait=3.0, retry_for=6.0):
     """An isolated test copy (STELLARHUB_ISOLATED=1) gets a WebView2 profile of its own in %TEMP%
     (stellarhub_isolated_<pid>, config.WEB_DIR); it is removed when that copy quits, once its WebView2 processes are
-    gone, so test runs do not pile them up in the temp folder (hundreds were left, slowing every cleanup scan)."""
+    gone, so test runs do not pile them up in the temp folder (hundreds were left, slowing every cleanup scan).
+    WebView2's helpers are only found while its browser process lives (they are its children, not this process's),
+    and on a busy PC some still held a file or two when the folder was removed: 6 runs in 14 left a skeleton of
+    folders behind. The removal is retried (bounded) until the folder is gone; main() then ends the process with
+    _leave() (see there)."""
     import shutil
     try:
         import psutil
@@ -39,7 +43,12 @@ def _drop_test_profile(wait=3.0):
     except Exception:
         pass
     if os.path.basename(WEB_DIR).startswith("stellarhub_isolated_"):  # never anything but that folder
-        shutil.rmtree(WEB_DIR, ignore_errors=True)
+        end = time.monotonic() + retry_for
+        while True:
+            shutil.rmtree(WEB_DIR, ignore_errors=True)
+            if not os.path.exists(WEB_DIR) or time.monotonic() > end:
+                break
+            time.sleep(0.2)
 
 
 def _leave():
@@ -161,6 +170,9 @@ def main():
             pass
     if ISOLATED:
         _drop_test_profile()
+        # ended without the DLLs' exit routines: with os._exit (ExitProcess) WebView2's own made its EBWebView folder
+        # again in the folder just removed, and 5 runs in 6 left an empty stellarhub_isolated_<pid>\EBWebView behind
+        _leave()
     # The window is gone and settings are saved as they change. Background scans still running in thread pools
     # (winget, PowerShell...) would keep the process alive until they finish, so end it now.
     try:

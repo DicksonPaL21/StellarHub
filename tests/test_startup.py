@@ -237,6 +237,49 @@ class EarlyExit(unittest.TestCase):
         exit_.assert_called_once_with(0)  # (only reached if TerminateProcess could not end it)
 
 
+class TestProfile(unittest.TestCase):
+    def test_the_isolated_profile_removal_is_retried_until_it_is_gone(self):
+        """WebView2's helpers that outlive its browser process still held a file or two when the folder was removed
+        (6 runs in 14 left a skeleton of folders in %TEMP%): the removal is tried again until the folder is gone."""
+        import shutil
+        from stellarhub import app
+        web = os.path.join(tempfile.mkdtemp(), "stellarhub_isolated_424242")
+        os.makedirs(os.path.join(web, "EBWebView", "Default"))
+        real, calls = shutil.rmtree, []
+
+        def held_twice(path, ignore_errors=False):
+            calls.append(path)
+            if len(calls) <= 2:  # still held: removes nothing
+                return
+            real(path, ignore_errors=ignore_errors)
+        with mock.patch.object(app, "WEB_DIR", web), mock.patch.object(shutil, "rmtree", side_effect=held_twice), \
+                mock.patch("psutil.wait_procs"):
+            app._drop_test_profile(wait=0, retry_for=5)
+        self.assertEqual(len(calls), 3)
+        self.assertFalse(os.path.exists(web))
+
+    def test_never_anything_but_that_folder(self):
+        import shutil
+        from stellarhub import app
+        with mock.patch.object(app, "WEB_DIR", os.path.join(tempfile.gettempdir(), "webview")), \
+                mock.patch.object(shutil, "rmtree") as rm, mock.patch("psutil.wait_procs"):
+            app._drop_test_profile(wait=0, retry_for=0)
+        rm.assert_not_called()
+
+
+class SourceLauncher(unittest.TestCase):
+    def test_run_py_imports_multiprocessing_only_for_the_exe(self):
+        """freeze_support() only does something in the installed exe; importing multiprocessing for it cost every
+        source start 40-70 ms before anything else began."""
+        import ast
+        with open(os.path.join(instance.config.base_dir(), "run.py"), encoding="utf-8") as fh:
+            tree = ast.parse(fh.read())
+        top = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
+        self.assertNotIn("multiprocessing", [a.name for n in top for a in getattr(n, "names", [])])
+        guarded = [n for n in tree.body if isinstance(n, ast.If) and "frozen" in ast.unparse(n.test)]
+        self.assertTrue(guarded and "freeze_support" in ast.unparse(guarded[0]))
+
+
 class Jobs(unittest.TestCase):
     def test_finished_jobs_need_no_timer_thread(self):
         from stellarhub.engine import jobs
