@@ -147,6 +147,7 @@ def run(cmd, on_line=None, timeout=None, cwd=None, encoding=None, job=None, rais
     threading.Thread(target=reader, daemon=True).start()
     out = []
     enc = encoding or "utf-8"
+    wide = {}   # set once a line came in UTF-16: the following ones are too, even those with few zero bytes (CJK)
     t0 = time.monotonic()
     ended = None
     timed_out = False
@@ -166,7 +167,7 @@ def run(cmd, on_line=None, timeout=None, cwd=None, encoding=None, job=None, rais
         if raw is None:
             break
         if raw:
-            line = _decode(raw, enc)
+            line = _decode(raw, enc, wide)
             out.append(line)
             if on_line:
                 on_line(line.rstrip("\r\n"))
@@ -185,15 +186,24 @@ def run(cmd, on_line=None, timeout=None, cwd=None, encoding=None, job=None, rais
         except queue.Empty:
             break
         if raw:
-            out.append(_decode(raw, enc))
+            out.append(_decode(raw, enc, wide))
     if timed_out and raise_on_timeout:
         raise subprocess.TimeoutExpired(cmd, timeout)
     return p.returncode, "".join(out)
 
 
-def _decode(raw, enc):
-    # sfc/dism/chkdsk write UTF-16 or the OEM code page depending on the version
-    if raw.count(b"\x00") > len(raw) // 3:
+def _decode(raw, enc, wide=None):
+    """Text of a console program's output (a whole output, or one line of it with `wide`, a dict run() keeps per
+    program). sfc/dism/chkdsk write UTF-16 or the OEM code page depending on the version."""
+    if (wide is not None and wide.get("on")) or raw.count(b"\x00") > len(raw) // 3:
+        if wide is not None:
+            wide["on"] = True
+        # read line by line on b"\n", UTF-16 text splits after the "\n" byte: its 0 starts the next line. Without
+        # putting it back every line after the first came out as CJK-looking garbage ("䐀攀戀攀...")
+        if raw[:1] == b"\x00":
+            raw = raw[1:]
+        if len(raw) % 2:
+            raw += b"\x00"
         return raw.decode("utf-16-le", "replace").replace("\x00", "")
     try:
         return raw.decode(enc)

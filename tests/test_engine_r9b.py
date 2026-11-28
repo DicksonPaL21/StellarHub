@@ -177,6 +177,24 @@ class MonitorHealthTests(unittest.TestCase):
             self.assertEqual(monitor.health()["classes"], whole["classes"])
 
 
+class ConsoleDecodeTests(unittest.TestCase):
+    def test_utf16_lines_read_one_by_one_stay_aligned(self):
+        from stellarhub.engine import ps
+        text = "\r\r\nDebe ser administrador con una sesión\r\r\nutilidad sfc.\r\r\nПроверка 100%\r\n"
+        raw = text.encode("utf-16-le")
+        lines, start = [], 0
+        while start < len(raw):   # what run()'s reader does: readline() on b"\n"
+            end = raw.find(b"\n", start)
+            end = len(raw) if end < 0 else end + 1
+            lines.append(raw[start:end])
+            start = end
+        wide = {}
+        self.assertEqual("".join(ps._decode(x, "utf-8", wide) for x in lines), text)
+        self.assertTrue(wide["on"])
+        self.assertEqual(ps._decode(raw, "utf-8"), text)                 # a whole output, as before
+        self.assertEqual(ps._decode("plain ñ\r\n".encode("utf-8"), "utf-8"), "plain ñ\r\n")
+
+
 class DgpuPowerStateTests(unittest.TestCase):
     def test_the_state_of_a_card_named_differently_by_device_manager(self):
         from stellarhub.engine import telemetry as t
