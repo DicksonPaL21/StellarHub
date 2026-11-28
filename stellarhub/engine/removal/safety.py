@@ -155,9 +155,15 @@ def forbidden_exceptions():
 
 
 def personal_roots():
+    """Folders whose files are the user's (a leftover inside one is never preselected): the known folders and, when
+    OneDrive backup or a move to another drive points them elsewhere, the profile's own ones too (the old folder often
+    still holds files). The Desktop is judged in Context._check_norm (only its folders are personal)."""
     k = paths.known_folders()
-    return _norm_set(k.get(n) for n in ("Documents", "Pictures", "Music", "Videos", "Downloads",
-                                        "OneDrive", "SavedGames"))
+    prof = k.get("Profile")
+    return _norm_set([*(k.get(n) for n in ("Documents", "Pictures", "Music", "Videos", "Downloads", "OneDrive",
+                                            "SavedGames")),
+                      *(_j(prof, n) for n in ("Documents", "Pictures", "Music", "Videos", "Downloads", "OneDrive",
+                                              "Saved Games"))])
 
 
 def read_shared_dlls():

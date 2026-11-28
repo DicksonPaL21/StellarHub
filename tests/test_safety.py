@@ -149,3 +149,32 @@ class OtherDrives(unittest.TestCase):
             self.assertIn(norm_path(p), pe, p)
         for p in (r"D:\$Recycle.Bin", r"E:\System Volume Information", r"D:\WindowsApps"):
             self.assertIn(norm_path(p), ft, p)
+
+
+class MovedProfileFolders(unittest.TestCase):
+    """OneDrive backup (or a move to another drive) points Documents and the rest elsewhere; the profile's own folders,
+    which often still hold files, stay protected and their files count as the user's (never preselected)."""
+
+    def test_the_original_folders_stay_protected_and_personal(self):
+        import shutil
+        import tempfile
+        from unittest import mock
+        from stellarhub.engine.removal.paths import norm_path
+        tmp = tempfile.mkdtemp(prefix="sh_moved_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        prof, od = os.path.join(tmp, "bob"), os.path.join(tmp, "bob", "OneDrive")
+        kf = dict(paths.known_folders())
+        kf.update(Profile=prof, Documents=os.path.join(od, "Documents"), Pictures=os.path.join(od, "Pictures"),
+                  Desktop=os.path.join(od, "Desktop"), OneDrive=od)
+        with mock.patch.object(paths, "known_folders", return_value=kf):
+            pe, pr = safety.protected_exact(), safety.personal_roots()
+            c = ctx()
+            old_docs = os.path.join(prof, "Documents")
+            self.assertIsNotNone(c.check_path(old_docs)[0])
+            self.assertEqual(c.check_path(os.path.join(old_docs, "SomeApp", "notes.txt")), (None, True))
+        for n in ("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Saved Games"):
+            self.assertIn(norm_path(os.path.join(prof, n)), pe, n)
+        for n in ("Documents", "Pictures", "Music", "Videos", "Downloads", "Saved Games"):
+            self.assertIn(norm_path(os.path.join(prof, n)), pr, n)
+        self.assertIn(norm_path(os.path.join(od, "Documents")), pr)
+        self.assertNotIn(norm_path(os.path.join(prof, "Desktop")), pr)  # a shortcut left on the Desktop is no one's file
