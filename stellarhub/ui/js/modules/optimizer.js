@@ -986,6 +986,7 @@ function renderStartup(el) {
     const rv = reviewStartup(); if ($('#stHint', el)) $('#stHint', el).textContent = rv.length ? t('{name} ({n}) is the heaviest at startup.', { name: rv[0].name, n: rv[0].count || 1 }) : bootSaved() > .1 ? t('About {s} s less than before.', { s: fmt1(bootSaved()) }) : t('Nothing is weighing it down much.');
   };
   draw(true); upd(); startupIcons(list);
+  const flipping = new Set();
   list.addEventListener('click', e => {
     const row = e.target.closest('.st-it'); if (!row) return; const s = DB.startup.find(x => x.id === row.dataset.id);
     if (e.target.closest('.st-loc')) { if (REAL) eng('open_location', s.target).then(ok => { if (!ok) SH.toast(t('That location no longer exists.')); }).catch(() => {}); else SH.toast(t('Opening the location works inside the app.')); return; }
@@ -993,8 +994,12 @@ function renderStartup(el) {
     if (!tg) { if (e.target.closest('.st-r')) { row.classList.toggle('open'); open.has(s.id) ? open.delete(s.id) : open.add(s.id); } return; }
     if ((s.origin === 'service' || s.hklm || s.path.startsWith('HKLM')) && !state.admin && !SH.requireAdmin(t('to change what starts for all users.'), { resume: { action: 'optimizer.startup', args: { id: s.id, on: !s.on } } })) return;
     if (s.locked) { SH.toast(t("A Windows policy controls this app; it can't be changed from here."), { kind: 'unavailable' }); return; }
+    /* one change per app at a time: a second click while Windows is still answering would send the same change
+       again (s.on only flips when it answers) and say it twice */
     const flip = async want => {
-      if (REAL) { try { await eng('startup_set', s.ids || [s.id], want); } catch (err) { SH.toast(`${s.name}: ${err.message}`, { kind: 'error' }); return false; } }
+      if (flipping.has(s.id)) return false; flipping.add(s.id);
+      try { if (REAL) { try { await eng('startup_set', s.ids || [s.id], want); } catch (err) { SH.toast(`${s.name}: ${err.message}`, { kind: 'error' }); return false; } } }
+      finally { flipping.delete(s.id); }
       s.on = want; draw(false); upd(); refresh('overview'); return true;
     };
     flip(!s.on).then(ok => {

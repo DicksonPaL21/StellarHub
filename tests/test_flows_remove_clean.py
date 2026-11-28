@@ -184,6 +184,14 @@ class OptimizerUndo(Node):
                               r"say\(t\('Checking again…'\)\); await rescan\(\);\s*"
                               r"if \(part\) throw new Error\(t\('It did not work: \{msg\}', \{ msg: t\('Windows did not accept some of them\.'\) \}\)\);")
 
+    def test_a_startup_switch_sends_one_change_at_a_time(self):
+        # two clicks before Windows answered sent startup_set twice (s.on only flips when it answers)
+        src = js_function(read("js", "modules", "optimizer.js"), "renderStartup")
+        self.assertIn("const flipping = new Set();", src)
+        self.assertRegex(src, r"const flip = async want => \{\s*if \(flipping\.has\(s\.id\)\) return false; flipping\.add\(s\.id\);\s*"
+                              r"try \{ if \(REAL\) \{ try \{ await eng\('startup_set', s\.ids \|\| \[s\.id\], want\); \}.*?\}\s*"
+                              r"finally \{ flipping\.delete\(s\.id\); \}")
+
     def test_windows_defaults_with_nothing_changed(self):
         out = self.services(r"""
           $('#svReset', el).click(); await tick(20);
