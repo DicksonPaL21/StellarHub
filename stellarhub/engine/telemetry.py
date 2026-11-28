@@ -14,6 +14,7 @@ Sources (all read-only, no extra processes in the hot path):
   ~190 ms of CPU for the equivalent WMI query).
 - the Wi-Fi API (wlanapi.dll, engine/wlan.py) for the Wi-Fi signal and a short TCP connection for latency.
 
+CPU package power: Windows' "Energy Meter" counters (RAPL, from the processor power driver) where it has them.
 CPU package temperature: Windows only exposes ACPI thermal zones. Many laptops report a fixed placeholder there
 (27.8 °C), so implausible values are discarded. Real CPU sensors need a kernel driver such as WinRing0, which
 Microsoft Defender now flags as a vulnerable driver (CVE-2020-14979); StellarHub deliberately does not ship one.
@@ -135,6 +136,16 @@ class _REGINFO(ctypes.Structure):
                 ("DacType", wintypes.WCHAR * 260), ("ChipType", wintypes.WCHAR * 260)]
 
 
+class _SEGSIZE(ctypes.Structure):  # D3DKMT_SEGMENTSIZEINFO (KMTQAITYPE_GETSEGMENTSIZE = 3): what DXGI calls dedicated memory
+    _fields_ = [("DedicatedVideoMemorySize", ctypes.c_ulonglong), ("DedicatedSystemMemorySize", ctypes.c_ulonglong),
+                ("SharedSystemMemorySize", ctypes.c_ulonglong)]
+
+
+# luid key -> dedicated video memory in bytes, filled by _adapters(): the total for every card (AMD, Intel Arc...), not
+# only NVIDIA through NVML; read from the kernel's adapter info, so it does not wake a sleeping GPU either
+VRAM = {}
+
+
 _RE_LUID = re.compile(r"luid_0x([0-9a-f]+)_0x([0-9a-f]+)(?:_phys_\d+_eng_(\d+))?", re.I)
 
 
@@ -159,7 +170,12 @@ def _adapters():
             ri = _REGINFO()
             q = _QUERY(a.hAdapter, 8, ctypes.cast(ctypes.byref(ri), ctypes.c_void_p), ctypes.sizeof(ri))  # ADAPTERREGISTRYINFO
             name = ri.AdapterString if gdi.D3DKMTQueryAdapterInfo(ctypes.byref(q)) == 0 else ""
-            out.append((f"{a.AdapterLuid.High & 0xFFFFFFFF:08x}{a.AdapterLuid.Low:08x}", name))
+            key = f"{a.AdapterLuid.High & 0xFFFFFFFF:08x}{a.AdapterLuid.Low:08x}"
+            seg = _SEGSIZE()
+            q = _QUERY(a.hAdapter, 3, ctypes.cast(ctypes.byref(seg), ctypes.c_void_p), ctypes.sizeof(seg))
+            if gdi.D3DKMTQueryAdapterInfo(ctypes.byref(q)) == 0 and seg.DedicatedVideoMemorySize:
+                VRAM[key] = seg.DedicatedVideoMemorySize
+            out.append((key, name))
             gdi.D3DKMTCloseAdapter(ctypes.byref(wintypes.UINT(a.hAdapter)))
         return out
     except Exception:
@@ -187,6 +203,14 @@ def gpu_kind(name):
             return "discrete"
         return "integrated"
     return "discrete"
+
+
+def adapter_vram(name):
+    """Dedicated video memory of the adapter called `name`, in whole GB (what Task Manager shows), or None."""
+    for key, n in _adapters():
+        if n and n.strip().lower() == (name or "").strip().lower() and VRAM.get(key):
+            return round(VRAM[key] / GB)
+    return None
 
 
 def gpu_rank(name):
@@ -432,6 +456,7 @@ class Sampler:
             "eng": r"\GPU Engine(*)\Utilization Percentage",
             "ded": r"\GPU Adapter Memory(*)\Dedicated Usage",
             "tz": r"\Thermal Zone Information(*)\High Precision Temperature",
+            "rapl": r"\Energy Meter(*)\Power",
             "rx": r"\Network Interface(*)\Bytes Received/sec",
             "tx": r"\Network Interface(*)\Bytes Sent/sec",
         })
@@ -441,6 +466,7 @@ class Sampler:
         self._adapters_at = 0
         self._nv = _Nvml()
         self._nv_last = {}
+        self._amd = None            # engine/adl.py session, opened the first time an AMD GPU is read
         self._dgpu_quiet_since = None
         self._pstate = {}
         self._pstate_at = 0
@@ -462,7 +488,28 @@ class Sampler:
         self._stop.set()
         self._wake.set()
         self._wake_slow.set()
+        self._release_gpu()
+
+    def _release_gpu(self):
+        """Let go of the dedicated GPU's driver sessions (NVML, ADL) so it can power down."""
         self._nv.shutdown()
+        if getattr(self, "_amd", None) is not None:
+            self._amd.close()
+
+    def _amd_read(self, name):
+        """AMD sensors (engine/adl.py) for the adapter called `name`, or None."""
+        if getattr(self, "_amd", None) is None:
+            from .adl import Adl
+            self._amd = Adl()
+        if self._amd.missing:
+            return None
+        return self._amd.read(name)
+
+    def _amd_safe(self, name):
+        try:
+            return self._amd_read(name)
+        except Exception:  # noqa: BLE001  same rule as NVML: a failing driver call costs only its own values
+            return None
 
     def set_rate(self, seconds):
         self.rate = max(0.25, min(5.0, float(seconds)))
@@ -473,7 +520,7 @@ class Sampler:
             self._wake.set()
             self._wake_slow.set()
         if not (active and gpu):
-            self._nv.shutdown()  # release the GPU so it can power down
+            self._release_gpu()  # release the GPU so it can power down
 
     # ---------- main loop ----------
     def _loop(self):
@@ -527,7 +574,7 @@ class Sampler:
         g = self._gpu(on_battery=bool(bat and not bat.power_plugged))
         out = {
             "cpu": round(cpu, 1), "threads": [round(x / 100, 3) for x in per], "cpuFreq": round(freq, 2) if freq else None,
-            **self._cpu_temp(),
+            **self._cpu_temp(), "cpuPower": self._cpu_power(),
             "ram": round((vm.total - vm.available) / GB, 2), "ramTotal": round(vm.total / GB, 1),
             "ramCache": round(pi.SystemCache * page / GB, 2) if pi else None,
             "ramCommit": round(pi.CommitTotal * page / GB, 2) if pi else None,
@@ -575,9 +622,15 @@ class Sampler:
         out = {"igpu": round(util[igpu], 1) if igpu in util else None}
         if dgpu is None:  # no dedicated GPU: the integrated one is "the GPU"
             out.update(gpu=out["igpu"], state="integrated" if igpu else None)
+            iname = names.get(igpu, "")
+            if igpu and self.gpu_wanted and ("amd" in iname.lower() or "radeon" in iname.lower()):
+                a = self._amd_safe(iname)  # an APU's graphics are always awake: its sensors cost nothing
+                if a:
+                    out.update(temp=a["temp"], power=a["power"], clock=a["clock"])
             return out
         out["gpu"] = round(util.get(dgpu, 0.0), 1) if util else None
         out["vram"] = round(ded[dgpu] / GB, 2) if dgpu in ded else None
+        dedicated = round(VRAM[dgpu] / GB) if VRAM.get(dgpu) else None
         # power state of the dedicated GPU (cheap; refreshed every 2 s)
         if now - self._pstate_at > 2:
             self._pstate = _display_power_states()
@@ -585,9 +638,9 @@ class Sampler:
         dname = names.get(dgpu, "")
         dstate = next((s for n, s in self._pstate.items() if n == dname), None)
         if dstate is not None and dstate > 1:
-            self._nv.shutdown()
+            self._release_gpu()
             out["state"] = "asleep"  # D3: powered down, nothing to read without waking it
-            out["vramTotal"] = self._nv_last.get("vramTotal")
+            out["vramTotal"] = self._nv_last.get("vramTotal") or dedicated
             return out
         busy = (out["gpu"] or 0) >= 1
         if busy:
@@ -597,21 +650,26 @@ class Sampler:
         quiet_for = 0 if busy else now - (self._dgpu_quiet_since or now)
         if not self.gpu_wanted or (on_battery and quiet_for > 15):
             # on battery an idle dGPU must be left alone or it never reaches D3cold
-            self._nv.shutdown()
+            self._release_gpu()
             out["state"] = "idle"
-            out["vramTotal"] = self._nv_last.get("vramTotal")
+            out["vramTotal"] = self._nv_last.get("vramTotal") or dedicated
             return out
         try:
             nv = self._nv.read() if "nvidia" in dname.lower() else None
         except Exception:  # noqa: BLE001  a driver that fails a call must not take every other reading with it
             nv = None
+        out["vramTotal"] = dedicated
         if nv:
             self._nv_last = nv
-            out.update(temp=nv["temp"], power=nv["power"], clock=nv["clock"], fan=nv["fan"], vramTotal=nv["vramTotal"])
+            out.update(temp=nv["temp"], power=nv["power"], clock=nv["clock"], fan=nv["fan"], vramTotal=nv["vramTotal"] or dedicated)
             if out["gpu"] is None:
                 out["gpu"] = nv["gpu"]
             if out["vram"] is None:
                 out["vram"] = nv["vramUsed"]
+        elif "amd" in dname.lower() or "radeon" in dname.lower():
+            a = self._amd_safe(dname)  # AMD's own driver library (ADL): temperature, power, clock, fan
+            if a:
+                out.update(temp=a["temp"], power=a["power"], clock=a["clock"], fan=a["fanPct"])
         out["state"] = "active"
         return out
 
@@ -657,6 +715,13 @@ class Sampler:
         except Exception:
             t, src = None, None
         return {"cpuTemp": t, "cpuTempSrc": src}
+
+    def _cpu_power(self):
+        """Processor package power in W from Windows' own energy meter (PDH "Energy Meter", the RAPL counters the
+        processor power driver publishes: RAPL_Package0_PKG in mW), or None where Windows has none."""
+        mw = [v for inst, v in self._pdh.array("rapl") if (inst or "").upper().endswith("_PKG")]
+        w = sum(mw) / 1000 if mw else None
+        return round(w, 1) if w is not None and 0.1 < w < 1000 else None
 
     def _acpi_temp(self):
         temps = []

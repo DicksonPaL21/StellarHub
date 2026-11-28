@@ -7,7 +7,7 @@
 (() => {
 const rw = (v, lo, hi, j) => Math.max(lo, Math.min(hi, v + (Math.random() - .5) * j));
 const v = {
-  cpu: 14, cpuTemp: 61, cpuFreq: 3.9, threads: Array.from({ length: 24 }, () => .15),
+  cpu: 14, cpuTemp: 61, cpuFreq: 3.9, cpuPower: 18, threads: Array.from({ length: 24 }, () => .15),
   gpu: 8, gpuTemp: 52, gpuPower: 30, gpuClock: 1.2, vram: 3.1, vramTotal: 8, igpu: 4,
   ram: 9.4, ramTotal: 15.6, ramCache: 3.2, ramCommit: 14.1, procs: 280,
   diskRead: 40, diskWrite: 12, diskUsed: 592, diskTotal: 953, diskTemp: 41,
@@ -29,7 +29,7 @@ function tick() {
   v.cpu = Math.max(2, Math.min(99, rw(v.cpu * .85 + 12 * .15, 3, 96, 14) + b * .6));
   v.gpu = Math.max(0, Math.min(99, rw(v.gpu * .88 + 10 * .12, 1, 98, 12) + b));
   v.gpuTemp = rw(46 + v.gpu * .38, 38, 87, 2); v.gpuPower = rw(14 + v.gpu * 1.1, 6, 115, 4); v.gpuClock = rw(.9 + v.gpu / 100 * 1.6, .3, 2.6, .1);
-  v.cpuFreq = rw(2.6 + v.cpu / 100 * 2.4, 2.2, 5.2, .2); v.cpuTemp = rw(50 + v.cpu * .34, 42, 94, 2);
+  v.cpuFreq = rw(2.6 + v.cpu / 100 * 2.4, 2.2, 5.2, .2); v.cpuTemp = rw(50 + v.cpu * .34, 42, 94, 2); v.cpuPower = rw(9 + v.cpu * .9, 5, 120, 3);
   v.vram = rw(v.vram, 2.4, 6.8, .3); v.ram = rw(v.ram, 8.6, 11.8, .25); v.ramCommit = v.ram + 4.6; v.igpu = rw(v.igpu, 1, 30, 4);
   v.down = Math.max(.2, rw(v.down, .2, 180, Math.random() < .15 ? 90 : 10)); v.up = rw(v.up, .1, 24, 2); v.ping = rw(v.ping, 9, 60, 6);
   v.diskRead = rw(v.diskRead, 0, 900, Math.random() < .12 ? 600 : 40); v.diskWrite = rw(v.diskWrite, 0, 500, Math.random() < .1 ? 300 : 20);

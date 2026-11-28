@@ -351,5 +351,7 @@
   "{t} °C, warning at {max} °C": "{t} °C, alerta a {max} °C",
   "Data written": "Dados gravados",
   "Spare blocks": "Blocos reserva",
-  "Media errors": "Erros de mídia"
+  "Media errors": "Erros de mídia",
+  "whole processor": "processador inteiro",
+  "Windows has no energy meter for this processor, and reading its own power sensor needs a kernel driver, which StellarHub does not install.": "O Windows não tem um medidor de energia para este processador, e ler o próprio sensor de consumo dele exige um driver de kernel, que o StellarHub não instala."
 }

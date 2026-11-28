@@ -8,6 +8,8 @@ give nothing, StellarHub takes the reading from a monitor that is already runnin
 - HWiNFO, with "Shared Memory Support" on (Global\\HWiNFO_SENS_SM2)
 - Core Temp (its shared memory, CoreTempMappingObject)
 - LibreHardwareMonitor or OpenHardwareMonitor (their WMI namespaces)
+- on AMD processors with Radeon graphics, AMD's own display driver library (engine/adl.py), which reports the
+  processor's temperature for its integrated graphics
 
 Everything here is read-only and quick; nothing is installed or started.
 """
@@ -127,6 +129,29 @@ def wmi_monitor():
     return None
 
 
+_amd = {"adl": None, "names": None, "at": -1e9}
+
+
+def amd_apu():
+    """An AMD processor with Radeon graphics (an APU, or a Ryzen 7000/9000 desktop with its graphics in use and AMD's
+    driver installed): AMD's own display library reports the processor's temperature (engine/adl.py, PMLog sensor
+    TEMPERATURE_CPU). Only the integrated adapter is asked, never a dedicated card that may be asleep."""
+    now = time.monotonic()
+    if _amd["names"] is None or now - _amd["at"] > 300:
+        from .telemetry import _adapters, gpu_kind
+        _amd["names"] = [n for _k, n in _adapters() if gpu_kind(n) == "integrated" and ("amd" in n.lower() or "radeon" in n.lower())]
+        _amd["at"] = now
+    if not _amd["names"]:
+        return None
+    if _amd["adl"] is None:
+        from .adl import Adl
+        _amd["adl"] = Adl()
+    if _amd["adl"].missing:
+        return None
+    t = _amd["adl"].cpu_temp(_amd["names"])
+    return round(t) if _ok(t) else None
+
+
 _last = {"at": -1e9, "val": (None, None)}
 
 
@@ -155,5 +180,12 @@ def cpu_temp(max_age=2.0):
             r = None
         if r:
             val = r
+        else:
+            try:
+                t = amd_apu()
+            except Exception:
+                t = None
+            if t is not None:
+                val = (t, "AMD Software")
     _last.update(at=time.monotonic(), val=val)
     return val

@@ -427,13 +427,17 @@ def _clean(s):
 def _gpu_vram(name):
     # AdapterRAM tops out at 4 GB because it is 32-bit: for NVIDIA, NVML is asked instead (in this process; it was a
     # run of nvidia-smi.exe)
-    if "nvidia" in name.lower():
-        try:
-            from .telemetry import nvml_once
-            return (nvml_once() or {}).get("vramTotal")
-        except Exception:
-            return None
-    return None
+    # Any other card (AMD, Intel Arc): the dedicated memory the kernel reports for the adapter (D3DKMT), which does not
+    # wake a sleeping GPU (issue #10: Home showed an AMD card's memory in use but not its total)
+    try:
+        from .telemetry import adapter_vram, nvml_once
+        if "nvidia" in name.lower():
+            v = (nvml_once() or {}).get("vramTotal")
+            if v:
+                return v
+        return adapter_vram(name)
+    except Exception:
+        return None
 
 
 def _programs_count():

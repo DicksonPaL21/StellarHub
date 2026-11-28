@@ -266,6 +266,7 @@ const why = {
   gpuState: { asleep: _t('The dedicated GPU is powered down to save energy. StellarHub does not wake it just to read its sensors: they come back as soon as a program uses it.'),
     idle: _t('On battery and idle: sensor reading is paused so the dedicated GPU can power down. Usage and video memory are still live.') },
   fan: _t('Windows does not report fan speed; the manufacturer\'s firmware or its own app controls it.'),
+  cpuPower: _t('Windows has no energy meter for this processor, and reading its own power sensor needs a kernel driver, which StellarHub does not install.'),
 };
 
 R.overview = (el, t) => {
@@ -312,7 +313,7 @@ R.cpu = (el, t) => {
       <div class="chwrap tall">${cv('cCh')}</div>${axis}</div>
     <div class="pan" data-asm>${head(_t('Status'), _t('live'))}<div class="stats">
       ${stat(_t('Frequency'), 'cF', 'GHz', _t('base {v}', { v: esc(row('cpu', LBL.base) || '–') }))}${stat(_t('Temperature'), 'cT', '°C', '<span id="cTw"></span>')}
-      <div class="st"><span class="sl">${_t('Fan')}</span><b>${fanIc('cFan')}<span id="cFn">–</span><small>rpm</small></b><span class="ss" id="cFnW"></span></div>
+      ${stat(_t('Power draw'), 'cPw', 'W', '<span id="cPwW"></span>')}
       ${stat(_t('Processes'), 'cP', '', '<span id="cPh"></span>')}${stat(_t('Busy threads'), 'cHo', _t('of {n}', { n: sp.threads }), _t('above 50%'))}${stat(_t('Uptime'), 'cUp', '', _t('since the last startup'))}</div></div>
     <div class="pan wide" data-asm>${head(_t('Cores'), sp.p && sp.e ? _t('{p} performance and {e} efficient', { p: sp.p, e: sp.e }) : sp.cores ? _t('{n} cores', { n: sp.cores }) : _t('{n} cores', { n: '–' }))}
       <div class="cores">${sp.p ? `<div class="cg"><span class="cgl">${_tc('Performance')}</span><div class="pc" id="cPc"></div></div>` : ''}${sp.e ? `<div class="cg"><span class="cgl">${sp.p ? _tc('Efficient') : _t('Cores')}</span><div class="ec" id="cEc"></div></div>` : ''}</div></div>
@@ -322,12 +323,13 @@ R.cpu = (el, t) => {
   </div>`;
   num(t, S(el, 'cU'), v => v.cpu);
   chart(t, S(el, 'cCh'), { series: [{ key: 'cpu', col: 'accent', fill: true, label: _t('Usage') }, { key: 'cpuTemp', col: 'accent2', dash: [5, 4], w: 1.5, label: _tc('Temp.'), unit: ' °C', opt: true }] });
-  num(t, S(el, 'cF'), v => v.cpuFreq, fmt1); num(t, S(el, 'cT'), v => v.cpuTemp); num(t, S(el, 'cFn'), v => v.fanCpu); fan(t, S(el, 'cFan'), v => v.fanCpu);
+  num(t, S(el, 'cF'), v => v.cpuFreq, fmt1); num(t, S(el, 'cT'), v => v.cpuTemp); num(t, S(el, 'cPw'), v => v.cpuPower, fmt1);
   fn(t, v => {
     S(el, 'cTw').textContent = nil(v.cpuTemp) ? _t('Windows does not report it') : !v.cpuTempSrc || v.cpuTempSrc === 'acpi' ? _t('ACPI thermal zone') : _t('from {app}', { app: v.cpuTempSrc });
     S(el, 'cTw').title = nil(v.cpuTemp) ? why.cpuTemp() : '';
-    S(el, 'cFnW').textContent = nil(v.fanCpu) ? _t('Windows does not report it') : _t('automatic');
-    S(el, 'cFnW').title = why.fan; $('.ltemp', el).hidden = REAL() && nil(v.cpuTemp);
+    /* the whole package, from Windows' energy meter (RAPL); Windows never reports the processor fan (it was always "—") */
+    S(el, 'cPwW').textContent = nil(v.cpuPower) ? _t('Windows does not report it') : _t('whole processor');
+    S(el, 'cPwW').title = nil(v.cpuPower) ? why.cpuPower : ''; $('.ltemp', el).hidden = REAL() && nil(v.cpuTemp);
     S(el, 'cPh').textContent = nil(v.threadsTotal) ? '' : _t('and {n} threads', { n: fmtInt(v.threadsTotal) });
   });
   num(t, S(el, 'cP'), v => REAL() ? v.procs : 287); num(t, S(el, 'cHo'), v => (v.threads || []).filter(x => x > .5).length); num(t, S(el, 'cUp'), v => v.uptime, upt, 400, 40);
