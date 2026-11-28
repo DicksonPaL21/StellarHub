@@ -381,20 +381,36 @@ def gpu_temp(wake=False):
         return None
 
 
+_tz = {"tried": False, "pdh": None}
+
+
 def cpu_temp():
-    if not _admin():
-        return None
+    """The processor's temperature from where Live Monitor reads it: the ACPI thermal zones through their performance
+    counter (no administrator rights needed; a fixed 27.8 °C is many laptops' placeholder, not a reading), else a
+    hardware monitor the user runs (HWiNFO, Core Temp, LibreHardwareMonitor) or AMD's driver. It was WMI's
+    MSAcpi_ThermalZoneTemperature, so the trigger never fired in normal mode, ignored every hardware monitor, and
+    took the 27.8 °C placeholder for a temperature."""
+    if not _tz["tried"]:
+        _tz["tried"] = True
+        try:
+            from .telemetry import _Pdh
+            q = _Pdh({"tz": r"\Thermal Zone Information(*)\High Precision Temperature"})
+            _tz["pdh"] = q if q.ok else None
+        except Exception:
+            _tz["pdh"] = None
+    q = _tz["pdh"]
+    if q is not None:
+        try:
+            q.collect()
+            temps = [c for c in (v / 10 - 273.15 for _n, v in q.array("tz")) if 35 < c < 110]
+            if temps:
+                return float(round(max(temps)))
+        except Exception:
+            pass
     try:
-        import clr  # noqa: F401
-        clr.AddReference("System.Management")
-        from System.Management import ManagementObjectSearcher
-        en = ManagementObjectSearcher(r"root\WMI", "SELECT CurrentTemperature FROM MSAcpi_ThermalZoneTemperature").Get().GetEnumerator()
-        temps = []
-        while en.MoveNext():   # never list()/len(): a denied WMI query would crash the process through pythonnet
-            c = int(en.Current["CurrentTemperature"]) / 10 - 273.15
-            if 25 < c < 110:
-                temps.append(c)
-        return max(temps) if temps else None
+        from . import sensors
+        t = sensors.cpu_temp()[0]
+        return float(t) if t is not None else None
     except Exception:
         return None
 

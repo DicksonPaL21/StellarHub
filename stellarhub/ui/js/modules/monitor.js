@@ -813,7 +813,10 @@ R.health = (el, t) => {
     if (nil(v.uptime)) return; const b = new Date(Date.now() - v.uptime * 1000);
     S(el, 'hBoot').textContent = b.toLocaleString(LOCALE, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
     const at = ts => _t('at {time}', { time: new Date(ts || Date.now()).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' }) });
-    S(el, 'hMcA').textContent = MAXT.cpu == null ? (REAL() ? (SH.state.admin ? _t('not available') : _t('admin mode only')) : '') : at(MAXT.cpuAt);
+    /* the processor's temperature needs no administrator mode (ACPI zone counter or a hardware monitor): "admin mode
+       only" sent the user to administrator mode for a temperature that was still missing there */
+    S(el, 'hMcA').textContent = MAXT.cpu == null ? (REAL() ? _t('not available') : '') : at(MAXT.cpuAt);
+    S(el, 'hMcA').title = MAXT.cpu == null && REAL() ? why.cpuTemp() : '';
     S(el, 'hMgA').textContent = MAXT.gpu == null ? '' : at(MAXT.gpuAt);
   });
   num(t, S(el, 'hMc'), () => MAXT.cpu); num(t, S(el, 'hMg'), () => MAXT.gpu);

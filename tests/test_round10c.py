@@ -16,6 +16,9 @@ DOM of test_ui_dialogs; the engine pieces use stand-ins for everything that woul
   it), and the plan's Undo stops at the first one instead of asking once per change.
 - Live Monitor > Graphics: on a PC with no dedicated GPU the integrated graphics no longer read "This PC has no active
   integrated graphics", and a desktop's no longer "drive the laptop screen".
+- Scheduled Tasks' "High temperature" trigger for the processor read WMI's ACPI class, which needs administrator
+  mode and counts the 27.8 °C placeholder; it now reads what Live Monitor reads. Live Monitor > Health no longer says
+  the processor's peak temperature is "admin mode only".
 - Scheduled Tasks' "empty old quarantine": one session Windows will not let go of (a file in use) no longer fails the
   whole step and leaves the sessions after it untried; the others are removed and counted."""
 import json
@@ -234,6 +237,39 @@ class QuarantineStepTests(unittest.TestCase):
         kind, msg, deleted, _logs = self.step(["a"], {"a"})
         self.assertEqual((kind, deleted), ("bad", []))
         self.assertTrue(msg.startswith("failed: "), msg)
+
+
+class TemperatureTriggerTests(unittest.TestCase):
+    """Scheduled Tasks' "High temperature" trigger reads the processor where Live Monitor does: the ACPI zone's
+    performance counter in normal mode too (no WMI, no administrator rights), its 27.8 °C placeholder discarded, then a
+    hardware monitor the user runs. Stand-ins only."""
+
+    class Q:
+        ok = True
+
+        def __init__(self, kelvin10):
+            self.k = kelvin10
+
+        def collect(self):
+            return True
+
+        def array(self, key):
+            return [("\\_TZ.TZ00", k) for k in self.k]
+
+    def read(self, zones, monitor=(None, None)):
+        from stellarhub.engine import autopilot as A, sensors, telemetry
+        with mock.patch.dict(A._tz, {"tried": False, "pdh": None}), \
+                mock.patch.object(telemetry, "_Pdh", lambda paths: self.Q(zones)), \
+                mock.patch.object(sensors, "cpu_temp", lambda *a, **k: monitor), \
+                mock.patch.object(A, "_admin", lambda: False):
+            return A.cpu_temp()
+
+    def test_the_acpi_zone_counts_in_normal_mode(self):
+        self.assertEqual(self.read([3381.5]), 65.0)               # 338.15 K
+
+    def test_the_placeholder_is_not_a_temperature(self):
+        self.assertIsNone(self.read([3010.0]))                    # 27.85 °C: what many laptops always report
+        self.assertEqual(self.read([3010.0], (71, "HWiNFO")), 71.0)
 
 
 if __name__ == "__main__":
