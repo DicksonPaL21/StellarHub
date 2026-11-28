@@ -1058,7 +1058,7 @@ def _act(job, a, r):
         return "ok", _m("{n} old downloads sent to the Recycle Bin", n=n), size / 1024 ** 3, 0
     if k == "quar":
         age = float(p.get("age") or 14) * 86400
-        n = 0
+        n = kept = 0
         for s in _call("remover", "quarantine_list") or []:
             when = s.get("created")
             try:
@@ -1066,8 +1066,16 @@ def _act(job, a, r):
             except (TypeError, ValueError):
                 continue
             if time.time() - ts >= age:
-                _call("remover", "quarantine_delete", s["id"])
-                n += 1
+                # False: a session still waiting for the restart that moves its files in is kept (not counted)
+                if _call("remover", "quarantine_delete", s["id"]) is False:
+                    kept += 1
+                else:
+                    n += 1
+        waiting = _m("Restart the PC first: some files are still waiting to be moved to the quarantine")
+        if kept and not n:
+            return "ok", waiting, 0, 0
+        if kept:
+            job.log(_en(waiting))
         return "ok", _m("{n} quarantine entry removed", n=n) if n == 1 else _m("{n} quarantine entries removed", n=n), 0, 0
     if k == "dupes":
         st = _storage()          # a private scan: the one the Storage Checker shows is left alone

@@ -401,6 +401,50 @@ class AutopilotRestartTests(unittest.TestCase):
         self.assertEqual(self.runs.count("next"), 1)
 
 
+class AutopilotQuarantineStepTests(unittest.TestCase):
+    """The "empty old quarantine" step counts only the sessions really deleted: one still waiting for the restart
+    that moves its files in is kept (quarantine_delete returns False) and said so. Nothing is deleted: stand-ins."""
+
+    class Job:
+        def __init__(self):
+            self.logs = []
+
+        def log(self, line):
+            self.logs.append(line)
+
+    def step(self, sessions, waiting):
+        from stellarhub.engine import autopilot as A
+        old = "2020-01-01T00:00:00"
+        deleted = []
+
+        def call(mod, fn, *args):
+            if fn == "quarantine_list":
+                return [{"id": sid, "created": old} for sid in sessions] + [{"id": "new", "created": __import__("time").time()}]
+            if fn == "quarantine_delete":
+                if args[0] in waiting:
+                    return False
+                deleted.append(args[0])
+                return True
+        job = self.Job()
+        with mock.patch.object(A, "_call", call):
+            kind, msg, _gb, _upd = A._act(job, {"k": "quar", "p": {"age": 14}}, {})
+        return kind, A._en(msg), deleted, job.logs
+
+    def test_kept_sessions_are_not_counted(self):
+        kind, msg, deleted, logs = self.step(["a", "b", "c"], {"b"})
+        self.assertEqual((kind, msg, deleted), ("ok", "2 quarantine entries removed", ["a", "c"]))
+        self.assertEqual(logs, ["Restart the PC first: some files are still waiting to be moved to the quarantine"])
+
+    def test_only_waiting_sessions(self):
+        kind, msg, deleted, logs = self.step(["b"], {"b"})
+        self.assertEqual((kind, deleted), ("ok", []))
+        self.assertEqual(msg, "Restart the PC first: some files are still waiting to be moved to the quarantine")
+
+    def test_nothing_waiting_reads_as_before(self):
+        _k, msg, deleted, logs = self.step(["a"], set())
+        self.assertEqual((msg, deleted, logs), ("1 quarantine entry removed", ["a"], []))
+
+
 class DgpuPowerStateTests(unittest.TestCase):
     def test_the_state_of_a_card_named_differently_by_device_manager(self):
         from stellarhub.engine import telemetry as t
