@@ -534,5 +534,45 @@ class PipeInNames(unittest.TestCase):
         self.assertEqual(registry.read_value_full(ref)[0], "leftover")
 
 
+class DataReparseFiles(unittest.TestCase):
+    """A file can be a reparse point and still hold its own data: compressed by Windows (CompactOS, compact /exe:
+    tag 0x80000017), deduplicated (0x80000013), a OneDrive file kept on this PC. walk_nolinks reported them as links,
+    so when a leftover folder had to be moved file by file (another drive, a file in use) such a file was removed as
+    a link: its data was gone and not in the quarantine. Only real links (junctions, symbolic links, any folder that
+    is a reparse point) are links now."""
+
+    class Entry:
+        def __init__(self, path, attrs, tag):
+            self.path, self.name = path, os.path.basename(path)
+            self._st = mock.Mock(st_file_attributes=attrs, st_reparse_tag=tag)
+
+        def stat(self, follow_symlinks=True):
+            return self._st
+
+    def test_what_is_a_link(self):
+        root = r"C:\Leftover"
+        listing = {root: [self.Entry(root + r"\wof.exe", 0x400 | 0x20, 0x80000017),
+                          self.Entry(root + r"\dedup.vhdx", 0x400 | 0x20, 0x80000013),
+                          self.Entry(root + r"\plain.txt", 0x20, 0),
+                          self.Entry(root + r"\link.dll", 0x400 | 0x20, 0xA000000C),
+                          self.Entry(root + r"\junction", 0x400 | 0x10, 0xA0000003),
+                          self.Entry(root + r"\cloud", 0x400 | 0x10, 0x9000701A)]}
+
+        class It(list):
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *a):
+                return False
+        with mock.patch.object(paths.os, "scandir", lambda d: It(listing.get(d, []))):
+            (dp, files, dirs, links), = list(paths.walk_nolinks(root))
+        self.assertEqual(sorted(os.path.basename(f) for f in files), ["dedup.vhdx", "plain.txt", "wof.exe"])
+        self.assertEqual(sorted(os.path.basename(f) for f in links), ["cloud", "junction", "link.dll"])
+        for attrs, tag, link in ((0x420, 0x80000017, False), (0x420, 0xA000000C, True), (0x410, 0xA0000003, True),
+                                 (0x410, 0x9000701A, True), (0x20, 0, False), (0x420, 0, True)):
+            with self.subTest(attrs=hex(attrs), tag=hex(tag)),                     mock.patch.object(paths.os, "lstat", return_value=mock.Mock(st_file_attributes=attrs, st_reparse_tag=tag)):
+                self.assertEqual(paths.is_link(r"C:\x"), link)
+
+
 if __name__ == "__main__":
     unittest.main()

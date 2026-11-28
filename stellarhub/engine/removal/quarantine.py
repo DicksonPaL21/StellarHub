@@ -420,7 +420,7 @@ def _do_path(it, rec, sdir, n, mode, result):
     if not os.path.lexists(src):
         rec["status"] = "gone"
         return
-    if paths.is_reparse_point(src):
+    if paths.is_link(src):     # a compressed or deduplicated file is a reparse point too, but holds its own data
         rec["link_target"] = os.readlink(src) if hasattr(os, "readlink") else ""
         (os.rmdir if os.path.isdir(src) else os.remove)(src)  # removes the link, never its contents
         rec["status"] = "done"

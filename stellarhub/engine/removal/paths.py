@@ -314,13 +314,17 @@ def folder_size(path, limit_files=None):
 
 
 _REPARSE, _DIRECTORY = 0x400, 0x10
+_NAME_SURROGATE = 0x20000000      # reparse tags of links (junctions, symbolic links): the data is somewhere else
 
 
 def walk_nolinks(root):
     """Bottom-up walk that NEVER enters a link or junction (os.walk does on Windows).
 
-    Yields (dirpath, files, dirs, links): `links` are reparse points (file or folder) found directly in dirpath;
-    they are reported, never descended into. Delete a link with remove_link(), which never touches its target.
+    Yields (dirpath, files, dirs, links): `links` are reparse points found directly in dirpath: every folder one and
+    the files that are links (symbolic links: the name-surrogate tags); they are reported, never descended into.
+    Delete a link with remove_link(), which never touches its target. A FILE that is a reparse point without being a
+    link holds its own data (compressed by Windows, as CompactOS does; deduplicated; a OneDrive file kept on this PC):
+    it is a file, so it is moved or kept like one, never removed as if it were only a link to something else.
     """
     def visit(d):
         files, dirs, links = [], [], []
@@ -328,10 +332,12 @@ def walk_nolinks(root):
             with os.scandir(d) as it:
                 for e in it:
                     try:
-                        attrs = e.stat(follow_symlinks=False).st_file_attributes
+                        st = e.stat(follow_symlinks=False)
+                        attrs = st.st_file_attributes
                     except OSError:
                         continue
-                    if attrs & _REPARSE:
+                    if attrs & _REPARSE and (attrs & _DIRECTORY or getattr(st, "st_reparse_tag", 0) & _NAME_SURROGATE
+                                             or not getattr(st, "st_reparse_tag", 0)):
                         links.append(e.path)
                     elif attrs & _DIRECTORY:
                         dirs.append(e.path)
@@ -343,6 +349,21 @@ def walk_nolinks(root):
             yield from visit(sub)
         yield d, files, dirs, links
     yield from visit(root)
+
+
+def is_link(path):
+    """True for what walk_nolinks reports as a link: a folder that is a reparse point (junction, mount point, or any
+    other: never entered), or a file that is a symbolic link. A file that is a reparse point holding its own data
+    (Windows' compression, deduplication, a OneDrive file on this PC) is not a link."""
+    try:
+        st = os.lstat(path)
+    except (OSError, ValueError):
+        return False
+    attrs = getattr(st, "st_file_attributes", 0)
+    if not attrs & _REPARSE:
+        return False
+    tag = getattr(st, "st_reparse_tag", 0)
+    return bool(attrs & _DIRECTORY or tag & _NAME_SURROGATE or not tag)
 
 
 def remove_link(path):
