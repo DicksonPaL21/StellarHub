@@ -96,6 +96,27 @@ class Flows(unittest.TestCase):
         self.assertIn("None of your routines is on.", out["allOff"])
         self.assertIn("No routines yet.", out["none"])
 
+    def test_disk_benchmark_never_offers_sample_drives_in_the_app(self):
+        src = read("js", "modules", "benchmark.js")
+        i = src.index("    (async () => {\n      let L = null; if (REAL) { try { L = await SH.engine('benchmark', 'drives');")
+        block = src[i:src.index("    })();", i) + len("    })();")]
+        out = self.run_js(r"""
+          globalThis.Event = class { constructor(t) { this.type = t; } };
+          const run = async (REAL, answer) => {
+            const el = document.body.appendChild(new El('div')); el.innerHTML = '<select data-drive></select>';
+            const sel = $('[data-drive]', el); sel.dispatchEvent = noop; const DK = { size: 1024, drive: null };
+            SH.engine = async () => { if (answer instanceof Error) throw answer; return answer; }; SH.fmtBytes = b => Math.round(b / 1e9) + ' GB';
+            const console = { error: noop };
+            """ + block + r"""
+            await tick(5); return $$('option', sel).map(o => o.getAttribute('value') + '=' + o.textContent);
+          };
+          out({ failed: await run(true, new Error('no')), none: await run(true, null), real: await run(true, [{ letter: 'E:', label: 'Data', free: 2e9, total: 4e9 }]), sample: await run(false) });
+        """)
+        self.assertEqual(out["failed"], ["C:=C:"])           # the system drive, no made-up free space or "D: Games"
+        self.assertEqual(out["none"], ["C:=C:"])
+        self.assertEqual(out["real"], ["E:=E: Data, 2 GB free"])
+        self.assertEqual(len(out["sample"]), 2)
+
     def test_component_sheet_uses_the_interface_language_for_durations(self):
         src = read("js", "component-sheet.js")
         self.assertIn("const upt = s => SH.fmtUptime(s);", src)

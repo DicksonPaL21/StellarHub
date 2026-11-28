@@ -865,9 +865,12 @@ const DISK = {
     const sel = $('[data-drive]', el); sel.addEventListener('change', () => { DK.drive = sel.value; });
     (async () => {
       let L = null; if (REAL) { try { L = await SH.engine('benchmark', 'drives'); } catch (e) { console.error(e); } }
-      DK.drives = L || [{ letter: 'C:', label: 'Windows', free: 361e9, total: 953e9, system: true }, { letter: 'D:', label: 'Games', free: 412e9, total: 1000e9, system: false }];
+      /* the sample drives only outside the app: when the engine could not list them, the real app offered a made-up
+         "D: Games" (the test then failed on a drive that is not there); now the system drive, free space unknown */
+      DK.drives = Array.isArray(L) && L.length ? L : REAL ? [{ letter: 'C:', label: '', free: null, total: null, system: true }]
+        : [{ letter: 'C:', label: 'Windows', free: 361e9, total: 953e9, system: true }, { letter: 'D:', label: 'Games', free: 412e9, total: 1000e9, system: false }];
       DK.drive = DK.drive || (DK.drives[0] || {}).letter || 'C:';
-      sel.innerHTML = DK.drives.map(d => `<option value="${esc(d.letter)}"${d.letter === DK.drive ? ' selected' : ''}>${esc(d.label ? t('{drive} {label}, {free} free', { drive: d.letter, label: d.label, free: SH.fmtBytes(d.free) }) : t('{drive}, {free} free', { drive: d.letter, free: SH.fmtBytes(d.free) }))}</option>`).join('');
+      sel.innerHTML = DK.drives.map(d => `<option value="${esc(d.letter)}"${d.letter === DK.drive ? ' selected' : ''}>${esc(d.free == null ? d.letter : d.label ? t('{drive} {label}, {free} free', { drive: d.letter, label: d.label, free: SH.fmtBytes(d.free) }) : t('{drive}, {free} free', { drive: d.letter, free: SH.fmtBytes(d.free) }))}</option>`).join('');
       sel.dispatchEvent(new Event('change'));
     })();
   },
