@@ -721,13 +721,19 @@ function queueEnded() {
   if (REAL && done.length) setTimeout(() => scanInstalled(true, 'quiet'), 1200);
 }
 function finishedToast() {
-  const c = counts(); if (c.queued || c.run) return;
+  if (counts().queued || counts().run) return;
+  /* this run only: what an earlier run already reported (still listed until Clear the list) is not counted again
+     (a second install of one app said "3 apps installed."); a run where winget found everything already installed
+     says so instead of nothing */
+  const c = { done: 0, skip: 0, fail: 0 };
+  Q.list.forEach(q => { if (q.told || !(q.st in c)) return; c[q.st]++; q.told = true; });
   const act = Q.act; Q.act = null;
-  if (!c.done && !c.fail) { if (act) act.end({ cancelled: true }); return; }
-  const msg = [c.done === 1 ? t('1 app installed.') : t('{n} apps installed.', { n: c.done })];
+  if (!c.done && !c.fail && !c.skip) { if (act) act.end({ cancelled: true }); return; }
+  const msg = [c.done || !c.skip ? (c.done === 1 ? t('1 app installed.') : t('{n} apps installed.', { n: c.done })) : (c.skip === 1 ? t('1 was already installed.') : t('{n} were already installed.', { n: c.skip }))];
   if (c.fail) msg.push(c.fail === 1 ? t('1 failed.') : t('{n} failed.', { n: c.fail }));
   const kind = c.fail ? (c.done ? 'warning' : 'error') : 'success';
-  if (act && act.end({ ok: !!c.done, summary: msg.join(' '), error: c.done ? '' : msg.join(' '), kind })) return;
+  const ok = !!c.done || !c.fail;
+  if (act && act.end({ ok, summary: msg.join(' '), error: ok ? '' : msg.join(' '), kind })) return;
   SH.toast(msg.join(' '), c.fail ? { kind, action: { label: t('Retry'), run: retryFailed }, group: 'hg-done' } : { kind, group: 'hg-done' });
 }
 function counts() {
@@ -738,7 +744,7 @@ function counts() {
 function publishQ() { const c = counts(); if (ctxRef) ctxRef.setBadge('queue', c.queued + c.run); }
 function retryFailed() {
   const f = Q.list.filter(q => q.st === 'fail' || q.st === 'cancel'); if (!f.length) return;
-  f.forEach(q => { q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.info = null; q.det = false; q.interactive = false; q.cancelAfter = false; q.sp.set(0); updQRow(q); });
+  f.forEach(q => { q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.info = null; q.det = false; q.interactive = false; q.cancelAfter = false; q.told = false; q.sp.set(0); updQRow(q); });
   if (ctxRef) ctxRef.setTab('queue');
   finishedSummary(); startQueue(); publishQ();
 }
@@ -776,7 +782,7 @@ function failHTML(q) {
 /* only a failed or cancelled row ("Close and retry" answered after the row was already retried must not queue it again) */
 function retryOne(q, interactive) {
   if (q.st !== 'fail' && q.st !== 'cancel') return;
-  q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.info = null; q.det = false; q.interactive = !!interactive; q.cancelAfter = false; q.sp.set(0); updQRow(q); finishedSummary(); startQueue(); publishQ();
+  q.st = 'queued'; q.p = 0; q.ph = 0; q.msg = null; q.info = null; q.det = false; q.interactive = !!interactive; q.cancelAfter = false; q.told = false; q.sp.set(0); updQRow(q); finishedSummary(); startQueue(); publishQ();
 }
 /* "Close X and retry": only what the installer's log named; the engine checks that again and never closes Windows' or
    security processes */

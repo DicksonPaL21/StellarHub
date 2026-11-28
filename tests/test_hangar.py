@@ -302,5 +302,37 @@ class Translations(unittest.TestCase):
             self.assertEqual(missing, [], lang)
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node.js")
+class QueueToast(unittest.TestCase):
+    """The toast when the queue ends tells about that run only: the list keeps earlier runs until Clear the list, and
+    a second install of one app said "3 apps installed."; a run where winget found it already installed says so."""
+    def test_each_run_reports_only_its_own_installs(self):
+        import subprocess
+        from tests.test_ui_dialogs import js_function
+        with open(os.path.join(UI, "js", "modules", "hangar.js"), encoding="utf-8") as fh:
+            src = fh.read()
+        js = r"""
+          const t = (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m) : s, toasts = [], ends = [];
+          const SH = { toast: m => toasts.push(m) }, retryFailed = () => {};
+          const Q = { list: [], act: null };
+          """ + js_function(src, "finishedToast") + js_function(src, "counts") + r"""
+          const run = (...sts) => { sts.forEach(st => Q.list.push({ st })); Q.act = { end: r => { ends.push(r.ok); return false; } }; finishedToast(); };
+          run('done', 'done'); run('done'); run('skip'); run('fail', 'done');
+          Q.list[0].st = 'queued'; Q.list[0].told = false; run(); Q.list[0].st = 'done'; run();  /* a retry: only it */
+          process.stdout.write(JSON.stringify({ toasts, ends }));
+        """
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        f = os.path.join(d, "t.js")
+        with open(f, "w", encoding="utf-8") as fh:
+            fh.write(js)
+        r = subprocess.run(["node", f], capture_output=True, text=True, encoding="utf-8", timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout)
+        self.assertEqual(out["toasts"], ["2 apps installed.", "1 app installed.", "1 was already installed.",
+                                         "1 app installed. 1 failed.", "1 app installed."])
+        self.assertEqual(out["ends"], [True, True, True, True, True])
+
+
 if __name__ == "__main__":
     unittest.main()
