@@ -352,13 +352,27 @@ def _pins():
     return {r["id"]: r.get("version", "") for r in parse_table(out)}
 
 
+_BAD_ARGS = 0x8A150002  # APPINSTALLER_CLI_ERROR_INVALID_CL_ARGUMENTS: an argument this winget does not know
+
+
+def _upgrade_list(job):
+    """winget upgrade with the pinned packages too: it leaves them out by default, so an app the user kept on its
+    version ("Stay on") vanished from Ignored and pinned at the next check and nothing could unpin it. They stay out
+    of the pending count and Update all (the page and Scheduled Tasks skip pinned items). A winget older than 1.5,
+    which has no --include-pinned, is asked again without it."""
+    r = _winget_ex(["upgrade", "--include-unknown", "--include-pinned"], 240, job)
+    if r and ((r[0] or 0) & 0xFFFFFFFF) == _BAD_ARGS:
+        r = _winget_ex(["upgrade", "--include-unknown"], 240, job)
+    return r
+
+
 def scan_apps(job):
     """Read-only: what winget can update and what is installed outside winget."""
     if not _exe("winget"):
         return {"winget": False}
     job.progress(.05, tr("Asking winget what's new…"))
     pool = ThreadPoolExecutor(4)
-    f_up = pool.submit(_winget_ex, ["upgrade", "--include-unknown"], 240, job)
+    f_up = pool.submit(_upgrade_list, job)
     f_ls = pool.submit(lambda: parse_table(_winget(["list"], timeout=240, job=job) or ""))
     f_pin = pool.submit(_pins)
     f_prog = pool.submit(_programs)

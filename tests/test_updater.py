@@ -1,4 +1,5 @@
 """Program Updater: winget table parsing, return codes and silent uninstall switches. They never run winget."""
+import os
 import unittest
 
 from stellarhub.engine import updater as u
@@ -116,6 +117,31 @@ class Defender(unittest.TestCase):
                      "Passiver Modus", "Not running", "No se está ejecutando", "Non in esecuzione",
                      "Пассивный режим", "Не выполняется", "Отключено", "Остановлено"):
             self.assertFalse(u.defender_running(mode), mode)
+
+
+class PinnedApps(unittest.TestCase):
+    """winget upgrade leaves pinned packages out unless asked: an app kept on its version vanished from Ignored and
+    pinned at the next check and could never be unpinned. Nothing runs: winget is mocked."""
+
+    def test_the_check_lists_pinned_packages(self):
+        from unittest import mock
+        with mock.patch.object(u, "_winget_ex", return_value=(0, "table")) as w:
+            self.assertEqual(u._upgrade_list(None), (0, "table"))
+        self.assertEqual(w.call_count, 1)
+        self.assertIn("--include-pinned", w.call_args[0][0])
+
+    def test_an_old_winget_is_asked_again_without_it(self):
+        from unittest import mock
+        answers = iter([(0x8A150002 - (1 << 32), "Argument not recognized: --include-pinned"), (0, "table")])
+        with mock.patch.object(u, "_winget_ex", side_effect=lambda *a, **k: next(answers)) as w:
+            self.assertEqual(u._upgrade_list(None), (0, "table"))
+        self.assertEqual(w.call_count, 2)
+        self.assertNotIn("--include-pinned", w.call_args[0][0])
+
+    def test_pinned_items_stay_out_of_the_scheduled_updates(self):
+        with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "stellarhub", "engine",
+                               "autopilot.py"), encoding="utf-8") as fh:
+            self.assertIn('if not i.get("pinned")]', fh.read())
 
 
 class WingetBusy(unittest.TestCase):
