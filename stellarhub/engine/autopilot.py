@@ -1058,8 +1058,10 @@ def _act(job, a, r):
         return "ok", _m("{n} old downloads sent to the Recycle Bin", n=n), size / 1024 ** 3, 0
     if k == "quar":
         age = float(p.get("age") or 14) * 86400
-        n = kept = 0
+        n = kept = failed = 0
+        err = ""
         for s in _call("remover", "quarantine_list") or []:
+            job.check()
             when = s.get("created")
             try:
                 ts = float(when) if isinstance(when, (int, float)) else datetime.fromisoformat(str(when)).timestamp()
@@ -1067,16 +1069,30 @@ def _act(job, a, r):
                 continue
             if time.time() - ts >= age:
                 # False: a session still waiting for the restart that moves its files in is kept (not counted)
-                if _call("remover", "quarantine_delete", s["id"]) is False:
+                try:
+                    gone = _call("remover", "quarantine_delete", s["id"])
+                except OSError as ex:
+                    # one session Windows won't let go of right now (a file in use) leaves the others to be removed and
+                    # counted; it used to end the whole step as failed, with the sessions after it never tried
+                    failed += 1
+                    err = err or str(ex)
+                    continue
+                if gone is False:
                     kept += 1
                 else:
                     n += 1
         waiting = _m("Restart the PC first: some files are still waiting to be moved to the quarantine")
+        if failed and not n:
+            return "bad", _m("failed: {error}", error=err), 0, 0
         if kept and not n:
             return "ok", waiting, 0, 0
         if kept:
             job.log(_en(waiting))
-        return "ok", _m("{n} quarantine entry removed", n=n) if n == 1 else _m("{n} quarantine entries removed", n=n), 0, 0
+        done = _m("{n} quarantine entry removed", n=n) if n == 1 else _m("{n} quarantine entries removed", n=n)
+        if failed:
+            job.log(_en(_m("failed: {error}", error=err)))
+            return "skip", done, 0, 0
+        return "ok", done, 0, 0
     if k == "dupes":
         st = _storage()          # a private scan: the one the Storage Checker shows is left alone
         sc = st.scan_private(_Sub(job, "Disk scan"), os.environ.get("SystemDrive", "C:") + "\\")

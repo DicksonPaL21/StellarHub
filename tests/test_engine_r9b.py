@@ -412,6 +412,9 @@ class AutopilotQuarantineStepTests(unittest.TestCase):
         def log(self, line):
             self.logs.append(line)
 
+        def check(self):
+            pass
+
     def step(self, sessions, waiting):
         from stellarhub.engine import autopilot as A
         old = "2020-01-01T00:00:00"
