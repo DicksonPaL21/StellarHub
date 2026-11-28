@@ -142,7 +142,7 @@ def hexcode(code):
 
 # ---------------------------------------------------------------- winget's output
 # "Installer failed with exit code: 1603" in the languages winget prints (it follows the Windows display language)
-_EXIT_WORDS = re.compile(r"exit code|c[oó]digo|code de sortie|codice|exit-code|exitcode|退出代码|終了コード|代码|コード", re.I)
+_EXIT_WORDS = re.compile(r"exit code|c[oó]digo|code de sortie|codice|exit-code|exitcode|退出代码|終了コード|代码|コード|код", re.I)
 _EXIT_NUM = re.compile(r"[:：]\s*(-?\d{1,10}|0x[0-9A-Fa-f]{1,8})\s*\.?\s*$")
 _LOG_PATH = re.compile(r"([A-Za-z]:\\[^\r\n<>\"|?*]*?\.(?:log|txt))\s*\.?\s*$", re.I)
 

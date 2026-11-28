@@ -92,13 +92,15 @@ class Codes(English):
 
 
 class Output(unittest.TestCase):
-    def test_exit_code_and_log_in_english_and_spanish(self):
+    def test_exit_code_and_log_in_english_spanish_and_russian(self):
         p = r"C:\Users\user\AppData\Local\Packages\Microsoft.DesktopAppInstaller_8wekyb3d8bbwe\LocalState\DiagOutputDir\Foxit PDF.log"
         en = w.parse_output("Found Foxit [Foxit.X] Version 1.0\n  ██████  12.0 MB / 12.0 MB\nInstaller failed with exit code: 1603\n"
                             + LOG_LINE.format(p))
         self.assertEqual(en, {"log": p, "icode": 1603})
         es = w.parse_output("El instalador falló con el código de salida: 1603\r\n" + LOG_LINE_ES.format(p) + "\r\n")
         self.assertEqual(es, {"log": p, "icode": 1603})
+        ru = w.parse_output("Сбой установщика с кодом выхода: 1603\r\n" + LOG_LINE.format(p) + "\r\n")
+        self.assertEqual(ru, {"log": p, "icode": 1603})
         self.assertEqual(w.parse_output("Installer failed with exit code: 0x80070005")["icode"], 0x80070005 - (1 << 32))
         self.assertEqual(w.parse_output("Successfully verified installer hash"), {"log": None, "icode": None})
 
@@ -293,7 +295,7 @@ class Translations(unittest.TestCase):
     def test_every_sentence_in_every_language(self):
         ui = os.path.join(ROOT, "stellarhub", "ui", "i18n")
         ph = lambda s: sorted(set(re.findall(r"\{(\w+)\}", s)))
-        for lang in ("es", "pt", "it", "fr", "zh", "ja"):
+        for lang in ("es", "pt", "it", "fr", "zh", "ja", "ru"):
             d = {}
             for f in os.listdir(os.path.join(ui, lang)):
                 if f.endswith(".json"):
