@@ -35,6 +35,27 @@ class SettingsFile(unittest.TestCase):
         with open(self.path, encoding="utf-8") as fh:
             self.assertEqual(json.load(fh), {"language": "es"})
 
+    def test_the_installer_setup_never_replaces_a_file_it_cannot_read(self):
+        """apply_setup read the file with read(), which answers {} for a file the antivirus or a backup holds for a
+        moment: an upgrade then wrote settings.json back with only the installer's few keys, every other setting
+        gone. Now it gives up instead (the file is left as it was), and a damaged file is kept aside first."""
+        self.put(json.dumps({"theme": "light", "language": "fr"}))
+        real_open = open
+
+        def locked(path, *a, **k):
+            if os.path.abspath(str(path)) == os.path.abspath(self.path) and (not a or "r" in a[0]):
+                raise PermissionError(13, "in use")
+            return real_open(path, *a, **k)
+        with mock.patch("builtins.open", side_effect=locked), mock.patch("time.sleep"):
+            self.assertFalse(settings.apply_setup({"language": "es"}))
+        with open(self.path, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh), {"theme": "light", "language": "fr"})
+        self.put('{"theme": "li')  # damaged: set aside as settings.json.bad-<time>, then the installer's keys
+        self.assertTrue(settings.apply_setup({"language": "es"}))
+        with open(self.path, encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh), {"language": "es"})
+        self.assertTrue([f for f in os.listdir(os.path.dirname(self.path)) if ".bad-" in f])
+
     def test_reset_reads_under_the_lock(self):
         """reset() read the file before taking the lock: a change another thread saved between that read and its
         write was lost. Now the read and the write are one step."""

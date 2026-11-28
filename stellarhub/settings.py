@@ -259,9 +259,14 @@ def parse_setup(pairs):
 
 def apply_setup(changes):
     """Writes the installer's choices (it runs as the user who installs, not elevated, so they land in their
-    profile). False when the file could not be written."""
+    profile). False when the file could not be read or written: a settings.json the antivirus or a backup holds for a
+    moment read as empty, and an upgrade then replaced every setting with the installer's few (never overwrite it
+    with less; a damaged one is kept aside by load_strict)."""
     with _lock:
-        data = read()
+        try:
+            data = load_strict()
+        except OSError:
+            return False
         data.update(changes)
         try:
             write_json(config.SETTINGS, data)
