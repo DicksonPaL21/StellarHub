@@ -341,14 +341,15 @@ function renderUpdates(el, ctx) {
     const vtxt = u.present === false ? t('For {device}, which is not connected to this PC', { device: esc(u.device || d.name) })
       : u.isNew ? (u.present === null ? t('No device on this PC matches it, version {ver}', { ver: esc(u.ver) }) : t('New for this PC, version {ver}', { ver: esc(u.ver) }))
       : t('{from} to {to}', { from: esc(d.version), to: esc(u.ver) });
-    /* the one thing to know before ticking it (the restart chip stays under it) */
-    const flag = u.present === false ? [`chip bad`, t('Not connected'), t('Windows Update offers it for a device that was connected to this PC once but is not now. Installing it can replace a driver that works with an old one.')]
+    /* the one thing to know before ticking it (the restart chip stays under it); after an install that failed, why
+       (the install's own step list goes away when it ends, and "See the reason on each row" points here) */
+    const flag = u.err ? ['chip bad', t('Failed'), u.err] : u.present === false ? [`chip bad`, t('Not connected'), t('Windows Update offers it for a device that was connected to this PC once but is not now. Installing it can replace a driver that works with an old one.')]
       : u.older ? ['chip warn', t('Older'), t('This driver is older than the one in use ({date}).', { date: fmtDateS(u.curDate) })]
       : u.classChange ? ['chip warn', t('Another kind'), t('It would replace a driver of another kind ({from}) with this one ({to}), as when a storage controller driver from the manufacturer is swapped for a generic one. Install it only if you know you need it.', { from: u.curCls, to: u.offerCls })]
       : u.optional ? ['chip', t('Optional driver'), t('Windows lists it under Optional updates and does not install it by itself. Install it if a device is not working as it should.')]
       : null;
     return `<div class="du-row du-cols${st.sel.has(u.id) ? ' sel' : ''}" data-u="${u.id}">${CHECK.replace('class="check"', `class="check${st.sel.has(u.id) ? ' on' : ''}"`)}
-      <div class="nm"><span class="ri">${ic(d.icon)}</span><div style="min-width:0"><b title="${esc(u.title || d.name)}">${esc(d.name)}</b><span>${vtxt}</span></div></div>
+      <div class="nm"><span class="ri">${ic(d.icon)}</span><div style="min-width:0"><b title="${esc(u.title || d.name)}">${esc(d.name)}</b><span>${u.err ? esc(u.err) : vtxt}</span></div></div>
       <span class="c">${esc(d.clsName)}<br><span class="faint">${esc(d.provider)}</span></span><span class="c">${fmtDateCol(u.date)}</span><span class="c">${fmt1(u.mb)} MB</span>
       <span class="fl">${flag ? `<span class="${flag[0]}" title="${esc(flag[2])}">${flag[1]}</span>` : ''}${u.reboot ? `<span class="chip warn">${t('Needs a restart')}</span>` : `<span class="chip">${t('No restart')}</span>`}</span></div>`;
   }
@@ -425,6 +426,7 @@ function renderUpdates(el, ctx) {
       (nRisky ? `<b>${n === 1 ? t('This driver is for a device that is not connected, older than the one in use or of another kind.') : nRisky === 1 ? t('{n} of them is for a device that is not connected, older than the driver in use or of another kind.', { n: nRisky }) : t('{n} of them are for devices that are not connected, older than the drivers in use or of another kind.', { n: nRisky })}</b> ` : '')
       + t('A restore point is created first so you can go back.') + (todo.some(u => u.reboot) ? ' ' + t('Some of them will ask to restart the PC when done.') : ''), t('Install'));
     if (!okGo) return;
+    todo.forEach(u => { delete u.err; });
     st.busy = true; syncBar(); sbtn.disabled = true;
     const act = SH.activity.start('drivers', { key: 'install', label: n === 1 ? t('Installing {n} driver', { n }) : t('Installing {n} drivers', { n }), go: { tab: 'updates' } });
     $('#duTitle', el).textContent = n === 1 ? t('Installing {n} driver', { n }) : t('Installing {n} drivers', { n }); $('#duPhase', el).textContent = t('Do not turn off the PC. You can keep using StellarHub.');
@@ -477,7 +479,7 @@ function renderUpdates(el, ctx) {
       });
     };
     const onStep = (id, phase, d = {}) => {
-      if (id === 'search') { if (seen.search !== phase) { seen.search = phase; searchStep(phase, d); } return; }
+      if (id === 'search') { if (seen.search !== phase) { seen.search = phase; searchStep(phase, d); if (phase === 'none') gone(d); } return; }
       const sp = springs.get(id); if (!sp || seen[id] === phase) return; seen[id] = phase;
       if (seen.search === 'search') searchStep('found', d);
       if (id === 'rp') {
@@ -490,8 +492,11 @@ function renderUpdates(el, ctx) {
       if (phase === 'download') { sp.t = .35; setRes(id, `<span class="chip acc">${t('Downloading')}</span>`, 'run'); }
       else if (phase === 'install') { sp.t = .8; setRes(id, `<span class="chip acc">${t('Installing')}</span>`, 'run'); }
       else if (phase === 'done') { sp.t = 1; const rb = d.result && d.result.reboot; setRes(id, rb ? `<span class="chip warn">${t('Done, needs a restart')}</span>` : `<span class="chip ok">${t('Installed')}</span>`, 'ok'); markOk(id); }
-      else if (phase === 'error') { sp.t = 1; setRes(id, `<span class="chip bad">${t('Failed')}</span>`, 'ok'); const s = $(`.du-step[data-s="${id}"] .sub`, list); if (s) s.textContent = (d.result && (d.result.msg || (d.result.hresult ? t('Code 0x{code}', { code: d.result.hresult }) : ''))) || t('Windows Update could not install it.'); }
+      else if (phase === 'error') { sp.t = 1; setRes(id, `<span class="chip bad">${t('Failed')}</span>`, 'ok'); const why = (d.result && (d.result.msg || (d.result.hresult ? t('Code 0x{code}', { code: d.result.hresult }) : ''))) || t('Windows Update could not install it.');
+        const s = $(`.du-step[data-s="${id}"] .sub`, list); if (s) s.textContent = why; const u = todo.find(x => x.id === id); if (u) u.err = why; }
     };
+    /* Windows Update no longer offers them: each row says so once the list comes back */
+    const gone = d => todo.forEach(u => { if (!seen[u.id]) u.err = d.text || t('Those drivers are no longer available'); });
     let out = null, err = null;
     /* the activity: steps finished out of all of them (the restore point is one) */
     const onStepA = (id, phase, d = {}) => { onStep(id, phase, d);

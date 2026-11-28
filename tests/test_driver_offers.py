@@ -185,6 +185,18 @@ class InterfaceTicksOnlyPreselected(unittest.TestCase):
         self.assertNotIn("st.sel = new Set(r.updates.map(u => u.id))", js)
         self.assertEqual(js.count("st.sel = preselected("), 3)  # after a search, a cancelled search and the saved last search
 
+    def test_a_failed_install_keeps_its_reason_on_the_row(self):
+        """The install's step list goes away when it ends (the list of offers comes back) while the summary says "See
+        the reason on each row": the reason is kept on the offer (u.err) and its row shows it, with a Failed chip.
+        Checked end to end in a browser with a fake engine; here the pieces that carry it."""
+        with open(os.path.join(os.path.dirname(__file__), "..", "stellarhub", "ui", "js", "modules", "drivers.js"), encoding="utf-8") as fh:
+            js = fh.read()
+        self.assertIn("const flag = u.err ? ['chip bad', t('Failed'), u.err] :", js)
+        self.assertIn("<span>${u.err ? esc(u.err) : vtxt}</span>", js)
+        self.assertIn("const u = todo.find(x => x.id === id); if (u) u.err = why;", js)
+        self.assertIn("if (phase === 'none') gone(d);", js)  # Windows Update no longer offers them
+        self.assertIn("todo.forEach(u => { delete u.err; });", js)  # a new try starts clean
+
 
 if __name__ == "__main__":
     unittest.main()
