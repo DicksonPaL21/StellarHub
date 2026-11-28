@@ -131,6 +131,7 @@ class MainWindowApi:
     _ask_lock = threading.Lock()   # one "still running, quit anyway?" box at a time
     _quit_lock = threading.Lock()
     _quit_started = False
+    _quit_ok = False
     _declined_at = -1e9
 
     def _confirm_quit(self):
@@ -139,13 +140,17 @@ class MainWindowApi:
         Only one box at a time: more close requests while it is up (the X again, the taskbar, the tray) wait for its
         answer instead of queueing a box each, which made "Yes" seem not to work (the next box came up)."""
         with self._ask_lock:
-            if self._quitting or self._quit_started:
+            if self._quitting or self._quit_started or self._quit_ok:
                 return True  # an earlier box already said yes
             if time.monotonic() - self._declined_at < 1.0:
                 return False  # it said no a moment ago: requests made while it was up get the same answer
             if not self._confirm_quit_ask():
                 self._declined_at = time.monotonic()
                 return False
+            # remembered here, under the lock: the request that waited behind this box can get the lock before the
+            # one that asked has started quitting, and a job still stopping (a winget install takes longer than the
+            # 1.5 s given) put the same box up a second time
+            self._quit_ok = True
             return True
 
     def _confirm_quit_ask(self):
