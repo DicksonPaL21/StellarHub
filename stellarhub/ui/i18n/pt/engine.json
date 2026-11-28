@@ -70,5 +70,7 @@
   "Installing the update…": "Instalando a atualização…",
   "The update could not be installed. StellarHub will open again as it was.": "Não foi possível instalar a atualização. O StellarHub será aberto de novo como estava.",
   "The update could not be applied: this copy is not where it should be.": "Não foi possível aplicar a atualização: esta cópia não está onde deveria.",
-  "Windows protects this entry; it was left as is.": "O Windows protege esta entrada; ela foi mantida como estava."
+  "Windows protects this entry; it was left as is.": "O Windows protege esta entrada; ela foi mantida como estava.",
+  "Other graphics": "Outra placa de vídeo",
+  "Other drive": "Outra unidade"
 }

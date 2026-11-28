@@ -70,5 +70,7 @@
   "Installing the update…": "更新プログラムをインストールしています…",
   "The update could not be installed. StellarHub will open again as it was.": "更新プログラムをインストールできませんでした。StellarHub は以前の状態で再び開きます。",
   "The update could not be applied: this copy is not where it should be.": "更新を適用できませんでした: このコピーが本来の場所にありません。",
-  "Windows protects this entry; it was left as is.": "Windows がこの項目を保護しています。そのままにしました。"
+  "Windows protects this entry; it was left as is.": "Windows がこの項目を保護しています。そのままにしました。",
+  "Other graphics": "その他のグラフィックス",
+  "Other drive": "その他のドライブ"
 }

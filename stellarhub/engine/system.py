@@ -580,6 +580,16 @@ def screen_thumb(index=0, width=480):
     return "data:image/jpeg;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
+def _cap(size):
+    """A drive's size as people say it: 256 GB is "256 GB", not "0.3 TB"."""
+    size = size or 0
+    return f"{round(size / 1e12, 1):g} TB" if size >= 0.95e12 else f"{round(size / 1e9):d} GB"
+
+
+def _disk_label(d):
+    return " ".join(x for x in ((d.get("name") or "").strip(), _cap(d.get("size")) if d.get("size") else "") if x)
+
+
 def _build():
     r = _query()
     maker, model = (r.get("maker") or "").strip(), (r.get("model") or "").strip()
@@ -649,6 +659,8 @@ def _build():
         vr = _gpu_vram(dgpu["name"])
         comps.append({"id": "gpu", "name": "Graphics", "title": _clean(dgpu["name"]),
                       "rows": ([[N_("Memory"), f"{vr} GB"]] if vr else []) + ([[N_("Integrated"), _clean(igpu["name"])]] if igpu else []) +
+                              # every other graphics card too (issue #33: a second card was not listed anywhere)
+                              [[N_("Other graphics"), _clean(g["name"])] for g in real if g is not dgpu and g is not igpu] +
                               [[N_("Driver"), dgpu.get("driver") or "–"]], "vram": vr})
     comps.append({"id": "ram", "name": "Memory", "title": f"{round(ram_total / GB)} GB {ram_type}".strip(),
                   "rows": [[N_("Speed"), f"{ram_speed} MT/s" if ram_speed else "–"],
@@ -656,13 +668,14 @@ def _build():
                            [N_("Modules"), _T("{n} of {slots} slots, free slots available" if slots > len(rams) else "{n} of {slots} slots",
                                               n=len(rams), slots=slots)]],
                   "slots": slots, "modules": len(rams)})
-    size = sysd.get("size") or 0
-    # 256 GB is "256 GB", not "0.3 TB"
-    cap = f"{round(size / 1e12, 1):g} TB" if size >= 0.95e12 else f"{round(size / 1e9):d} GB"
+    cap = _cap(sysd.get("size"))
     comps.append({"id": "ssd", "name": "Storage", "title": f"{sysd['name']} {cap}" if sysd.get("name") else _T("Disk {size}", size=cap),
                   "rows": [[N_("Type"), f"{sysd.get('media', '')} {sysd.get('bus', '')}".strip() or "–"],
                            [N_("Used on C:"), f"{round(du.used / GB)} GB"], [N_("Free on C:"), f"{round(du.free / GB)} GB"],
-                           [N_("Disks"), str(len(disks))]], "bar": round(du.used / du.total, 3) if du.total else 0})
+                           [N_("Disks"), str(len(disks))]] +
+                          # the other drives by name (issue #33: only the system drive was named)
+                          [[N_("Other drive"), _disk_label(d)] for d in disks if d is not sysd and d.get("name")],
+                  "bar": round(du.used / du.total, 3) if du.total else 0})
     if mons:
         comps.append({"id": "display", "name": "Displays", "title": _T("{n} displays" if len(mons) > 1 else "{n} display", n=len(mons)),
                       "rows": [[(N_("Internal") if m["internal"] else N_("External")), " ".join(x for x in (m["vendor"], m["name"] or m["code"], f'{m["inches"]}"' if m["inches"] else "") if x)] for m in mons],
