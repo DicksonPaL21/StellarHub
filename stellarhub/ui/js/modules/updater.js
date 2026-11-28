@@ -1183,7 +1183,9 @@ SH.module({
       const all = e.target.closest('[data-allh]');
       if (all) {
         if (all.disabled) return;
-        if (!S.scanned || S.appsScanning) {        // never checked, or a search still running: (look and) wait for it, visibly
+        /* never checked, a search still running, or results kept from an earlier session (what was updated since then
+           would fail with "There's no newer version"): (look and) wait for it, visibly */
+        if (!S.scanned || S.appsScanning || S.fromCache.apps) {
           const html = all.innerHTML; all.disabled = true; all.innerHTML = `<span class="u-spin"></span>${t('Looking for updates…')}`;
           try { await scanApps(false, 'user'); } finally { all.disabled = false; all.innerHTML = html; }
         }

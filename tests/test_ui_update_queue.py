@@ -195,6 +195,12 @@ class ParallelQueue(unittest.TestCase):
         self.assertEqual(r["sts"], ["done", "fail", "cancel", "admin"])
         self.assertEqual(r["unq"], ["B", "C", "KB"])
 
+    def test_update_all_on_results_from_an_earlier_session_checks_first(self):
+        """Results kept from an earlier session are shown with their age; Update all on them would ask winget for
+        updates installed since then ("There's no newer version" failures): it checks first. Run end to end in a
+        browser with a fake engine (one check, then only what it found); here the condition that does it."""
+        self.assertIn("if (!S.scanned || S.appsScanning || S.fromCache.apps) {", read("js", "modules", "updater.js"))
+
     def test_an_error_after_an_update_still_ends_the_queue(self):
         r = self.run_js("""
           let n = 0; const ok = SH.logActivity; SH.logActivity = () => { if (!n++) throw new Error('boom'); };
