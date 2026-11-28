@@ -339,6 +339,15 @@ R.cpu = (el, t) => {
   topList(t, S(el, 'cTop'), 'cpu', 6, pct, 0);
 };
 
+/* the note under the integrated graphics. With no dedicated GPU (gpuState 'integrated') the chip above IS the GPU: it
+   said "This PC has no active integrated graphics" there (handhelds, tablets, mini PCs, most all-in-ones). A desktop's
+   integrated graphics draw no laptop screen. */
+function iNote(igpu, v) {
+  if (!igpu) return v && v.gpuState === 'integrated' ? _t('The graphics built into the processor are the only ones in this PC, so the chart above is theirs.') : _t('This PC has no active integrated graphics.');
+  return ['desktop', 'mini'].includes(PC().type) ? _t('Built into the processor. It only draws a screen plugged into the motherboard; the dedicated GPU does the rest.')
+    : _t('Drives the laptop screen and saves battery. The dedicated GPU kicks in when a program asks for it.');
+}
+
 R.gpu = (el, t) => {
   const g = comp('gpu'), igpu = row('gpu', LBL.igpu);
   const mons = (comp('display').monitors || []);
@@ -354,7 +363,7 @@ R.gpu = (el, t) => {
       <p class="mnote gstate" id="gState" hidden></p></div>
     <div class="pan" data-asm>${head(esc(short(igpu) || _t('Integrated graphics')), _t('Integrated'))}
       ${igpu ? `<div class="igu"><div class="big"><span id="gI">–</span><small>%</small></div><div class="chwrap sm">${cv('gICh')}</div></div>` : ''}
-      <p class="mnote">${igpu ? _t('Drives the laptop screen and saves battery. The dedicated GPU kicks in when a program asks for it.') : _t('This PC has no active integrated graphics.')}</p></div>
+      <p class="mnote" id="gINote">${iNote(igpu, V())}</p></div>
     <div class="pan" data-asm>${head(_t('Using the GPU'), procInfo.gpuPerProcess === false ? _t('not available') : '')}<div class="tops" id="gTop"></div></div>
     <div class="pan" data-asm>${head(_t('Displays'), `${mons.length || '–'}`)}<div class="rows">
       ${mons.map(m => `<div class="row"><span class="ri">${ic('display')}</span><span class="rt"><b>${m.internal ? _t('Laptop screen') : _t('External monitor')}</b><span>${esc([m.vendor, m.name || m.code].filter(Boolean).join(' '))}${m.inches ? `, ${m.inches}"` : ''}</span></span><span class="chip ok">${_t('Active')}</span></div>`).join('') || SH.emptyState({ art: 'none', small: true, title: _t('No display data.') })}</div></div>
@@ -367,6 +376,7 @@ R.gpu = (el, t) => {
     S(el, 'gFnW').textContent = nil(v.fanGpu) ? _t('Windows does not report it') : _t('automatic'); S(el, 'gFnW').title = why.fan;
     const st = S(el, 'gState'), msg = why.gpuState[v.gpuState] || '';
     if (st.textContent !== msg) { st.textContent = msg; st.hidden = !msg; }
+    const nt = S(el, 'gINote'), note = iNote(igpu, v); if (nt.textContent !== note) nt.textContent = note;
   });
   if (S(el, 'gI')) { num(t, S(el, 'gI'), v => v.igpu); chart(t, S(el, 'gICh'), { series: [{ key: 'igpu', col: 'accent2', fill: true, label: _t('Usage') }] }); }
   num(t, S(el, 'gV'), v => v.vram, fmt1); num(t, S(el, 'gVT'), v => v.vramTotal); bar(t, S(el, 'gVB'), v => v.vramTotal ? v.vram / v.vramTotal : 0);

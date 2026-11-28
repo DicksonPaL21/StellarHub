@@ -354,5 +354,7 @@
   "Media errors": "介质错误",
   "whole processor": "整个处理器",
   "Windows has no energy meter for this processor, and reading its own power sensor needs a kernel driver, which StellarHub does not install.": "Windows 没有此处理器的能耗计，读取其自身的功耗传感器需要内核驱动程序，而 StellarHub 不会安装此类驱动程序。",
-  "According to Windows. Its SMART data (temperature, wear) could not be read.": "根据 Windows 的报告。无法读取其 SMART 数据（温度、磨损）。"
+  "According to Windows. Its SMART data (temperature, wear) could not be read.": "根据 Windows 的报告。无法读取其 SMART 数据（温度、磨损）。",
+  "The graphics built into the processor are the only ones in this PC, so the chart above is theirs.": "处理器内置的显卡是这台电脑唯一的显卡，所以上面的图表就是它的。",
+  "Built into the processor. It only draws a screen plugged into the motherboard; the dedicated GPU does the rest.": "内置于处理器。它只负责接在主板上的屏幕，其余由独立 GPU 完成。"
 }

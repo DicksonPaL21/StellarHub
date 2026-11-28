@@ -354,5 +354,7 @@
   "Media errors": "Errores del soporte",
   "whole processor": "procesador completo",
   "Windows has no energy meter for this processor, and reading its own power sensor needs a kernel driver, which StellarHub does not install.": "Windows no tiene un medidor de energía para este procesador, y leer su propio sensor de consumo requiere un controlador de kernel, que StellarHub no instala.",
-  "According to Windows. Its SMART data (temperature, wear) could not be read.": "Según Windows. No se pudieron leer sus datos SMART (temperatura, desgaste)."
+  "According to Windows. Its SMART data (temperature, wear) could not be read.": "Según Windows. No se pudieron leer sus datos SMART (temperatura, desgaste).",
+  "The graphics built into the processor are the only ones in this PC, so the chart above is theirs.": "Los gráficos integrados en el procesador son los únicos de este PC, así que el gráfico de arriba es el suyo.",
+  "Built into the processor. It only draws a screen plugged into the motherboard; the dedicated GPU does the rest.": "Integrados en el procesador. Solo muestran una pantalla conectada a la placa base; la GPU dedicada hace el resto."
 }
