@@ -131,7 +131,7 @@ function sampleData() {
   persistence.counts = ['task', 'service', 'run', 'hook', 'ext'].reduce((o, k) => (o[k] = persistence.items.filter(e => e.kind === k).length, o), {});
   /* what "Mark as safe" binds to (the engine hashes the real files; here a made-up SHA-256 per path) */
   persistence.items.forEach(e => { if (e.risk !== 'low' && !e.missing) {
-    const path = e.kind === 'ext' ? `C:\\Users\\you\\AppData\\Local\\${e.browser}\\User Data\\Default\\Extensions\\${e.cmd}\\${e.version}\\manifest.json` : e.exe;
+    const path = e.kind === 'ext' ? `C:\\Users\\you\\AppData\\Local\\${e.browser}\\User Data\\Default\\Extensions\\${e.cmd}\\${e.version}` : e.exe;  /* an extension: its whole folder, hashed as a tree */
     e.signer = e.sig === 'valid' ? e.pub : ''; e.ident = e.signer && e.kind !== 'ext' ? { path, signer: e.signer } : { path, sha256: fakeSha(path) }; } });
   settlePs(persistence, trustList(), true);
   recalcTracking(tracking);
