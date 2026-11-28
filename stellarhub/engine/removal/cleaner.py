@@ -245,6 +245,77 @@ def _walk(dirs, grace, collect=False, workers=WALK_WORKERS, stats=None, cancel=N
     return state["files"], state["size"], found
 
 
+def _walk_each(roots, workers=WALK_WORKERS, cancel=None, on_done=None):
+    """Measure several folders at once, each on its own: [(files, bytes, newest mtime)] in the order of `roots`
+    (no age filter, as _walk(..., None, stats=...) gives for one).
+
+    One pool of threads for all of them: a temp folder holds thousands of small first-level folders, and walking
+    them one by one with a pool each left the threads waiting for one another (each small folder is read by one
+    thread while the others wait for subfolders that never come). on_done(n) is called as each folder is finished."""
+    roots = list(roots)
+    res = [[0, 0, 0.0] for _ in roots]
+    if not roots:
+        return []
+    now = time.time()
+    cond = threading.Condition()
+    work = [(i, r) for i, r in enumerate(roots)][::-1]          # popped from the end: the first folder first
+    left = [1] * len(roots)                                     # folders of each root still to read
+    state = {"pending": len(roots), "done": 0}
+    finished = []
+
+    def worker():
+        mine = {}
+        while True:
+            with cond:
+                while not work and state["pending"]:
+                    cond.wait()
+                if not work:
+                    break
+                i, cur = work.pop()
+            if cancel and cancel():
+                subs, f, sz, nw = [], 0, 0, 0.0
+            else:
+                subs, f, sz, _, nw = _list_dir(cur, None, now, False)
+            acc = mine.get(i)
+            if acc is None:
+                acc = mine[i] = [0, 0, 0.0]
+            acc[0] += f
+            acc[1] += sz
+            if nw > acc[2]:
+                acc[2] = nw
+            with cond:
+                work.extend((i, d) for d in subs)
+                state["pending"] += len(subs) - 1
+                left[i] += len(subs) - 1
+                if not left[i]:
+                    finished.append(i)
+                cond.notify_all()
+        with cond:
+            for i, (f, sz, nw) in mine.items():
+                r = res[i]
+                r[0] += f
+                r[1] += sz
+                r[2] = max(r[2], nw)
+
+    threads = [threading.Thread(target=worker, daemon=True) for _ in range(max(1, workers))]
+    for t in threads:
+        t.start()
+    if on_done:
+        seen = 0
+        while any(t.is_alive() for t in threads):
+            threads[0].join(0.1)
+            with cond:
+                n = len(finished)
+            if n != seen:
+                seen = n
+                on_done(n)
+    for t in threads:
+        t.join()
+    if on_done:
+        on_done(len(roots))
+    return [tuple(r) for r in res]
+
+
 def _remove_empty_dirs(root, remove_root=False):
     """Delete empty subfolders (deepest first); the root only if remove_root.
 
@@ -520,12 +591,10 @@ def temp_entries(root, days=TEMP_GRACE_DAYS, exclude=(), in_use=None, cancel=Non
         return rows
     # phase 1 (disk only): walk every folder and look at every loose file. Which running program uses what is
     # asked afterwards, so the slow "who has this open" query can run while the disk is being read.
-    dirs, files_ = [], []
-    for n_done, e in enumerate(it, 1):
+    dirs, files_, dir_st = [], [], []
+    for e in it:
         if cancel and cancel():
             break
-        if tick:
-            tick(n_done, len(it))
         try:
             st = e.stat(follow_symlinks=False)
         except OSError:
@@ -536,12 +605,21 @@ def temp_entries(root, days=TEMP_GRACE_DAYS, exclude=(), in_use=None, cancel=Non
                          "newest": st.st_mtime, "status": "link", "reason": tr("Link to another folder: never followed")})
             continue
         if e.is_dir(follow_symlinks=False):
-            stats = {}
-            files, size, _ = _walk([e.path], None, stats=stats, cancel=cancel)
-            newest = max(stats.get("newest", 0.0), st.st_mtime)
-            dirs.append({"name": e.name, "path": e.path, "kind": "dir", "size": size, "files": files, "newest": newest})
+            dir_st.append((e, st))
         else:
             files_.append((e.path, st))
+    # every first-level folder in one pool of threads (each is still measured on its own); the progress counts the
+    # loose files and links at once, then each folder as it is finished
+    base = len(it) - len(dir_st)
+    if tick:
+        tick(base, len(it))
+    sizes = _walk_each([e.path for e, _ in dir_st], cancel=cancel,
+                       on_done=(lambda n: tick(base + n, len(it))) if tick else None)
+    if cancel and cancel():
+        return []           # a folder cut short reads as old and empty: nothing half-measured may look cleanable
+    for (e, st), (files, size, newest) in zip(dir_st, sizes):
+        dirs.append({"name": e.name, "path": e.path, "kind": "dir", "size": size, "files": files,
+                     "newest": max(newest, st.st_mtime)})
     in_use = get_in_use()
     for row in dirs:
         user = _user_for(row["path"], in_use)
@@ -744,8 +822,11 @@ def clean(ids, progress=None, days=TEMP_GRACE_DAYS, exclude=(), cancel=None, on_
     plans = []   # (category id, [(path, size)], [folders to tidy afterwards], [(folder, remove_root)])
     total_files = total_bytes = 0
     need_in_use = any(cats.get(k, {}).get("temp") for k in ids)
+    iu_ex = None
     if need_in_use and in_use is None:
-        in_use = in_use_isolated()
+        # asked while the temp folders are read, as the scan does (temp_entries waits for it only after the disk)
+        iu_ex = ThreadPoolExecutor(max_workers=1)
+        in_use = iu_ex.submit(in_use_isolated).result
     for k in ids:
         c = cats.get(k)
         if not c or c.get("recycle"):
@@ -755,14 +836,17 @@ def clean(ids, progress=None, days=TEMP_GRACE_DAYS, exclude=(), cancel=None, on_
         found, tidy = [], []
         if c.get("temp"):
             for d in dirs:
+                clean_dirs = []
                 for r in temp_entries(d, days, exclude, in_use, cancel=cancel):
                     if r["status"] != "clean":
                         continue
                     if r["kind"] == "files":
                         found += r["items"]
                     else:
-                        found += _walk([r["path"]], None, collect=True, cancel=cancel)[2]
+                        clean_dirs.append(r["path"])
                         tidy.append((r["path"], True))
+                if clean_dirs:      # one walk for all of them (one pool of threads), not one per folder
+                    found += _walk(clean_dirs, None, collect=True, cancel=cancel)[2]
         else:
             for d in dirs:
                 found += _walk([d], c.get("grace"), collect=True, cancel=cancel)[2]
@@ -777,6 +861,8 @@ def clean(ids, progress=None, days=TEMP_GRACE_DAYS, exclude=(), cancel=None, on_
         plans.append((k, found, tidy))
         if progress:
             progress(0, tr("Preparing {name}", name=tr(c["label"]).lower()))
+    if iu_ex is not None:
+        iu_ex.shutdown(wait=False)
     counter = _Counter(total_files, total_bytes)
     per = {}
     stop = threading.Event()
