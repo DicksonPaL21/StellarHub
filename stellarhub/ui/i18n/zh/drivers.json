@@ -357,5 +357,19 @@
   "{s} s": "{s} 秒",
   "{version} ({date}), replaced by {newer} ({newerDate})": "{version}（{date}），已被 {newer}（{newerDate}）取代",
   "{n} driver update available": "有 {n} 个驱动更新",
-  "{n} driver updates available": "有 {n} 个驱动更新"
+  "{n} driver updates available": "有 {n} 个驱动更新",
+  "For {device}, which is not connected to this PC": "适用于 {device}，该设备未连接到此电脑",
+  "No device on this PC matches it, version {ver}": "此电脑上没有匹配的设备，版本 {ver}",
+  "Not connected": "未连接",
+  "Windows Update offers it for a device that was connected to this PC once but is not now. Installing it can replace a driver that works with an old one.": "Windows 更新为曾经连接过但现在未连接到此电脑的设备提供此驱动程序。安装它可能会用旧驱动程序替换正常工作的驱动程序。",
+  "Older": "较旧",
+  "This driver is older than the one in use ({date}).": "此驱动程序比正在使用的驱动程序 ({date}) 更旧。",
+  "Another kind": "其他类型",
+  "It would replace a driver of another kind ({from}) with this one ({to}), as when a storage controller driver from the manufacturer is swapped for a generic one. Install it only if you know you need it.": "它会用此驱动程序 ({to}) 替换另一类型的驱动程序 ({from})，例如将制造商的存储控制器驱动程序换成通用驱动程序。仅在确定需要时才安装。",
+  "Optional driver": "可选",
+  "Windows lists it under Optional updates and does not install it by itself. Install it if a device is not working as it should.": "Windows 将其列在“可选更新”中，不会自动安装。如果某个设备工作不正常，可以安装它。",
+  "Only drivers Windows would install by itself, for devices that are connected, are ticked. Optional drivers, older ones and drivers for devices that are no longer connected are left for you to choose.": "仅勾选 Windows 会自动安装的、适用于已连接设备的驱动程序。可选驱动程序、较旧的驱动程序以及适用于已不再连接的设备的驱动程序由你自行选择。",
+  "This driver is for a device that is not connected, older than the one in use or of another kind.": "此驱动程序适用于未连接的设备、比正在使用的更旧，或属于其他类型。",
+  "{n} of them is for a device that is not connected, older than the driver in use or of another kind.": "其中 {n} 个适用于未连接的设备、比正在使用的驱动程序更旧，或属于其他类型。",
+  "{n} of them are for devices that are not connected, older than the drivers in use or of another kind.": "其中 {n} 个适用于未连接的设备、比正在使用的驱动程序更旧，或属于其他类型。"
 }

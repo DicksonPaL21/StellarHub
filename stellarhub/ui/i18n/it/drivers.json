@@ -357,5 +357,19 @@
   "{s} s": "{s} s",
   "{version} ({date}), replaced by {newer} ({newerDate})": "{version} ({date}), sostituita da {newer} ({newerDate})",
   "{n} driver update available": "{n} aggiornamento driver disponibile",
-  "{n} driver updates available": "{n} aggiornamenti driver disponibili"
+  "{n} driver updates available": "{n} aggiornamenti driver disponibili",
+  "For {device}, which is not connected to this PC": "Per {device}, che non è collegato a questo PC",
+  "No device on this PC matches it, version {ver}": "Nessun dispositivo di questo PC corrisponde, versione {ver}",
+  "Not connected": "Non collegato",
+  "Windows Update offers it for a device that was connected to this PC once but is not now. Installing it can replace a driver that works with an old one.": "Windows Update lo offre per un dispositivo che era collegato a questo PC ma ora non lo è. Installarlo può sostituire un driver funzionante con uno vecchio.",
+  "Older": "Più vecchio",
+  "This driver is older than the one in use ({date}).": "Questo driver è più vecchio di quello in uso ({date}).",
+  "Another kind": "Di altro tipo",
+  "It would replace a driver of another kind ({from}) with this one ({to}), as when a storage controller driver from the manufacturer is swapped for a generic one. Install it only if you know you need it.": "Sostituirebbe un driver di altro tipo ({from}) con questo ({to}), come quando il driver del controller di archiviazione del produttore viene sostituito da uno generico. Installalo solo se sai che ti serve.",
+  "Optional driver": "Facoltativo",
+  "Windows lists it under Optional updates and does not install it by itself. Install it if a device is not working as it should.": "Windows lo elenca negli Aggiornamenti facoltativi e non lo installa da solo. Installalo se un dispositivo non funziona come dovrebbe.",
+  "Only drivers Windows would install by itself, for devices that are connected, are ticked. Optional drivers, older ones and drivers for devices that are no longer connected are left for you to choose.": "Sono selezionati solo i driver che Windows installerebbe da solo, per dispositivi collegati. Quelli facoltativi, quelli più vecchi e quelli per dispositivi non più collegati li scegli tu.",
+  "This driver is for a device that is not connected, older than the one in use or of another kind.": "Questo driver è per un dispositivo non collegato, è più vecchio di quello in uso o è di altro tipo.",
+  "{n} of them is for a device that is not connected, older than the driver in use or of another kind.": "{n} di essi è per un dispositivo non collegato, è più vecchio del driver in uso o è di altro tipo.",
+  "{n} of them are for devices that are not connected, older than the drivers in use or of another kind.": "{n} di essi sono per dispositivi non collegati, sono più vecchi dei driver in uso o sono di altro tipo."
 }

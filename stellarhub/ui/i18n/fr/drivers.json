@@ -357,5 +357,19 @@
   "{s} s": "{s} s",
   "{version} ({date}), replaced by {newer} ({newerDate})": "{version} ({date}), remplacée par {newer} ({newerDate})",
   "{n} driver update available": "{n} mise à jour de pilote disponible",
-  "{n} driver updates available": "{n} mises à jour de pilotes disponibles"
+  "{n} driver updates available": "{n} mises à jour de pilotes disponibles",
+  "For {device}, which is not connected to this PC": "Pour {device}, qui n'est pas connecté à ce PC",
+  "No device on this PC matches it, version {ver}": "Aucun périphérique de ce PC ne correspond, version {ver}",
+  "Not connected": "Non connecté",
+  "Windows Update offers it for a device that was connected to this PC once but is not now. Installing it can replace a driver that works with an old one.": "Windows Update le propose pour un périphérique qui a été connecté à ce PC mais ne l'est plus. L'installer peut remplacer un pilote qui fonctionne par un ancien.",
+  "Older": "Plus ancien",
+  "This driver is older than the one in use ({date}).": "Ce pilote est plus ancien que celui utilisé ({date}).",
+  "Another kind": "D'un autre type",
+  "It would replace a driver of another kind ({from}) with this one ({to}), as when a storage controller driver from the manufacturer is swapped for a generic one. Install it only if you know you need it.": "Il remplacerait un pilote d'un autre type ({from}) par celui-ci ({to}), comme lorsqu'un pilote de contrôleur de stockage du fabricant est remplacé par un pilote générique. Ne l'installez que si vous savez en avoir besoin.",
+  "Optional driver": "Facultatif",
+  "Windows lists it under Optional updates and does not install it by itself. Install it if a device is not working as it should.": "Windows le range dans les Mises à jour facultatives et ne l'installe pas de lui-même. Installez-le si un périphérique ne fonctionne pas comme il devrait.",
+  "Only drivers Windows would install by itself, for devices that are connected, are ticked. Optional drivers, older ones and drivers for devices that are no longer connected are left for you to choose.": "Seuls les pilotes que Windows installerait de lui-même, pour des périphériques connectés, sont cochés. Les pilotes facultatifs, plus anciens ou destinés à des périphériques qui ne sont plus connectés sont à votre choix.",
+  "This driver is for a device that is not connected, older than the one in use or of another kind.": "Ce pilote est destiné à un périphérique non connecté, est plus ancien que celui utilisé ou est d'un autre type.",
+  "{n} of them is for a device that is not connected, older than the driver in use or of another kind.": "{n} d'entre eux est destiné à un périphérique non connecté, est plus ancien que le pilote utilisé ou est d'un autre type.",
+  "{n} of them are for devices that are not connected, older than the drivers in use or of another kind.": "{n} d'entre eux sont destinés à des périphériques non connectés, sont plus anciens que les pilotes utilisés ou sont d'un autre type."
 }

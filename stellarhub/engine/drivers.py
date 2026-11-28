@@ -164,9 +164,12 @@ $out = foreach ($u in $r.Updates) {
     maker=[string]$u.DriverManufacturer; provider=[string]$u.DriverProvider; model=[string]$u.DriverModel; hw=[string]$u.DriverHardwareID
     date= if ($dv -and $dv.Year -ge 1995) { $dv.ToString('yyyy-MM-dd') } else { '' }
     mb=[math]::Round($u.MaxDownloadSize / 1MB, 1); reboot=[bool]($u.InstallationBehavior.RebootBehavior -ne 0)
-    eula=[bool]$u.EulaAccepted }
+    eula=[bool]$u.EulaAccepted; browse=[bool]$u.BrowseOnly; auto=[bool]$u.AutoSelectOnWebSites }
 }
-ConvertTo-Json -InputObject @($out) -Depth 4 -Compress
+# every device Windows knows, connected or not: an offer can match only a device that was unplugged long ago
+$dev = @(Get-PnpDevice -ErrorAction SilentlyContinue | Where-Object { $_.HardwareID -or $_.CompatibleID } | ForEach-Object {
+  [pscustomobject]@{ p=[bool]$_.Present; n=[string]$_.FriendlyName; c=[string]$_.Class; hw=@($_.HardwareID); cid=@($_.CompatibleID) } })
+ConvertTo-Json -InputObject ([pscustomobject]@{ u=@($out); d=$dev }) -Depth 4 -Compress
 """
 
 
@@ -187,6 +190,62 @@ def _match(update, drivers):
     if not best and model:
         best = next((d for d in drivers if d["name"].lower() == model), None)
     return best
+
+
+def _devices_for(hwid, devices):
+    """The devices (connected or not) that list `hwid` among their hardware or compatible ids, as Windows Update
+    matched it. Exact, case-insensitive: Windows Update offers a driver for one of the device's own ids."""
+    h = (hwid or "").strip().lower()
+    if not h:
+        return []
+    out = []
+    for d in devices or []:
+        ids = [x.lower() for x in (d.get("hw") or []) + (d.get("cid") or []) if isinstance(x, str)]
+        if h in ids:
+            out.append(d)
+    return out
+
+
+def _classify(update, current, devices):
+    """How safe an offer is to install without looking, following Windows Update's own rules: Windows Settings ticks
+    nothing under "Optional updates" (BrowseOnly offers), and an offer for a device that is no longer connected (a
+    "ghost" left by a card or a phone plugged in years ago) or older than the driver in use is never what the user
+    wants by default.
+
+    -> {"present": True (a connected device has that id) / False (only disconnected ones) / None (no device found or
+        the device list was not read), "device": the device's name, "optional", "older", "classChange", "preselect"}"""
+    devs = _devices_for(update.get("hw"), devices)
+    live = [d for d in devs if d.get("p")]
+    present = True if live else (False if devs else None)
+    device = ((live or devs)[0].get("n") or "") if devs else ""
+    optional = update.get("browse")
+    optional = True if optional is None else bool(optional)  # an old saved search did not record it: the careful answer
+    if present is False:
+        current = None  # the installed driver it was paired with belongs to some other, connected device
+    elif present is None and current:
+        present = True  # the inventory lists connected devices only, and one of them has a driver this offer replaces
+    older = bool(current and current.get("date") and update.get("date") and update["date"] < current["date"])
+    cls_change = bool(current and current.get("cls") and update.get("cls")
+                      and current["cls"].upper() != str(update["cls"]).upper())
+    preselect = present is True and not optional and not older and not cls_change
+    return {"present": present, "device": device, "optional": optional, "older": older, "classChange": cls_change,
+            "preselect": preselect}
+
+
+def _parse_search(out):
+    """(updates, devices or None) from the search script's output (also the older shape: a bare list of updates)."""
+    data = _json_lines(out)
+    if not data:
+        return [], None
+    first = data[0]
+    if isinstance(first, dict) and "u" in first:
+        ups = first.get("u") or []
+        devs = first.get("d")
+        return [u for u in (ups if isinstance(ups, list) else [ups]) if isinstance(u, dict)], \
+            ([d for d in (devs if isinstance(devs, list) else [devs]) if isinstance(d, dict)] if devs is not None else None)
+    if isinstance(first, list):
+        return [u for u in first if isinstance(u, dict)], None
+    return [u for u in data if isinstance(u, dict)], None
 
 
 def search(job):
@@ -220,20 +279,25 @@ def search(job):
             raise done["err"]
         raise RuntimeError(tr("Windows Update did not respond: {error}", error=done["err"]))
     out, err = done.get("out", ("", ""))
-    data = _json_lines(out)
-    ups = data[0] if data and isinstance(data[0], list) else (data if data and isinstance(data[0], dict) else [])
-    if not data and err.strip():
+    ups, devices = _parse_search(out)
+    if not ups and devices is None and err.strip():
         raise RuntimeError(tr("Windows Update returned an error: {error}", error=err.strip().splitlines()[-1][:300]))
     t.join(60)
     job.progress(.92, tr("Comparing with your installed drivers"), phase=3)
     res = []
     for u in ups:
+        if not u.get("id"):
+            continue
         d = _match(u, drivers)
-        res.append({"id": u["id"], "title": u["title"], "ver": _ver_from_title(u["title"]), "date": u.get("date") or "",
+        cur = ({"name": d["name"], "version": d["version"], "date": d["date"], "cls": d["cls"],
+                "provider": d["provider"], "instance": d["instance"]} if d else None)
+        k = _classify(u, cur, devices)
+        if k["present"] is False:
+            cur = None  # the driver in use belongs to another (connected) device: "from X to Y" would be wrong
+        res.append({"id": u["id"], "title": u.get("title") or "", "ver": _ver_from_title(u.get("title")), "date": u.get("date") or "",
                     "mb": u.get("mb") or 0, "reboot": bool(u.get("reboot")), "cls": (u.get("cls") or "").upper(),
                     "maker": u.get("maker") or u.get("provider") or "", "model": u.get("model") or "", "hw": u.get("hw") or "",
-                    "current": ({"name": d["name"], "version": d["version"], "date": d["date"], "cls": d["cls"],
-                                 "provider": d["provider"], "instance": d["instance"]} if d else None)})
+                    "current": cur, **k})
     payload = {"at": time.time(), "updates": res}
     _save_json(LAST, payload)
     job.progress(1, tr("Done"), phase=4)

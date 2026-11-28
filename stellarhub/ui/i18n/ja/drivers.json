@@ -357,5 +357,19 @@
   "{s} s": "{s} 秒",
   "{version} ({date}), replaced by {newer} ({newerDate})": "{version} ({date})、{newer} ({newerDate}) に置き換え済み",
   "{n} driver update available": "{n} 件のドライバー更新があります",
-  "{n} driver updates available": "{n} 件のドライバー更新があります"
+  "{n} driver updates available": "{n} 件のドライバー更新があります",
+  "For {device}, which is not connected to this PC": "{device} 用 (この PC に接続されていません)",
+  "No device on this PC matches it, version {ver}": "この PC に一致するデバイスはありません、バージョン {ver}",
+  "Not connected": "未接続",
+  "Windows Update offers it for a device that was connected to this PC once but is not now. Installing it can replace a driver that works with an old one.": "Windows Update は、以前この PC に接続されていて今は接続されていないデバイス用にこれを提供しています。インストールすると、正常に動作しているドライバーが古いものに置き換わる可能性があります。",
+  "Older": "古い",
+  "This driver is older than the one in use ({date}).": "このドライバーは使用中のドライバー ({date}) より古いです。",
+  "Another kind": "別の種類",
+  "It would replace a driver of another kind ({from}) with this one ({to}), as when a storage controller driver from the manufacturer is swapped for a generic one. Install it only if you know you need it.": "別の種類のドライバー ({from}) がこのドライバー ({to}) に置き換わります。メーカーのストレージ コントローラー ドライバーが汎用のものに置き換わる場合などです。必要だとわかっている場合にのみインストールしてください。",
+  "Optional driver": "オプション",
+  "Windows lists it under Optional updates and does not install it by itself. Install it if a device is not working as it should.": "Windows はこれを [オプションの更新プログラム] に表示し、自動ではインストールしません。デバイスが正しく動作しない場合にインストールしてください。",
+  "Only drivers Windows would install by itself, for devices that are connected, are ticked. Optional drivers, older ones and drivers for devices that are no longer connected are left for you to choose.": "チェックされるのは、接続されているデバイス用で、Windows が自動でインストールするドライバーだけです。オプションのドライバー、古いドライバー、接続されなくなったデバイス用のドライバーは、ご自身で選んでください。",
+  "This driver is for a device that is not connected, older than the one in use or of another kind.": "このドライバーは、接続されていないデバイス用か、使用中のものより古いか、別の種類です。",
+  "{n} of them is for a device that is not connected, older than the driver in use or of another kind.": "そのうち {n} 個は、接続されていないデバイス用か、使用中のドライバーより古いか、別の種類です。",
+  "{n} of them are for devices that are not connected, older than the drivers in use or of another kind.": "そのうち {n} 個は、接続されていないデバイス用か、使用中のドライバーより古いか、別の種類です。"
 }
