@@ -227,10 +227,44 @@ async function check(manual) {
   if (manual || (kindOf(r.current, r.latest) !== 'patch' && state.settings.skipVersion !== r.latest)) { if (!box) { open(r); SH.sound('update_available'); } }
   return r;
 }
+/* ---------- what's new: a big version (X.0.0) tells, in its own words and in the interface language, what it brings ----------
+   The same points as its release notes (the update window of the version before shows those, from GitHub). They show
+   once, in a mini sheet, on the first start after updating to it; other versions keep the toast with a link. */
+const WHATS_NEW = {
+  '3.0.0': () => [
+    [t('Light mode'), t('StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Every screen, chart and the 3D view has a calm daylight look.')],
+    [t('Health over time'), t('Tap System health on Home to see how your disks, free space, temperatures, startup and battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse.')],
+    [t('Gaming profile'), t('One click in the top bar or the tray: best performance, the apps you chose closed, notifications quiet and StellarHub calm. One more click puts everything back exactly as it was. There’s a Quiet profile for battery too.')],
+    [t('Weekly report'), t('Once a week, a short summary: what was cleaned, updated and fixed, how your PC’s health is trending, and one useful tip. You can turn it off in Settings > General.')],
+    [t('Calmer and lighter'), t('StellarHub pauses its own background work while you play, and the new features add nothing that runs in the background. Plus many fixes.')],
+  ],
+};
+const verKey = v => String(v || '').replace(/^v/, '').trim();
+const hasNews = v => !!WHATS_NEW[verKey(v)];
+function whatsNew(v) {
+  const k = verKey(v), f = WHATS_NEW[k]; if (!f || !SH.minisheet) return null;
+  const url = `${REL}/tag/v${k}`;
+  return SH.minisheet.open({ id: 'whatsnew', icon: 'sparkle', title: t('StellarHub {v} is here', { v: k }),
+    sub: state.codename ? `${state.codename} · ${t("What's new")}` : t("What's new"),
+    body(el) { el.innerHTML = `<ul class="ms-list ms-news">${f().map(([h, p]) => `<li><b>${esc(h)}</b>${esc(p)}</li>`).join('')}</ul>`; },
+    actions: [{ label: t('See the full release notes'), ghost: true, icon: 'external', run: () => SH.call('open_url', url).then(r => { if (r === undefined) window.open(url); }) },
+      { label: t('Close'), pri: true }] });
+}
+/* the window may still be hidden in the tray (opened with Windows): the sheet waits until it is on screen */
+let onScreen = null;
+SH.on('shown', d => { onScreen = !!(d && d.shown); });
+SH.on('window', d => { if (d) onScreen = !!d.shown; });
+function whenShown(fn) {
+  if (onScreen !== false) { fn(); return; }
+  const off = SH.on('window', d => { if (d && d.shown) { off(); setTimeout(fn, 400); } });
+}
 async function afterUpdate() {
   let n; try { n = await SH.engine('selfupdate', 'after_update'); } catch { return; }
   if (!n) return;
-  if (n.ok) {
+  if (n.ok && hasNews(n.to)) {
+    whenShown(() => { if (whatsNew(n.to)) SH.sound('update_installed'); });
+    if (n.route && n.route !== 'home' && SH.MODS.some(m => m.id === n.route)) setTimeout(() => SH.go(n.route), 500);
+  } else if (n.ok) {
     SH.toast(t('StellarHub was updated to {v}', { v: n.to }), { kind: 'update_installed', ms: 10000, action: { label: t("What's new"), run: () => SH.call('open_url', `${REL}/tag/v${n.to}`) } });
     if (n.route && n.route !== 'home' && SH.MODS.some(m => m.id === n.route)) setTimeout(() => SH.go(n.route), 500);
   } else SH.toast(t("The update to {v} couldn't be installed. You are still on {now}.", { v: n.to, now: n.now }), { kind: 'error' });
@@ -265,5 +299,5 @@ SH.on('boot', () => {
 /* for screenshots in the browser (sample mode) */
 const demo = () => open({ current: '0.4.0', latest: '0.5.0', date: new Date().toISOString(), size: 20355523, mode: 'task',
   notes: '### ✦ New\n\n- **Updates by themselves**: StellarHub checks GitHub when it opens.\n- A radar in Privacy & Security.\n\n### ⚙ Fixes\n\n- App Hangar no longer waits forever when an installer leaves a process running.\n- The keyboard test no longer reports chatter when you type fast.' });
-SH.selfUpdate = { check, open, demo, paintSettings, kindOf, progressDemo: () => { demo(); running = true; progressView(); stepTo('download'); bar(.42); $('#suNow', box).textContent = t('Downloading, {got} of {total}', { got: '8.2 MB', total: '19 MB' }); } };
+SH.selfUpdate = { check, open, demo, paintSettings, kindOf, whatsNew, hasNews, progressDemo: () => { demo(); running = true; progressView(); stepTo('download'); bar(.42); $('#suNow', box).textContent = t('Downloading, {got} of {total}', { got: '8.2 MB', total: '19 MB' }); } };
 })();

@@ -334,6 +334,57 @@ class EngineStubs(unittest.TestCase):
         self.assertLess(app.index("profiles.restore_left_over()"), app.index("webview.start("))   # before the window shows
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node.js")
+class WhatsNew(unittest.TestCase):
+    """The first start after updating to 3.0.0 shows its five points once, in a mini sheet, in the interface language
+    (instead of the toast that links to GitHub); a version without its own points keeps the toast."""
+
+    def run_su(self, note, body):
+        from tests.test_ui_dialogs import DOM
+        setup = r"""
+          const bus = {}, toasts = [], opened = [];
+          const on = (e, f) => { (bus[e] ||= new Set()).add(f); return () => bus[e].delete(f); };
+          const emit = (e, d) => (bus[e] || []).forEach(f => f(d));
+          Object.assign(SH, { $, $$, anim, EASE, ic, esc, on, emit, state: { codename: 'ORION', settings: { autoUpdate: false } },
+            engine: async (m, f) => f === 'after_update' ? NOTE : null, toast: (x, o) => toasts.push([x, o && o.kind]), go: noop, MODS: [{ id: 'drivers' }],
+            call: async () => true, i18n: { locale: 'en-US' }, activity: { list: () => [] },
+            minisheet: { open: o => { const b = new El('div'); o.body(b); opened.push({ id: o.id, title: o.title, sub: o.sub, icon: o.icon,
+              items: b.querySelectorAll('li').length, first: b.querySelector('li b').textContent, acts: o.actions.map(a => a.label) }); return {}; } } });
+          globalThis.setInterval = () => 0;
+          eval(require('fs').readFileSync(process.env.SU_JS, 'utf8'));
+        """
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        src = os.path.join(d, "t.js")
+        with open(src, "w", encoding="utf-8") as fh:
+            fh.write(DOM + f"const NOTE = {json.dumps(note)};\n" + setup + "(async () => {\n" + body
+                     + "\n})().catch(e => { console.log(String(e && e.stack || e)); process.exit(3); });")
+        env = dict(os.environ, SU_JS=os.path.join(UI, "js", "selfupdate.js"))
+        r = subprocess.run(["node", src], capture_output=True, text=True, encoding="utf-8", timeout=60, env=env)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        return json.loads(r.stdout)
+
+    def test_once_in_a_mini_sheet(self):
+        out = self.run_su({"ok": True, "to": "3.0.0", "from": "2.1.1", "route": "home"},
+                          "emit('shown', { shown: true }); emit('boot'); await tick(1100); out({ opened, toasts, sounds });")
+        self.assertEqual(len(out["opened"]), 1)
+        o = out["opened"][0]
+        self.assertEqual((o["id"], o["icon"], o["title"], o["sub"], o["items"], o["first"]),
+                         ("whatsnew", "sparkle", "StellarHub 3.0.0 is here", "ORION · What's new", 5, "Light mode"))
+        self.assertEqual(o["acts"], ["See the full release notes", "Close"])
+        self.assertEqual(out["toasts"], [])
+        self.assertEqual(out["sounds"], ["update_installed"])
+
+    def test_it_waits_for_the_window_and_other_versions_keep_the_toast(self):
+        out = self.run_su({"ok": True, "to": "3.0.0"},
+                          "emit('shown', { shown: false }); emit('boot'); await tick(1100); const before = opened.length;"
+                          "emit('window', { shown: true }); await tick(500); out({ before, after: opened.length });")
+        self.assertEqual(out, {"before": 0, "after": 1})
+        out = self.run_su({"ok": True, "to": "3.1.0"}, "emit('boot'); await tick(1100); out({ opened, toasts });")
+        self.assertEqual(out["opened"], [])
+        self.assertEqual(out["toasts"], [["StellarHub was updated to 3.1.0", "update_installed"]])
+
+
 class AdminRelaunch(unittest.TestCase):
     def test_an_isolated_test_copy_never_asks_windows(self):
         from stellarhub import config, elevation

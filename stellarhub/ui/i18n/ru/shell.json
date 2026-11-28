@@ -453,5 +453,16 @@
   "Windows asks each time.": "Windows спрашивает каждый раз.",
   "Windows denied access.": "Windows отказала в доступе.",
   "Profiles": "Профили",
-  "A test copy of StellarHub doesn't open as administrator.": "Тестовая копия StellarHub не открывается от имени администратора."
+  "A test copy of StellarHub doesn't open as administrator.": "Тестовая копия StellarHub не открывается от имени администратора.",
+  "Light mode": "Светлая тема",
+  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Every screen, chart and the 3D view has a calm daylight look.": "Теперь StellarHub сам следует светлой или тёмной теме Windows, а можно выбрать тему в разделе «Параметры» > «Оформление». Все экраны, графики и 3D-вид выглядят спокойно, по-дневному.",
+  "Health over time": "Динамика состояния",
+  "Tap System health on Home to see how your disks, free space, temperatures, startup and battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse.": "Нажмите «Состояние системы» на главной, чтобы простыми словами увидеть, как неделя за неделей меняются диски, свободное место, температура, запуск системы и батарея. Сообщение появится, только если что-то действительно ухудшается.",
+  "Gaming profile": "Игровой профиль",
+  "One click in the top bar or the tray: best performance, the apps you chose closed, notifications quiet and StellarHub calm. One more click puts everything back exactly as it was. There’s a Quiet profile for battery too.": "Один щелчок в верхней панели или в области уведомлений: максимальная производительность, выбранные приложения закрыты, уведомления отключены, StellarHub не отвлекает. Ещё один щелчок — и всё станет в точности как было. Есть и профиль «Тихий» для работы от батареи.",
+  "Weekly report": "Еженедельный отчёт",
+  "Once a week, a short summary: what was cleaned, updated and fixed, how your PC’s health is trending, and one useful tip. You can turn it off in Settings > General.": "Раз в неделю — короткая сводка: что очищено, обновлено и исправлено, как меняется состояние ПК, и один полезный совет. Отключить отчёт можно в разделе «Параметры» > «Общие».",
+  "Calmer and lighter": "Спокойнее и легче",
+  "StellarHub pauses its own background work while you play, and the new features add nothing that runs in the background. Plus many fixes.": "Пока вы играете, StellarHub приостанавливает свою фоновую работу, а новые функции не добавляют ничего, что работает в фоне. И много исправлений.",
+  "See the full release notes": "Открыть полные заметки к выпуску"
 }

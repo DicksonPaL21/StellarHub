@@ -451,5 +451,16 @@
   "Windows asks each time.": "毎回 Windows が確認します。",
   "Windows denied access.": "Windows によってアクセスが拒否されました。",
   "Profiles": "プロファイル",
-  "A test copy of StellarHub doesn't open as administrator.": "StellarHub のテスト用コピーは管理者として開きません。"
+  "A test copy of StellarHub doesn't open as administrator.": "StellarHub のテスト用コピーは管理者として開きません。",
+  "Light mode": "ライト モード",
+  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Every screen, chart and the 3D view has a calm daylight look.": "StellarHub は Windows のライト/ダークの設定に自動で合わせるようになりました。「設定 > 外観」で選ぶこともできます。すべての画面、グラフ、3D ビューが落ち着いた昼の見た目になります。",
+  "Health over time": "正常性の推移",
+  "Tap System health on Home to see how your disks, free space, temperatures, startup and battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse.": "ホームの「システムの正常性」をタップすると、ディスク、空き領域、温度、起動、バッテリーの数週間の様子をわかりやすい言葉で確認できます。本当に悪化しているときだけお知らせします。",
+  "Gaming profile": "ゲーム プロファイル",
+  "One click in the top bar or the tray: best performance, the apps you chose closed, notifications quiet and StellarHub calm. One more click puts everything back exactly as it was. There’s a Quiet profile for battery too.": "上部のバーか通知領域でワンクリック: 最高のパフォーマンス、選んだアプリを終了、通知をオフにして、StellarHub も静かになります。もう一度クリックすれば、すべてが元どおりに戻ります。バッテリー向けの静音プロファイルもあります。",
+  "Weekly report": "週間レポート",
+  "Once a week, a short summary: what was cleaned, updated and fixed, how your PC’s health is trending, and one useful tip. You can turn it off in Settings > General.": "週に一度、短いまとめをお届けします: クリーンアップ、更新、修正した内容、PC の正常性の傾向、役立つヒントを 1 つ。「設定 > 全般」でオフにできます。",
+  "Calmer and lighter": "より静かに、より軽く",
+  "StellarHub pauses its own background work while you play, and the new features add nothing that runs in the background. Plus many fixes.": "ゲーム中は StellarHub 自身のバックグラウンド処理を一時停止します。新機能はバックグラウンドで動くものを何も追加しません。そのほか多数の修正があります。",
+  "See the full release notes": "リリース ノートをすべて見る"
 }

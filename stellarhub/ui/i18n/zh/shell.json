@@ -453,5 +453,16 @@
   "Windows asks each time.": "Windows 每次都会询问。",
   "Windows denied access.": "Windows 拒绝了访问。",
   "Profiles": "情景模式",
-  "A test copy of StellarHub doesn't open as administrator.": "StellarHub 的测试副本不会以管理员身份打开。"
+  "A test copy of StellarHub doesn't open as administrator.": "StellarHub 的测试副本不会以管理员身份打开。",
+  "Light mode": "浅色模式",
+  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Every screen, chart and the 3D view has a calm daylight look.": "StellarHub 现在会自动跟随 Windows 的浅色或深色设置，你也可以在“设置 > 外观”中自选。每个界面、图表和 3D 视图都有安静的日间外观。",
+  "Health over time": "健康状况趋势",
+  "Tap System health on Home to see how your disks, free space, temperatures, startup and battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse.": "在主页点按“系统健康状况”，即可用通俗的话了解磁盘、可用空间、温度、启动和电池在这几周里的变化。只有情况真的变差时才会提醒你。",
+  "Gaming profile": "游戏情景模式",
+  "One click in the top bar or the tray: best performance, the apps you chose closed, notifications quiet and StellarHub calm. One more click puts everything back exactly as it was. There’s a Quiet profile for battery too.": "在顶部栏或系统托盘中点一下：性能最佳，关闭你选定的应用，通知静音，StellarHub 也保持安静。再点一下，一切都会恢复原样。另有适合用电池时的安静情景模式。",
+  "Weekly report": "每周报告",
+  "Once a week, a short summary: what was cleaned, updated and fixed, how your PC’s health is trending, and one useful tip. You can turn it off in Settings > General.": "每周一份简短总结：清理、更新和修复了什么，你的电脑健康状况的趋势，以及一条实用建议。可在“设置 > 常规”中关闭。",
+  "Calmer and lighter": "更安静、更轻快",
+  "StellarHub pauses its own background work while you play, and the new features add nothing that runs in the background. Plus many fixes.": "你玩游戏时，StellarHub 会暂停自己的后台工作，新功能也不会添加任何在后台运行的内容。另有大量修复。",
+  "See the full release notes": "查看完整的发行说明"
 }

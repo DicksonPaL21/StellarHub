@@ -28,6 +28,10 @@
 .ms-list>li{position:relative;padding-left:16px;line-height:1.5;color:var(--ink)}
 .ms-list>li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--accent2)}
 .ms-list>li b{font-weight:600}
+/* a list whose items open with a heading of their own ("What's new") */
+.ms-news{gap:var(--sp-md)}
+.ms-news>li{color:var(--mute)}
+.ms-news>li>b{display:block;color:var(--ink);margin-bottom:2px}
 .ms-row{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px var(--sp-md);padding:10px 12px;border-radius:var(--r-m);
   background:var(--raise);border:1px solid var(--line)}
 .ms-row .ri{width:32px;height:32px;border-radius:var(--r-s);display:grid;place-items:center;background:var(--raise2);color:var(--mute)}

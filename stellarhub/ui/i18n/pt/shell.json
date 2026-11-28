@@ -453,5 +453,16 @@
   "Windows asks each time.": "O Windows pergunta toda vez.",
   "Windows denied access.": "O Windows negou o acesso.",
   "Profiles": "Perfis",
-  "A test copy of StellarHub doesn't open as administrator.": "Uma cópia de teste do StellarHub não abre como administrador."
+  "A test copy of StellarHub doesn't open as administrator.": "Uma cópia de teste do StellarHub não abre como administrador.",
+  "Light mode": "Modo claro",
+  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Every screen, chart and the 3D view has a calm daylight look.": "Agora o StellarHub segue sozinho a configuração clara ou escura do Windows, ou você escolhe uma em Configurações > Aparência. Todas as telas, os gráficos e a visualização 3D ganham um visual diurno e tranquilo.",
+  "Health over time": "Integridade ao longo do tempo",
+  "Tap System health on Home to see how your disks, free space, temperatures, startup and battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse.": "Toque em Integridade do sistema no Início para ver, em palavras simples, como seus discos, o espaço livre, as temperaturas, a inicialização e a bateria estão ao longo das semanas. Ele só avisa quando algo está piorando de verdade.",
+  "Gaming profile": "Perfil de jogo",
+  "One click in the top bar or the tray: best performance, the apps you chose closed, notifications quiet and StellarHub calm. One more click puts everything back exactly as it was. There’s a Quiet profile for battery too.": "Um clique na barra superior ou na bandeja do sistema: desempenho máximo, os apps que você escolheu fechados, notificações em silêncio e o StellarHub tranquilo. Mais um clique deixa tudo exatamente como estava. Também há um perfil Silencioso para economizar bateria.",
+  "Weekly report": "Relatório semanal",
+  "Once a week, a short summary: what was cleaned, updated and fixed, how your PC’s health is trending, and one useful tip. You can turn it off in Settings > General.": "Uma vez por semana, um resumo curto: o que foi limpo, atualizado e corrigido, a tendência da integridade do seu PC e uma dica útil. Você pode desativá-lo em Configurações > Geral.",
+  "Calmer and lighter": "Mais calmo e mais leve",
+  "StellarHub pauses its own background work while you play, and the new features add nothing that runs in the background. Plus many fixes.": "O StellarHub pausa o próprio trabalho em segundo plano enquanto você joga, e os novos recursos não acrescentam nada que rode em segundo plano. E muitas correções.",
+  "See the full release notes": "Ver as notas completas da versão"
 }
