@@ -1,0 +1,45 @@
+/* StellarHub · mini sheet (3.0.0, js/minisheet.js): the small dialog of Health over time, the Weekly report and "What's
+   new". The component sheet's glass (css/sheet.css), narrower. Tokens only (no colour literals): it works in both modes. */
+.ms-o{position:fixed;inset:0;z-index:66;display:grid;place-items:center;padding:24px;visibility:hidden}
+.ms-o.on{visibility:visible}
+/* no backdrop-filter (see .cs-scrim): a plain dim */
+.ms-scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--scrim) 70%,transparent);opacity:0}
+.ms{position:relative;display:flex;flex-direction:column;width:min(560px,calc(100vw - 80px));max-height:calc(100vh - 140px);
+  border-radius:var(--r-l);background:var(--deep);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi);transform-origin:50% 50%;overflow:hidden}
+.ms::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(420px 220px at 0% 0%,color-mix(in oklab,var(--accent2) 9%,transparent),transparent 70%),radial-gradient(360px 200px at 100% 100%,color-mix(in oklab,var(--accent) 7%,transparent),transparent 70%)}
+.ms-h{position:relative;flex:none;display:flex;align-items:center;gap:var(--sp-md);padding:18px 16px 16px 20px;border-bottom:1px solid var(--line)}
+.ms-ic{width:44px;height:44px;border-radius:var(--r-m);display:grid;place-items:center;background:var(--raise2);color:var(--accent2);flex:none}
+.ms-ic svg{width:var(--ic-xl);height:var(--ic-xl)}
+.ms-t{flex:1;min-width:0}
+.ms-t h2{font:500 var(--fs-h3)/1.25 var(--display);letter-spacing:-.02em;overflow-wrap:anywhere}
+.ms-sub{display:block;font-size:var(--fs-sm);color:var(--faint);margin-top:2px}
+.ms-hx{flex:none;display:flex;align-items:center;gap:var(--sp-sm)}
+.ms-hx:empty{display:none}
+.ms-x{flex:none;align-self:flex-start}
+.ms-b{position:relative;flex:1 1 auto;min-height:0;overflow:auto;overscroll-behavior:contain;padding:16px 20px 18px;display:flex;flex-direction:column;gap:var(--sp-md);
+  scrollbar-width:thin}
+.ms-f{position:relative;flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:var(--sp-sm);padding:12px 16px 14px 20px;border-top:1px solid var(--line)}
+.ms-f .btn.ghost:first-child{margin-right:auto}
+
+/* building blocks for what the features put in the body */
+.ms-p{color:var(--mute);line-height:1.5}
+.ms-list{display:flex;flex-direction:column;gap:6px;list-style:none}
+.ms-list>li{position:relative;padding-left:16px;line-height:1.5;color:var(--ink)}
+.ms-list>li::before{content:"";position:absolute;left:2px;top:.62em;width:6px;height:6px;border-radius:50%;background:var(--accent2)}
+.ms-list>li b{font-weight:600}
+.ms-row{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px var(--sp-md);padding:10px 12px;border-radius:var(--r-m);
+  background:var(--raise);border:1px solid var(--line)}
+.ms-row .ri{width:32px;height:32px;border-radius:var(--r-s);display:grid;place-items:center;background:var(--raise2);color:var(--mute)}
+.ms-row .ri svg{width:var(--ic-m);height:var(--ic-m)}
+.ms-row b{display:block;font-weight:600;font-size:var(--fs-body)}
+.ms-row small{display:block;font-size:var(--fs-sm);color:var(--mute);line-height:1.45}
+.ms-row[data-go]{cursor:pointer;transition:border-color calc(160ms*var(--f)),background-color calc(160ms*var(--f))}
+.ms-row[data-go]:hover,.ms-row[data-go]:focus-visible{background:var(--raise2);border-color:var(--line2)}
+
+/* small windows: the sheet takes the room there is */
+@media (max-width:720px){ .ms{width:calc(100vw - 32px)} .ms-o{padding:16px} }
+@media (max-height:560px){ .ms{max-height:calc(100vh - 48px)} }
+html[data-corners=sharp] :is(.ms,.ms-row,.ms-ic,.ms-row .ri){border-radius:3px!important}
+html[data-corners=soft] .ms{border-radius:30px!important}
+html[data-corners=soft] .ms-row{border-radius:18px!important}

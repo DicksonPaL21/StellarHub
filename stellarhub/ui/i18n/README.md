@@ -7,8 +7,10 @@ French (`fr`), Simplified Chinese (`zh`), Japanese (`ja`) and Russian (`ru`).
 
 - Each language has one JSON file per area: `stellarhub/ui/i18n/<lang>/<area>.json`, a flat object
   `{ "English text": "translation" }`. Areas: `common`, `shell`, `home`, `sheet`, `widget`, `monitor`, `drivers`,
-  `remover`, `updater`, `storage`, `optimizer`, `tester`, `autopilot`, `model3d`, `engine`. The same key may appear
-  in several areas; all files of a language are merged, so keep a repeated key's translation identical.
+  `remover`, `updater`, `storage`, `optimizer`, `tester`, `autopilot`, `model3d`, `engine`, `hangar`, `privacy`,
+  `benchmark`, `backups`, `tray`, and since 3.0.0 one per feature: `appearance` (Light mode), `health` (Health over time),
+  `profiles`, `weekly` (the list is `AREAS` in `js/i18n.js`). The same key may appear in several areas; all files
+  of a language are merged, so keep a repeated key's translation identical.
 - **Interface (JavaScript):** `SH.t('Scan the disk')`, `SH.t('{n} of {total} keys', { n, total })`.
   `js/i18n.js` loads the dictionaries before any other script, so `SH.t` also works in top-level constants.
 - **Engine (Python):** `from ..i18n import tr` (or `from ...i18n import tr` inside `engine/removal/`), then

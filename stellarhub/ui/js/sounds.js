@@ -50,7 +50,7 @@ SH.on('shown', ({ shown }) => {
 });
 
 /* ---------- dialogs ---------- */
-const MODALS = '.su-ov, .cs-o.on, .hg-dlg, .mdlg, .bk-dq-o, .dq-o, .u-confirm, .bug-pop, .ar-o';
+const MODALS = '.su-ov, .cs-o.on, .hg-dlg, .mdlg, .bk-dq-o, .dq-o, .u-confirm, .bug-pop, .ar-o, .ms-o.on';
 const vis = el => el.checkVisibility ? el.checkVisibility({ checkVisibilityCSS: true }) : !!el.offsetParent;
 /* every dialog closes with a short fade (on itself, or on its backdrop and box) before it is removed: from the moment
    that fade starts it is closed, so a click on its X, Cancel or backdrop sounds at once instead of a click */
@@ -107,6 +107,8 @@ const ROWS = [
   '#v-benchmark .bm-hr',
   '#v-tester .kb-stage.marking .k:not(.nd)',
   '#v-autopilot .ap-card', '#v-autopilot .si', '#v-autopilot .lg-it',
+  /* 3.0.0: rows of a mini sheet that open something, the options of the profile popover, the System health card */
+  '.ms-row[data-go]', '.pf-opt', '.healthp[role=button]',
   'input[type=range]', 'input[type=color]',
 ].join(', ');
 const ROW_ACTS = [
@@ -117,6 +119,7 @@ const ROW_ACTS = [
   '#v-storage .st-tr[data-id]:not(.file)',
   '#v-tester .kb-stage.marking .k:not(.nd)',
   '#v-autopilot .ap-card',
+  '.ms-row[data-go]', '.pf-opt', '.healthp[role=button]',
 ].join(', ');
 
 /* ---------- clicks ---------- */

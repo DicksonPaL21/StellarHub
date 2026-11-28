@@ -13,6 +13,9 @@
   --ink:#E9EEF7; --mute:#97A3BA; --faint:#7683A0;
   --accent:#FF7A66; --accent2:#9ED6FF; --on-accent:#1C0A06;
   --ok:#7FE0B4; --warn:#F4C26B; --bad:#FF6B7A;
+  /* shadow colour, the dim behind dialogs, white paper (3.0.0): use them through color-mix, e.g.
+     color-mix(in srgb,var(--shade) 70%,transparent) instead of rgba(0,0,0,.7), so light mode can soften them */
+  --shade:#000; --scrim:#03050B; --paper:#FFFFFF;
   --f:1;
   --display:'UnbZero','Unbounded','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif; --text:'Onest','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif;
   --r-l:22px; --r-m:14px; --r-s:9px; --r-xs:5px; --r-pill:999px;
@@ -46,6 +49,26 @@ html[data-theme=eclipse]{
   --void:#000000; --deep:#090C12; --raise:rgba(158,190,240,.04); --raise2:rgba(158,190,240,.075); --raise3:rgba(158,190,240,.11);
   --line:rgba(170,200,245,.09); --line2:rgba(170,200,245,.18);
 }
+/* ---------- light mode (WP1) ----------
+   Provisional values (spec 1.4), so every 3.0.0 package can preview light mode from day one with index.html?mode=light.
+   html[data-mode] is set before the first paint by index.html's head script; nothing sets "light" yet without ?mode=,
+   so StellarHub stays dark as in 2.x. WP1 owns this block and refines it. */
+html[data-mode=light]{
+  --void:#F3F6FB; --deep:#FFFFFF;
+  --raise:rgba(30,55,100,.045); --raise2:rgba(30,55,100,.08); --raise3:rgba(30,55,100,.12);
+  --line:rgba(25,45,85,.12); --line2:rgba(25,45,85,.22);
+  --ink:#0E1626; --mute:#475570; --faint:#5D6A84;
+  --ok:#18794E; --warn:#8F5C00; --bad:#BE2D3A;
+  --shade:rgba(20,32,64,.30); --scrim:rgba(24,34,56,.55);
+  --rim:inset 0 1px 0 rgba(255,255,255,.9);
+  --lift:0 18px 40px -26px rgba(20,32,64,.28),0 2px 6px -3px rgba(20,32,64,.12);
+  --lift-hi:0 36px 80px -34px rgba(20,32,64,.35),0 10px 24px -14px rgba(20,32,64,.18);
+  --sheen:linear-gradient(180deg,color-mix(in oklab,var(--accent2) 4%,transparent),transparent 150px);
+}
+html[data-mode=light][data-theme=dusk]{ --void:#E9EDF4; --deep:#F7F9FC; --ink:#1A2233; --mute:#4A566E; --faint:#5A6680; }
+html[data-mode=light][data-theme=eclipse]{ --void:#FFFFFF; --deep:#FFFFFF; --line:rgba(10,20,40,.16); --line2:rgba(10,20,40,.28);
+  --ink:#05080F; --mute:#3A4660; --faint:#4E5A72; }
+/* ---------- end of light mode (WP1) ---------- */
 html[data-density=compact]{--r-l:18px;--r-m:12px}
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overflow:hidden}
