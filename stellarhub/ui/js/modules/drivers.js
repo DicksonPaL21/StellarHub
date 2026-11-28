@@ -344,7 +344,7 @@ function renderUpdates(el, ctx) {
     const flag = u.present === false ? [`chip bad`, t('Not connected'), t('Windows Update offers it for a device that was connected to this PC once but is not now. Installing it can replace a driver that works with an old one.')]
       : u.older ? ['chip warn', t('Older'), t('This driver is older than the one in use ({date}).', { date: fmtDateS(u.curDate) })]
       : u.classChange ? ['chip warn', t('Another kind'), t('It would replace a driver of another kind ({from}) with this one ({to}), as when a storage controller driver from the manufacturer is swapped for a generic one. Install it only if you know you need it.', { from: u.curCls, to: u.offerCls })]
-      : u.optional ? ['chip', t('Optional'), t('Windows lists it under Optional updates and does not install it by itself. Install it if a device is not working as it should.')]
+      : u.optional ? ['chip', t('Optional driver'), t('Windows lists it under Optional updates and does not install it by itself. Install it if a device is not working as it should.')]
       : null;
     return `<div class="du-row du-cols${st.sel.has(u.id) ? ' sel' : ''}" data-u="${u.id}">${CHECK.replace('class="check"', `class="check${st.sel.has(u.id) ? ' on' : ''}"`)}
       <div class="nm"><span class="ri">${ic(d.icon)}</span><div style="min-width:0"><b title="${esc(u.title || d.name)}">${esc(d.name)}</b><span>${vtxt}</span></div></div>
