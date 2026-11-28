@@ -235,6 +235,21 @@ class DiskBenchInFlightTests(unittest.TestCase):
         self.assertEqual([f for f in os.listdir(d) if f.startswith(B.TMP_PREFIX)], [])
 
 
+class HwinfoHeaderTests(unittest.TestCase):
+    def test_a_header_that_points_gigabytes_away_is_not_read(self):
+        import struct
+        from stellarhub.engine import sensors
+        head = b"SiWH" + struct.pack("<IIq", 2, 0, 0) + struct.pack("<IIIIII", 44, 0, 0, 0xF0000000, 316, 3)
+        asked = []
+
+        def shared(name, size):
+            asked.append(size)
+            return head if size == 44 else None
+        with mock.patch.object(sensors, "_read_shared", shared):
+            self.assertIsNone(sensors.hwinfo())
+        self.assertEqual(asked, [44])
+
+
 class DgpuPowerStateTests(unittest.TestCase):
     def test_the_state_of_a_card_named_differently_by_device_manager(self):
         from stellarhub.engine import telemetry as t

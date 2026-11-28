@@ -55,8 +55,8 @@ def hwinfo():
     if not head or head[:4] not in (b"SiWH", b"HWiS"):
         return None
     off_r, size_r, num_r = struct.unpack_from("<III", head, 32)
-    if not (0 < num_r < 10000 and 300 <= size_r < 4096):
-        return None
+    if not (0 < num_r < 10000 and 300 <= size_r < 4096 and 44 <= off_r < (1 << 22)):
+        return None  # a header being rewritten (or not HWiNFO's): no read of gigabytes past the block
     data = _read_shared(HWINFO_NAME, off_r + size_r * num_r)
     if not data:
         return None
