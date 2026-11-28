@@ -44,7 +44,7 @@ class ParallelQueue(unittest.TestCase):
         consts = re.search(r"^const PAR = .*?^const qWake = .*?$", src, re.S | re.M)
         assert consts, "the queue's constants"
         cls.code = "\n".join([consts.group(0)] + [js_function(src, n) for n in (
-            "payload", "startQueue", "runQueueReal", "queueWorkerDone", "queueWorker", "retryQ")])
+            "payload", "startQueue", "runQueueReal", "queueWorkerDone", "queueWorker", "retryQ", "qStateText")])
 
     def run_js(self, body):
         d = tempfile.mkdtemp()
@@ -103,6 +103,39 @@ class ParallelQueue(unittest.TestCase):
         """)
         self.assertEqual(sorted(r["first"]), ["cancel"] * 3 + ["done"] * 3)  # the three installing ones finished
         self.assertEqual(r["later"], "done")
+
+    def test_an_update_added_after_cancel_is_not_cancelled_with_the_rest(self):
+        r = self.run_js("""
+          for (let i = 0; i < 4; i++) Q.list.push(item('App ' + i));
+          startQueue();
+          await until(() => Q.list.filter(q => q.st === 'down').length === 3);
+          Q.list.forEach(q => { if (q.st === 'queued') q.st = 'cancel'; else if (q.st === 'down') q.cancelAfter = true; });
+          Q.list.push(item('Added after')); startQueue();  /* the three slots are busy: no new worker */
+          await until(() => !Q.running);
+          out({ added: Q.list[4].st, started });
+        """)
+        self.assertEqual(r["added"], "done")
+        self.assertIn("Added after", r["started"])
+
+    def test_a_row_waiting_for_another_installation_says_so(self):
+        """The engine's shape (2950f97): items[0] has st "down" and wait true during the busy wait, false after it."""
+        r = self.run_js("""
+          const mb = v => v + ' MB';
+          let prog, fin; SH.job = (m, n, a, o) => { prog = o.onProgress; started.push(a[0][0].name); const p = new Promise(res => { fin = res; }); p.cancel = () => {}; return p; };
+          Q.list.push(item('Foxit')); startQueue();
+          await until(() => !!prog);
+          const q = Q.list[0], seen = [];
+          prog({ data: { items: [{ st: 'down', p: 0, wait: true }] } }); seen.push(qStateText(q));
+          prog({ data: { items: [{ st: 'down', p: 0, wait: true }] } }); seen.push(qStateText(q));
+          prog({ data: { items: [{ st: 'down', p: 0, wait: false }] } }); seen.push(qStateText(q));
+          prog({ data: { items: [{ st: 'down', p: .4, wait: false }] } }); seen.push(qStateText(q));
+          prog({ data: { items: [{ st: 'down', p: 0, wait: true }] } }); fin({ items: [{ st: 'done' }] });
+          await until(() => !Q.running);
+          out({ seen, wait: !!q.wait, st: q.st });
+        """)
+        w = "Waiting for another installation to finish…"
+        self.assertEqual(r["seen"], [w, w, "Downloading…", "Downloading, {pct}%"])
+        self.assertEqual((r["wait"], r["st"]), (False, "done"))
 
     def test_a_retry_never_starts_an_update_that_is_already_installing(self):
         """Retry (or "Close and retry" answered after the row was retried) on a row that is installing again: nothing."""

@@ -351,9 +351,8 @@ async function queueWorker() {
     updQRow(cur);
     } catch (e) { console.error(e); }
     qWake();
-    /* Cancel while this one installed: what is still queued is cancelled too (as with one at a time), never left
-       waiting for a worker that will not come */
-    if (cur.cancelAfter) { Q.list.forEach(q => { if (q.st === 'queued') { q.st = 'cancel'; updQRow(q); } }); qWake(); return; }
+    /* Cancel while this one installed: Cancel itself cancelled everything queued then, so what is queued now was added
+       after it (the user wants it) and this worker goes on with it instead of cancelling it too */
   }
 }
 /* --- sample: simulation --- */
