@@ -475,5 +475,28 @@ class BatchUninstall(unittest.TestCase):
         un.assert_called_once()
 
 
+class DamagedManifests(unittest.TestCase):
+    """A manifest edited by hand, cut short or from a damaged disk is left out of the list; the other sessions still
+    show (one bad manifest used to raise KeyError / AttributeError and empty the whole Quarantine tab)."""
+
+    def test_a_bad_manifest_never_hides_the_others(self):
+        good = "20000102-000000-MiniRevoTestGood"
+        quarantine._save({"id": good, "program": "t", "created": 1.0, "mode": "quarantine",
+                          "items": [{"kind": "file", "target": "x", "display": "x", "status": "done", "size": 5}]})
+        self.addCleanup(quarantine.delete_session, good)
+        bad = {"list": [1, 2], "no-status": {"items": [{"kind": "file"}]}, "items-text": {"items": "abc"},
+               "size-text": {"items": [{"kind": "file", "display": "x", "status": "done", "size": "big"}]},
+               "moves-bad": {"items": [{"kind": "file", "display": "x", "status": "done", "pending_moves": [1]}]}}
+        for name, data in bad.items():
+            sid = f"20000102-000001-MiniRevoTestBad-{name}"
+            os.makedirs(quarantine._session_dir(sid), exist_ok=True)
+            with open(os.path.join(quarantine._session_dir(sid), "manifest.json"), "w", encoding="utf-8") as fh:
+                json.dump(data, fh)
+            self.addCleanup(quarantine.delete_session, sid)
+        rows = {r["id"]: r for r in quarantine.sessions()}
+        self.assertEqual((rows[good]["count"], rows[good]["size"], rows[good]["restorable"]), (1, 5, True))
+        self.assertFalse([sid for sid in rows if "MiniRevoTestBad" in sid])
+
+
 if __name__ == "__main__":
     unittest.main()

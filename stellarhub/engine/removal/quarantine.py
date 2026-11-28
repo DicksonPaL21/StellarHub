@@ -490,6 +490,8 @@ def _path_with(parts, removed):
 
 # ---------------------------------------------------------------- sessions
 def sessions():
+    """Every session, newest first. A manifest that can't be read or isn't what remove() writes (edited, truncated by
+    a crash, from a damaged disk) is left out; it never hides the other sessions."""
     out = []
     root = qroot()
     for sid in sorted(os.listdir(root), reverse=True) if os.path.isdir(root) else []:
@@ -497,25 +499,32 @@ def sessions():
         try:
             with open(mf, encoding="utf-8") as f:
                 m = json.load(f)
-        except (OSError, ValueError):
+            out.append(_session_row(sid, m))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
-        items = m.get("items", [])
-        out.append({"id": sid, "program": m.get("program"), "publisher": m.get("publisher", ""), "created": m.get("created"), "mode": m.get("mode"),
-                    "restored": m.get("restored", False),
-                    "count": sum(1 for i in items if i["status"] == "done"),
-                    "size": sum(i.get("size", 0) for i in items if i["status"] == "done"),
-                    "restorable": m.get("mode") == "quarantine" and not m.get("restored") and
-                                  any(i["status"] == "done" and i.get("restorable", True) for i in items),
-                    "pendingRestart": sum(1 for i in items if i["status"] == "done" and i.get("restart_required")),
-                    "waitingRestart": _waiting_restart(items),
-                    "unrestorableFiles": sum(i.get("unrestorable", 0) for i in items if i["status"] == "done"),
-                    "items": [{"idx": n, "kind": i["kind"], "display": i["display"], "status": i["status"],
-                               "target": i.get("target", ""), "size": i.get("size", 0),
-                               "error": i.get("error", ""),
-                               "restorable": i.get("restorable", True) and i["status"] == "done",
-                               "pendingRestart": bool(i.get("restart_required")),
-                               "unrestorable": i.get("unrestorable", 0)} for n, i in enumerate(items)]})
     return out
+
+
+def _session_row(sid, m):
+    items = m.get("items", [])
+    if not isinstance(items, list):
+        raise TypeError("items")
+    done = [i for i in items if i["status"] == "done"]
+    return {"id": sid, "program": m.get("program"), "publisher": m.get("publisher", ""), "created": m.get("created"),
+            "mode": m.get("mode"), "restored": m.get("restored", False),
+            "count": len(done),
+            "size": sum(i.get("size", 0) for i in done),
+            "restorable": m.get("mode") == "quarantine" and not m.get("restored") and
+                          any(i.get("restorable", True) for i in done),
+            "pendingRestart": sum(1 for i in done if i.get("restart_required")),
+            "waitingRestart": _waiting_restart(items),
+            "unrestorableFiles": sum(i.get("unrestorable", 0) for i in done),
+            "items": [{"idx": n, "kind": i["kind"], "display": i["display"], "status": i["status"],
+                       "target": i.get("target", ""), "size": i.get("size", 0),
+                       "error": i.get("error", ""),
+                       "restorable": i.get("restorable", True) and i["status"] == "done",
+                       "pendingRestart": bool(i.get("restart_required")),
+                       "unrestorable": i.get("unrestorable", 0)} for n, i in enumerate(items)]}
 
 
 def restore(sid, progress=None, only=None):
