@@ -200,8 +200,8 @@ every later update is silent; uninstalling removes it.
 | Small fixes | 1.2.**3** | Never interrupts you: it waits in *Settings > Updates* |
 
 Every big version also gets a **name**: a figure of Greek or Roman mythology that is also a star, moon or
-constellation, short and easy to say. **2.x is _Atlas_**; feature and fix versions keep the name of their big
-version. It shows in a corner of every view (`v2.1.0 · ATLAS`) and on the start screen, engraved on the planet.
+constellation, short and easy to say. **3.x is _Orion_** (2.x was _Atlas_); feature and fix versions keep the name of
+their big version. It shows in a corner of every view (`v3.0.0 · ORION`) and on the start screen, engraved on the planet.
 
 #### Why an antivirus may flag it
 
