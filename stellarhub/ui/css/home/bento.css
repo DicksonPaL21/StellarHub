@@ -161,6 +161,10 @@ html[data-int=min] .hv-bento *{animation:none!important}
 .hv-bento .nums small{white-space:nowrap}
 .hv-bento .bt{container-type:size}
 .hv-bento .meta .k,.hv-bento .lbar>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+/* the System tile's "Up 3 h 20 min": where the sentence is wider than the tile (French, Spanish, Japanese at 1280 x 672) the
+   time goes to a second line instead of being cut (there is room for it at every window size) */
+.hv-bento .a-sys .lbar>span{white-space:normal}
+.hv-bento .a-sys .lbar b{white-space:nowrap}
 @container (max-height:150px){
   .hv-bento .tilt{padding:9px 12px 10px!important}
   .hv-bento .art{display:none!important}

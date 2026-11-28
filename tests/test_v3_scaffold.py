@@ -201,6 +201,14 @@ class Percent(unittest.TestCase):
             self.assertIn(s, read("js", *f.split("/")), f)
         self.assertNotIn("PCT_SP = {", read("js", "modules", "monitor.js"))   # one rule, in core.js
 
+    def test_the_system_tile_never_cuts_the_uptime(self):
+        """Home (Mosaic) at 1280 x 672 cut "Allumé depuis 3 h…" in French, Spanish and Japanese: the time now goes to a
+        second line (measured in Edge: it fits the tile at 1050 x 610 to 1920 x 1000)."""
+        css = read("css", "home", "bento.css")
+        self.assertIn(".hv-bento .a-sys .lbar>span{white-space:normal}", css)
+        self.assertIn(".hv-bento .a-sys .lbar b{white-space:nowrap}", css)       # the time itself stays whole
+        self.assertIn("SH.t('Up {time}', { time: '<b data-l=\"up\">–</b>' })", read("js", "home", "bento.js"))
+
 
 class EngineStubs(unittest.TestCase):
     """The frozen contracts: names the UI may call, and safe answers until each package writes the bodies."""
