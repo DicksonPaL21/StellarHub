@@ -820,7 +820,10 @@ function renderBatch(el) {
   });
   if (REAL()) { list.innerHTML = `<div class="empty"><b>${T('Reading programs…')}</b></div>`; ensureReal().then(() => { build(); drawQueue(); }).catch(e => { list.innerHTML = SH.emptyState({ art: 'error', small: true, title: T('Could not read the list'), text: esc(jobErr(e)) }); }); }
   else { build(); drawQueue(); }
-  refreshers.add(() => { if (!running && el.isConnected) { const keep = [...sel].filter(id => PROGRAMS.some(p => p.id === id)); sel.clear(); keep.forEach(id => sel.add(id)); build(); drawQueue(); } });
+  /* the tab is drawn again after a batch (onDone): this one's list is gone then, and so is its refresher (the old one
+     wrote its empty queue's count and a disabled Uninstall over the new view's, even while a new batch ran) */
+  const rf = () => { if (!list.isConnected) { refreshers.delete(rf); return; } if (!running) { const keep = [...sel].filter(id => PROGRAMS.some(p => p.id === id)); sel.clear(); keep.forEach(id => sel.add(id)); build(); drawQueue(); } };
+  refreshers.add(rf);
 }
 
 /* ================= Watched install ================= */

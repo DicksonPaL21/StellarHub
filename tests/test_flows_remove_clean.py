@@ -169,5 +169,29 @@ class OptimizerUndo(Node):
         self.assertRegex(run, r"let freed = 0; const log = \[\];\s*/\*[^*]*\*/\s*last\.startupChanged = \[\]; last\.svcBackup = null; last\.prevAc = null;\s*for \(const s of steps\)")
 
 
+@unittest.skipUnless(shutil.which("node"), "needs Node.js")
+class RemoverBatch(Node):
+    def test_a_batch_tab_drawn_again_leaves_one_refresher(self):
+        src = read("js", "modules", "remover.js")
+        code = "\n".join([js_line(src, "const PL = "), js_line(src, "const wait = "), js_line(src, "const fmtMB = "),
+                          js_line(src, "const CHK = "), js_line(src, "const ALLCHK = "), js_function(src, "setTri"),
+                          js_line(src, "const triKeys = "), js_line(src, "const QUEUE_EMPTY = "), js_object(src, "const API = {"),
+                          js_function(src, "renderBatch")])
+        out = self.run_js(STUBS.replace("REAL = () => true", "REAL = () => false") + r"""
+          const sessions = [], qDays = 14, rnd = () => .5, leftoversFor = () => [], openFlow = noop;
+          El.prototype.insertAdjacentHTML = function (pos, h) { const tmp = new El('div'); tmp.innerHTML = h;
+            for (const k of tmp.children.slice()) { if (pos === 'afterbegin') { k.parentElement = this; this.children.unshift(k); } else this.appendChild(k); } };
+          PROGRAMS.push({ id: 'p1', name: 'One', pub: 'A', mb: 10, prot: false, silent: true }, { id: 'p2', name: 'Two', pub: 'B', mb: 20, prot: false, silent: true });
+          const el = document.body.appendChild(new El('section'));
+          """ + code + r"""
+          renderBatch(el); renderBatch(el);                         /* drawn again, as after a batch */
+          $('.pr[data-p="p1"]', el).click();
+          $('#rbGo', el).click(); await tick(5);                    /* the new batch runs (its restore point) */
+          refresh();
+          out({ refreshers: refreshers.size, n: $('#rbN', el).textContent });
+        """)
+        self.assertEqual(out, {"refreshers": 1, "n": "1"})
+
+
 if __name__ == "__main__":
     unittest.main()
