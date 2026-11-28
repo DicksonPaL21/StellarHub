@@ -524,7 +524,23 @@ def _install_one(job, it, opts, report):
         return "fail", tr("winget isn't available on this PC. Install or update App Installer from the Microsoft Store."), {}
     kw = {"on_tick": on_tick} if run is U._stream else {}
     cmd = install_command(it, opts)
-    code, out = run(cmd, on_text, job=job, timeout=3600, **kw)
+
+    def attempt(c):
+        # Windows installs one MSI at a time: while Program Updater (up to three at once) or Windows Update installs
+        # something, an installer here is refused ("another installation is running"); it waits its turn, like there
+        for k in range(U._BUSY_TRIES):
+            code, out = run(c, on_text, job=job, timeout=3600, **kw)
+            if job.cancelled or not U._install_busy(code, out) or k == U._BUSY_TRIES - 1:
+                return code, out
+            job.log(f"Another installation is running: trying again in {U._BUSY_WAIT} s")
+            state["phase"] = "down"
+            report("down", 0)
+            for _ in range(U._BUSY_WAIT * 2):
+                if job.cancelled:
+                    return code, out
+                time.sleep(.5)
+        return code, out
+    code, out = attempt(cmd)
     note = None
     if not job.cancelled and "--scope" in cmd and _hexc(code) == NO_APPLICABLE:
         # no installer for that scope: install it the only way the package offers
@@ -532,7 +548,7 @@ def _install_one(job, it, opts, report):
         state["phase"] = "down"
         report("down", 0)
         note = tr("This app only installs for all users.") if opts.get("scope") == "user" else tr("This app only installs for your account.")
-        code, out = run(install_command(it, opts, scope=False), on_text, job=job, timeout=3600, **kw)
+        code, out = attempt(install_command(it, opts, scope=False))
     if job.cancelled:
         return "cancel", tr("Cancelled"), {}
     hexc = _hexc(code)

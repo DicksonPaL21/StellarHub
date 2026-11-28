@@ -223,6 +223,22 @@ class Queue(TempData):
         self.assertEqual(run["scope"], "user")
         self.assertEqual([x["st"] for x in run["items"]], ["done", "fail", "skip", "done"])
 
+    def test_an_install_windows_refuses_while_another_runs_waits_its_turn(self):
+        from unittest import mock
+        from stellarhub.engine import updater as U
+        calls = self.fake({
+            "Wait.App": [(0x8A150102, ["Another installation is already in progress."]),
+                         (0x8A150049, ["Installer failed with exit code: 1618"]),
+                         (0, ["Successfully installed"])],
+            "Never.App": [(0x8A150102, ["busy"])] * U._BUSY_TRIES,
+        })
+        with mock.patch.object(U, "_BUSY_WAIT", 0):
+            r = h.install(FakeJob(), [{"id": "Wait.App", "name": "Wait"}, {"id": "Never.App", "name": "Never"}], {})
+        self.assertEqual([s["st"] for s in r["items"]], ["done", "fail"])
+        self.assertEqual(sum(1 for c in calls if "Wait.App" in c), 3)
+        self.assertEqual(sum(1 for c in calls if "Never.App" in c), U._BUSY_TRIES)  # then it says why
+        self.assertEqual(r["items"][1]["msg"], tr("Another installation is running. Try again when it finishes."))
+
     def test_cancel_stops_the_queue(self):
         def run(cmd, on_text=None, job=None, timeout=None):
             job.cancelled = True
