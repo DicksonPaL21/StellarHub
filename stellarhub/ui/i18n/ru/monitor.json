@@ -351,5 +351,7 @@
   "{t} °C, warning at {max} °C": "{t} °C, предупреждение при {max} °C",
   "Data written": "Записано данных",
   "Spare blocks": "Резервные блоки",
-  "Media errors": "Ошибки носителя"
+  "Media errors": "Ошибки носителя",
+  "whole processor": "весь процессор",
+  "Windows has no energy meter for this processor, and reading its own power sensor needs a kernel driver, which StellarHub does not install.": "В Windows нет счётчика энергии для этого процессора, а для чтения его собственного датчика мощности нужен драйвер ядра, который StellarHub не устанавливает."
 }
