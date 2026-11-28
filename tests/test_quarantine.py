@@ -498,5 +498,41 @@ class DamagedManifests(unittest.TestCase):
         self.assertFalse([sid for sid in rows if "MiniRevoTestBad" in sid])
 
 
+class PipeInNames(unittest.TestCase):
+    """A registry value (or key) whose name holds "|": RegRef.from_str split its id from the left, so "Foo|bar" became
+    the whole key and removing that one leftover value took every value of its key. The key is this test's own
+    (HKCU, Software, MiniRevoTest-<random>, deleted afterwards)."""
+
+    def setUp(self):
+        self.key = rf"Software\MiniRevoTest-{uuid.uuid4().hex[:12]}"
+        self.addCleanup(lambda: registry.delete_tree(RegRef("HKCU", self.key)))
+        k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, self.key + r"\Vals")
+        winreg.SetValueEx(k, "Foo|bar", 0, winreg.REG_SZ, "leftover")
+        winreg.SetValueEx(k, "keep", 0, winreg.REG_SZ, "still needed")
+        winreg.CloseKey(k)
+
+    def test_ids_round_trip(self):
+        for ref in (RegRef("HKCU", self.key + r"\Vals", 0, "Foo|bar"), RegRef("HKCU", r"Software\A|B", 0, "v|1"),
+                    RegRef("HKLM", r"SOFTWARE\X", registry.V64), RegRef("HKLM", r"SOFTWARE\X", registry.V32, ""),
+                    RegRef("HKCU", r"Software\X", 0, "|0|")):
+            with self.subTest(ref=ref):
+                self.assertEqual(RegRef.from_str(ref.to_str()), ref)
+        for bad in ("HKCU|x", "HKCU|x|0|v|2", "HKCU|x|zz|v|1", "HKCU|x|0|v|0"):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                RegRef.from_str(bad)
+
+    def test_removing_the_value_leaves_its_key(self):
+        ref = RegRef("HKCU", self.key + r"\Vals", 0, "Foo|bar")
+        with mock.patch.object(quarantine.system, "delete_on_reboot", return_value=False):
+            r = quarantine.remove({"id": "t", "name": "MiniRevo Test Pipe"},
+                                  [{"kind": "regvalue", "target": ref.to_str(), "display": "v"}])
+        self.addCleanup(quarantine.delete_session, r["session"])
+        self.assertEqual((r["ok"], r["failed"]), (1, 0))
+        self.assertIsNone(registry.read_value_full(ref))
+        self.assertEqual(registry.get_value(winreg.HKEY_CURRENT_USER, self.key + r"\Vals", "keep"), "still needed")
+        quarantine.restore(r["session"])
+        self.assertEqual(registry.read_value_full(ref)[0], "leftover")
+
+
 if __name__ == "__main__":
     unittest.main()

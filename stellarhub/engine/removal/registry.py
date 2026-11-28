@@ -48,8 +48,23 @@ class RegRef:
 
     @staticmethod
     def from_str(s):
-        hive, path, view, value, has_value = s.split("|", 4)
-        return RegRef(hive, path, int(view), value if has_value == "1" else None)
+        """The RegRef of to_str()'s "hive|path|view|value|has value". A value name (or a key name) may itself hold "|":
+        split from the left, "Foo|bar" in the Run key gave has value = "bar|1", so the value became None and the ref
+        named the whole key (a removal or a registry fix would then have taken every value of that key). The view is
+        found as the first field that is a view, the flag is the last field and the value is what lies between."""
+        parts = s.split("|")
+        if len(parts) < 5 or parts[-1] not in ("0", "1"):
+            raise ValueError(f"not a registry reference: {s!r}")
+        views = (str(0), str(V64), str(V32))
+        i = next((i for i in range(2, len(parts) - 1) if parts[i] in views), None)
+        if i is None:
+            raise ValueError(f"not a registry reference: {s!r}")
+        hive, path, view, value = parts[0], "|".join(parts[1:i]), int(parts[i]), "|".join(parts[i + 1:-1])
+        if parts[-1] == "0":
+            if value:
+                raise ValueError(f"not a registry reference: {s!r}")
+            value = None
+        return RegRef(hive, path, view, value)
 
 
 def open_key(ref_or_root, path=None, view=0, access=winreg.KEY_READ):
