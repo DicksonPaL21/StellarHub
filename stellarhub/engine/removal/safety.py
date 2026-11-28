@@ -186,6 +186,8 @@ class Context:
         self.forbidden = forbidden_trees() | paths.self_paths()
         self.exceptions = forbidden_exceptions()
         self.personal = personal_roots()
+        # the Desktop's folders are the user's: where it is now and, when OneDrive backup moved it, the profile's own
+        self.desktops = _norm_set([kf("Desktop"), _j(kf("Profile"), "Desktop")])
         self.shared_dlls = read_shared_dlls() if shared_dlls is None else shared_dlls
         self.target = target
         tloc = norm_path(target.get("location")) if target else ""
@@ -239,8 +241,7 @@ class Context:
             if count > 1 and within_norm(dll, n):
                 return tr("Contains files shared with other programs (SharedDLLs)"), False
         personal = any(within_norm(n, r) for r in self.personal)
-        desk = norm_path(kf("Desktop"))
-        if desk and within_norm(n, desk) and os.path.isdir(path):
+        if not personal and any(within_norm(n, d) for d in self.desktops) and os.path.isdir(path):
             personal = True
         return None, personal
 

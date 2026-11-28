@@ -172,6 +172,11 @@ class MovedProfileFolders(unittest.TestCase):
             old_docs = os.path.join(prof, "Documents")
             self.assertIsNotNone(c.check_path(old_docs)[0])
             self.assertEqual(c.check_path(os.path.join(old_docs, "SomeApp", "notes.txt")), (None, True))
+            # a folder on the profile's own Desktop is the user's too, not only one on the Desktop OneDrive moved
+            old_desk_dir = os.path.join(prof, "Desktop", "Tesis 2026")
+            os.makedirs(old_desk_dir)
+            self.assertEqual(c.check_path(old_desk_dir), (None, True))
+            self.assertEqual(c.check_path(os.path.join(prof, "Desktop", "FooApp.lnk")), (None, False))
         for n in ("Desktop", "Documents", "Downloads", "Pictures", "Videos", "Saved Games"):
             self.assertIn(norm_path(os.path.join(prof, n)), pe, n)
         for n in ("Documents", "Pictures", "Music", "Videos", "Downloads", "Saved Games"):
