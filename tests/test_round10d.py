@@ -18,7 +18,8 @@ checked in the CSS they live in.
 - A module or quick action from the tray panel or menu (or a notification, a toast's View) while Settings was open in
   the main window switched the module under the sheet: the window came up still showing Settings.
 - The tray panel's tiles read "Процесс...", "Видеокар..." (and "Carte graph..." in French): a name that does not fit
-  its quarter takes the widget's short one (CPU, GPU), the full name as the tooltip."""
+  its quarter takes the widget's short one (CPU, GPU), the full name as the tooltip.
+- In Settings, X ran the newest toast's action (Undo after Reset settings) but the hint bar did not show it."""
 import json
 import os
 import re
@@ -101,6 +102,11 @@ class HintBarInSettings(unittest.TestCase):
         css = read("css", "gamepad.css")
         self.assertIn("#padHints.in-sheet{left:24px;bottom:98px;transform:none;z-index:120}", css)
         self.assertIn("html.pad-hints .sheet .body{padding-bottom:84px}", css)
+
+    def test_the_settings_hints_offer_the_toast_action(self):
+        body = js_function(read("js", "gamepad.js"), "hintItems")
+        line = next(l for l in body.splitlines() if "state.setOpen && sc.id === 'setO'" in l)
+        self.assertIn("...x,", line)
 
     def test_the_settings_floor_is_the_hint_bar_in_the_sheet(self):
         src = read("js", "gamepad.js")

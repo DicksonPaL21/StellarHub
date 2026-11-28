@@ -504,7 +504,8 @@ function hintItems() {
     const reading = cur === inner;
     return [...(reading ? [['DPAD', t('Scroll')]] : [['A', aLabel(cur)], ...range]), ['B', t('Leave')], ['LB RB', t('Pages')], ['RS', t('Scroll')], ...x];
   }
-  if (state.setOpen && sc.id === 'setO') return [['A', aLabel(cur)], ...range, ['B', t('Close')], ['LB RB', t('Sections')], ['MENU', t('Close')]];
+  /* X: Settings' own toasts too (Undo after Reset settings): X ran it there, the bar did not say so */
+  if (state.setOpen && sc.id === 'setO') return [['A', aLabel(cur)], ...range, ['B', t('Close')], ...x, ['LB RB', t('Sections')], ['MENU', t('Close')]];
   if (state.palOpen) return [['A', t('Open')], ['B', t('Close')], ['Y', t('Close')]];
   if (sc !== document.body) return [['A', aLabel(cur)], ...range, ['B', t('Close')]];
   const tabs = $('#v-' + state.view + ' .subnav'), hk = hooked();
