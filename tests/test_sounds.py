@@ -136,7 +136,7 @@ class SoundFiles(unittest.TestCase):
         self.assertEqual((t["percent_step"]["steps"], t["percent_step"]["gap"]), (9, 85))
         # the Benchmark score: the step goes with the paint of the number (rollNumber), never on its own
         bench = read("js", "modules", "benchmark.js")
-        self.assertIn("SH.rollNumber(sc, fmtInt(p * 100) + '%', { percent: p * 100 })", bench)
+        self.assertIn("SH.rollNumber(sc, SH.fmtPct(p * 100), { percent: p * 100 })", bench)
         self.assertNotIn("SH.sound.percent", bench)
         self.assertNotIn("percent:", re.search(r"Object\.assign\(sound, \{(.*?)\n\}\);", read("js", "core.js"), re.S).group(1))
         for ev in ("toggle_on", "toggle_off"):

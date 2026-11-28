@@ -11,6 +11,13 @@ from ..i18n import tr
 
 
 class MainWindowApi:
+    # ---------- color mode (WP1) ----------
+    def set_color_mode(self, light):
+        """Light mode (3.0.0): SH.applyMode() tells the engine the mode it resolved, so the window frame, its border and
+        the tray panel and widget windows follow (WP1: winmgr.apply_color_mode, chrome.py, config.bg). Until then nothing
+        changes and StellarHub stays dark, as in 2.x."""
+        return True
+
     # ---------- custom window frame ----------
     def win_drag(self):
         self._chrome and self._chrome.drag()

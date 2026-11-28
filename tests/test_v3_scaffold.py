@@ -175,6 +175,8 @@ class InterfaceSettings(unittest.TestCase):
         self.assertIn("/* weekly x (WP4) */", core)
         out = run_core("out([SH.resolveMode(), SH.tone('#FF7A66', 'light'), typeof SH.applyMode()]);")
         self.assertEqual(out, ["dark", "#FF7A66", "undefined"])   # dark until WP1, as in 2.x
+        from stellarhub.api import Api
+        self.assertTrue(Api().set_color_mode(True))                # the engine side of applyMode(), a no-op until WP1
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node.js")
