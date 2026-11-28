@@ -102,5 +102,80 @@ class AdlTests(unittest.TestCase):
         self.assertTrue(paths and all(p.endswith(("\\system32\\atiadlxx.dll", "\\system32\\atiadlxy.dll")) for p in paths), paths)
 
 
+class NvmeAnswerTests(unittest.TestCase):
+    @staticmethod
+    def answer(data, version=48, off=40, dlen=None):
+        import struct
+        head = struct.pack("<II", version, 48) + struct.pack("<IIIIIIIIII", 3, 2, 2, 0, off, len(data) if dlen is None else dlen,
+                                                              0, 0, 0, 0)
+        return head + data
+
+    def test_reads_where_the_descriptor_says(self):
+        from stellarhub.engine import monitor
+        log = bytes(range(256)) * 2
+        self.assertEqual(monitor._nvme_payload(self.answer(log), 512), log)
+
+    def test_a_short_or_odd_answer_is_not_read_as_zeros(self):
+        from stellarhub.engine import monitor
+        log = bytes(512)
+        self.assertIsNone(monitor._nvme_payload(self.answer(log, version=0), 512))     # not a descriptor
+        self.assertIsNone(monitor._nvme_payload(self.answer(log, off=8), 512))         # data offset inside the header
+        self.assertIsNone(monitor._nvme_payload(self.answer(log, dlen=0), 512))        # no data
+        self.assertIsNone(monitor._nvme_payload(self.answer(log)[:300], 512))          # cut short by the driver
+        self.assertIsNone(monitor._nvme_payload(b"\x30\x00", 512))
+        self.assertEqual(len(monitor._nvme_payload(self.answer(log[:256], dlen=256), 512)), 256)  # less, as it says
+
+
+class _Dev:
+    def __init__(self, iid, problem, **p):
+        self.iid, self.problem, self.p = iid, problem, p
+
+    def prop(self, k):
+        return self.p.get(k)
+
+
+class MonitorHealthTests(unittest.TestCase):
+    DEVS = [_Dev("USB\\A\\1", 0, cls="USB", desc="Generic USB Hub"),
+            _Dev("USB\\B\\2", 43, cls="USB", desc="Unknown USB Device (Device Descriptor Request Failed)"),
+            _Dev("PCI\\C\\3", 0, cls="Display", friendly="NVIDIA GeForce RTX 5070 Laptop GPU", desc="x"),
+            _Dev("ROOT\\D\\4", 28, desc="Some device"),          # no driver, no class
+            _Dev("ROOT\\E\\5", None, cls="System", desc="??")]   # its status could not be read: not counted as OK
+
+    def test_devices_as_the_script_gave_them(self):
+        from stellarhub.engine import monitor
+        with mock.patch.object(drivers, "present_devices", lambda: iter(self.DEVS)):
+            errs, classes = monitor._health_devices()
+        self.assertEqual(errs, [{"name": "Unknown USB Device (Device Descriptor Request Failed)", "code": 43, "cls": "USB", "id": "USB\\B\\2"},
+                                {"name": "Some device", "code": 28, "cls": None, "id": "ROOT\\D\\4"}])
+        self.assertEqual(sorted((c["cls"], c["n"], c["bad"]) for c in classes),
+                         [("", 1, 1), ("Display", 1, 0), ("System", 1, 1), ("USB", 2, 1)])
+
+    def test_only_the_events_are_asked_to_powershell(self):
+        from stellarhub.engine import monitor
+        ev = [{"src": "disk", "id": 7, "level": 2, "t": "2026-11-28T10:00:00+01:00", "msg": "bad block"}] * 2
+        scripts = []
+
+        def fake_ps(script, timeout=90, as_list=False):
+            scripts.append(script)
+            return ev
+        with mock.patch.object(drivers, "present_devices", lambda: iter(self.DEVS)), \
+                mock.patch.object(monitor, "ps_json", fake_ps):
+            r = monitor.health()
+        self.assertEqual(scripts, [monitor._EVENTS_PS])
+        self.assertEqual(len(r["errors"]), 2)
+        self.assertEqual([(e["id"], e["count"]) for e in r["events"]], [(7, 2)])
+        self.assertIsInstance(r["fastStartup"], bool)
+
+    def test_the_whole_script_when_setupapi_fails(self):
+        from stellarhub.engine import monitor
+        whole = {"errors": [], "classes": [{"cls": "USB", "n": 3, "bad": 0}], "events": [], "boot": None, "fastStartup": False}
+
+        def boom():
+            raise OSError("SetupDiGetClassDevs failed")
+        with mock.patch.object(drivers, "present_devices", boom), \
+                mock.patch.object(monitor, "ps_json", lambda s, timeout=90, as_list=False: whole if s == monitor._HEALTH_PS else []):
+            self.assertEqual(monitor.health()["classes"], whole["classes"])
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -559,9 +559,24 @@ def _nvme_query(disk_no, data_type, value, length):
         got = wintypes.DWORD()
         if not k32.DeviceIoControl(h, _IOCTL_STORAGE_QUERY_PROPERTY, buf, size, buf, size, ctypes.byref(got), None):
             return None
-        return buf.raw[head:head + length] if got.value >= head + 6 else None
+        return _nvme_payload(buf.raw[:min(got.value, size)], length)
     finally:
         k32.CloseHandle(h)
+
+
+def _nvme_payload(raw, length):
+    """The data of a STORAGE_PROTOCOL_DATA_DESCRIPTOR answer (Version and Size 48, then STORAGE_PROTOCOL_SPECIFIC_DATA
+    whose ProtocolDataOffset / ProtocolDataLength say where the data is), or None for an answer that is not one: a
+    driver that returns less than it was asked for (or a different layout) is not read as zeros."""
+    import struct
+    if len(raw) < 48:
+        return None
+    version, dsize = struct.unpack_from("<II", raw, 0)
+    off, dlen = struct.unpack_from("<II", raw, 8 + 16)
+    if version != 48 or dsize != 48 or off < 40 or not dlen:
+        return None
+    data = raw[8 + off:8 + off + min(dlen, length)]
+    return data if len(data) == min(dlen, length) else None
 
 
 def _parse_nvme_health(d):
@@ -971,15 +986,63 @@ EVENT_HELP = {
 }
 
 
-def health():
-    r = ps_json(r"""
+_HEALTH_PS = r"""
 $err = @(Get-CimInstance Win32_PnPEntity -Filter 'ConfigManagerErrorCode<>0' -ErrorAction SilentlyContinue | ForEach-Object { [pscustomobject]@{ name=$_.Name; code=$_.ConfigManagerErrorCode; cls=$_.PNPClass; id=$_.PNPDeviceID } })
 $cls = @(Get-PnpDevice -PresentOnly -ErrorAction SilentlyContinue | Group-Object Class | ForEach-Object { [pscustomobject]@{ cls=$_.Name; n=$_.Count; bad=@($_.Group | Where-Object { $_.Status -ne 'OK' }).Count } })
 $ev = @(Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2; StartTime=(Get-Date).AddDays(-7)} -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object {
   [pscustomobject]@{ src=$_.ProviderName; id=$_.Id; level=$_.Level; t=$_.TimeCreated.ToString('o'); msg=(($_.Message -split "`n")[0]).Trim() } })
 $os = Get-CimInstance Win32_OperatingSystem
 $fast = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -ErrorAction SilentlyContinue).HiberbootEnabled
-[pscustomobject]@{ errors=$err; classes=$cls; events=$ev; boot=$os.LastBootUpTime.ToString('o'); fastStartup=($fast -eq 1) }""", timeout=60) or {}
+[pscustomobject]@{ errors=$err; classes=$cls; events=$ev; boot=$os.LastBootUpTime.ToString('o'); fastStartup=($fast -eq 1) }"""
+_EVENTS_PS = r"""
+@(Get-WinEvent -FilterHashtable @{LogName='System'; Level=1,2; StartTime=(Get-Date).AddDays(-7)} -MaxEvents 60 -ErrorAction SilentlyContinue | ForEach-Object {
+  [pscustomobject]@{ src=$_.ProviderName; id=$_.Id; level=$_.Level; t=$_.TimeCreated.ToString('o'); msg=(($_.Message -split "`n")[0]).Trim() } })"""
+
+
+def _health_devices():
+    """(errors, classes) as _HEALTH_PS gives them, from SetupAPI in this process (~20 ms; Win32_PnPEntity and
+    Get-PnpDevice took ~2.2 s of the PowerShell script): the connected devices with a problem, and the connected
+    devices per class with how many are not working ("bad": Get-PnpDevice's Status other than OK)."""
+    from .drivers import present_devices
+    errs, classes = [], {}
+    for d in present_devices():
+        c = d.prop("cls")
+        g = classes.setdefault(c or "", {"cls": c or "", "n": 0, "bad": 0})
+        g["n"] += 1
+        if d.problem != 0:
+            g["bad"] += 1
+        if d.problem:
+            errs.append({"name": d.prop("friendly") or d.prop("desc"), "code": d.problem, "cls": c, "id": d.iid})
+    return errs, list(classes.values())
+
+
+def _fast_startup():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Power") as k:
+            return winreg.QueryValueEx(k, "HiberbootEnabled")[0] == 1
+    except OSError:
+        return False
+
+
+def _health_data():
+    """The health data: devices from SetupAPI and the System log's errors from PowerShell, at the same time; the
+    whole PowerShell script when SetupAPI cannot list the devices."""
+    def devices():
+        try:
+            return _health_devices()
+        except Exception:  # noqa: BLE001
+            return None
+    dev, events = gather(devices, lambda: ps_json(_EVENTS_PS, timeout=60, as_list=True))
+    if dev is None:
+        return ps_json(_HEALTH_PS, timeout=60) or {}
+    import datetime
+    boot = datetime.datetime.fromtimestamp(psutil.boot_time()).astimezone().isoformat()
+    return {"errors": dev[0], "classes": dev[1], "events": events or [], "boot": boot, "fastStartup": _fast_startup()}
+
+
+def health():
+    r = _health_data()
     errs = r.get("errors") or []
     if isinstance(errs, dict):
         errs = [errs]
