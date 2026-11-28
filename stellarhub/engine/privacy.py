@@ -1976,6 +1976,10 @@ def persist_findings(items, hooks_ok=True):
 _HASH_LOCK = threading.Lock()
 _HASHES = {"file": None, "d": {}}
 _HASH_KEEP = 3000
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+TREE_MAX_FILES = 20000           # a browser extension's folder bigger than this can't be pinned down (nothing to trust)
+TREE_MAX_BYTES = 512 * 1024 * 1024
+_TRUST_PATH_MAX = 1024           # the longest path settings.trusted_autostart keeps
 
 
 def _hashes():
@@ -1986,20 +1990,7 @@ def _hashes():
     return _HASHES["d"]
 
 
-def file_sha256(path):
-    """SHA-256 of a file (lowercase hex), or None when it can't be read. Cached in memory and on disk by path, size and
-    modification time, so a check only reads the files that are new or changed."""
-    try:
-        st = os.stat(path)
-    except (OSError, TypeError, ValueError):
-        return None
-    if not os.path.isfile(path):
-        return None
-    k = f"{paths.norm_path(path)}|{st.st_size}|{st.st_mtime_ns}"
-    with _HASH_LOCK:
-        h = _hashes().get(k)
-    if h:
-        return h
+def _sha256_of(path):
     d = hashlib.sha256()
     try:
         with open(path, "rb") as fh:
@@ -2007,7 +1998,33 @@ def file_sha256(path):
                 d.update(chunk)
     except OSError:
         return None
-    h = d.hexdigest()
+    return d.hexdigest()
+
+
+def file_sha256(path, fresh=False):
+    """SHA-256 of a file (lowercase hex), or None when it can't be read. Cached in memory and on disk by path, size,
+    modification time and file id, so a check only reads the files that are new or changed; fresh=True always reads
+    the file (what "Mark as safe" trusts is never taken from the cache)."""
+    try:
+        st = os.stat(path)
+    except (OSError, TypeError, ValueError):
+        return None
+    if not os.path.isfile(path):
+        return None
+    k = f"{paths.norm_path(path)}|{st.st_size}|{st.st_mtime_ns}|{st.st_ino}"
+    if not fresh:
+        with _HASH_LOCK:
+            h = _hashes().get(k)
+        if isinstance(h, str) and _HEX64.match(h):     # the cache file is the user's: a damaged value is read again
+            return h
+    h = _sha256_of(path)
+    if h is None:
+        return None
+    _hash_put(k, h)
+    return h
+
+
+def _hash_put(k, h):
     with _HASH_LOCK:
         c = _hashes()
         c[k] = h
@@ -2018,30 +2035,83 @@ def file_sha256(path):
             _write_json(_HASHES["file"], c)
         except OSError:
             pass
+
+
+def _tree_files(root):
+    """[(relative path, size, mtime_ns, file id)] of every file in a folder, sorted; None when it holds a link or a
+    junction, can't be listed, or is bigger than TREE_MAX_FILES / TREE_MAX_BYTES. Chromium's _metadata folder (the
+    hashes Chromium itself computes and may rewrite) is left out."""
+    out, total, stack = [], 0, [""]
+    while stack:
+        rel = stack.pop()
+        try:
+            with os.scandir(os.path.join(root, rel) if rel else root) as it:
+                for x in it:
+                    r = os.path.join(rel, x.name) if rel else x.name
+                    if x.is_symlink() or x.is_junction():
+                        return None
+                    if x.is_dir(follow_symlinks=False):
+                        if rel or x.name.lower() != "_metadata":
+                            stack.append(r)
+                        continue
+                    st = x.stat(follow_symlinks=False)
+                    total += st.st_size
+                    out.append((r, st.st_size, st.st_mtime_ns, st.st_ino))
+                    if len(out) > TREE_MAX_FILES or total > TREE_MAX_BYTES:
+                        return None
+        except OSError:
+            return None
+    out.sort(key=lambda x: x[0].lower())
+    return out
+
+
+def tree_sha256(root, fresh=False):
+    """One SHA-256 for a whole folder (an unpacked browser extension: its scripts, not only its manifest): each file's
+    relative path and content, in order. None when it can't be pinned down (see _tree_files). Cached like
+    file_sha256, keyed by every file's path, size, date and id."""
+    files = _tree_files(root)
+    if not files:
+        return None
+    k = "tree|" + hashlib.sha256(f"{paths.norm_path(root)}|{files!r}".encode("utf-8", "surrogatepass")).hexdigest()
+    if not fresh:
+        with _HASH_LOCK:
+            h = _hashes().get(k)
+        if isinstance(h, str) and _HEX64.match(h):
+            return h
+    d = hashlib.sha256()
+    for r, _, _, _ in files:
+        fh = _sha256_of(os.path.join(root, r))
+        if fh is None:
+            return None
+        d.update(r.replace("\\", "/").lower().encode("utf-8", "surrogatepass") + b"\0" + bytes.fromhex(fh))
+    h = d.hexdigest()
+    _hash_put(k, h)
     return h
 
 
 def _target(e):
-    """The file an auto-start item stands for: the program it runs, or a browser extension's manifest (or package)."""
+    """What an auto-start item stands for: the program it runs, or a browser extension's package file or folder."""
     if e.get("kind") == "ext":
         p = e.get("path") or ""
-        if p and os.path.isfile(p):
-            return p
-        m = os.path.join(p, "manifest.json") if p else ""
-        return m if m and os.path.isfile(m) else ""
+        return p if p and os.path.isabs(p) and os.path.exists(p) else ""
     exe = e.get("exe") or ""
     return exe if exe and os.path.isabs(exe) and not e.get("missing") and os.path.isfile(exe) else ""
 
 
-def identity(e):
+def identity(e, fresh=False):
     """What "Mark as safe" binds to for this item right now: {path, signer} for a validly signed program, {path,
-    sha256} otherwise. None when there is nothing to pin down (a file that no longer exists, a bare name)."""
+    sha256} otherwise (an unpacked extension: the SHA-256 of its whole folder, so a changed script is flagged again,
+    not only a changed manifest). None when there is nothing to pin down (a file that no longer exists, a bare name).
+    fresh=True reads the files again instead of taking their hashes from the cache."""
     f = _target(e)
     if not f:
         return None
     if e.get("kind") != "ext" and e.get("sig") == "valid" and e.get("signer"):
         return {"path": f, "signer": e["signer"]}
-    h = file_sha256(f)
+    if e.get("kind") == "ext" and os.path.isdir(f):
+        h = tree_sha256(f, fresh) if os.path.isfile(os.path.join(f, "manifest.json")) else None
+    else:
+        h = file_sha256(f, fresh) if os.path.isfile(f) else None
     return {"path": f, "sha256": h} if h else None
 
 
@@ -2108,12 +2178,20 @@ def _cached_persistence():
 
 
 def _resettle(trusted):
-    """The last check's auto-starts again with this trust list (saved, keeping the check's date), or None."""
-    res = _cached_persistence()
-    if res is None:
-        return None
-    _settle(res, trusted)
-    _cache_update("persistence", res)
+    """The last check's auto-starts again with this trust list (saved, keeping the check's date), or None. Read,
+    settled and written as one step: a check that finishes meanwhile is never overwritten by the older one."""
+    with _CACHE_LOCK:
+        c = _read_json(_cache_file(), {}) or {}
+        p = c.get("persistence")
+        res = p.get("data") if isinstance(p, dict) and isinstance(p.get("data"), dict) else None
+        if res is None:
+            return None
+        _settle(res, trusted)
+        c["persistence"] = {"t": p.get("t") or time.time(), "data": res, "lang": p.get("lang") or language()}
+        try:
+            _write_json(_cache_file(), c)
+        except OSError:
+            pass
     return res
 
 
@@ -2128,13 +2206,15 @@ def trust_add(eid, shown=None):
     e = next((x for x in (res or {}).get("items") or [] if isinstance(x, dict) and x.get("id") == eid), None)
     if not e:
         return {"ok": False, "error": tr("This item is no longer in the list. Check again, then try once more.")}
-    ident = identity(e)
+    ident = identity(e, fresh=True)        # read again now, not from the hash cache
     if not ident:
         return {"ok": False, "error": tr("Its file can't be read, so there is nothing to mark as safe.")}
     if isinstance(shown, dict) and (paths.norm_path(shown.get("path") or "") != paths.norm_path(ident["path"])
                                     or (shown.get("sha256") or None) != ident.get("sha256")
                                     or (shown.get("signer") or None) != ident.get("signer")):
         return {"ok": False, "error": tr("Its file changed since the last check. Check again before marking it as safe.")}
+    if len(ident["path"]) > _TRUST_PATH_MAX:
+        return {"ok": False, "error": tr("Its path is too long to mark as safe.")}
     cmd = str(e.get("cmd") or "")
     if len(cmd) > 8192:
         return {"ok": False, "error": tr("Its command is too long to mark as safe.")}
@@ -2154,7 +2234,10 @@ def trust_add(eid, shown=None):
         return {"ok": False, "error": tr("The settings file can't be saved right now. Try again in a moment.")}
     if full:
         return {"ok": False, "error": tr("You have marked {n} items as safe, the most StellarHub keeps. Remove some in Settings > Privacy & Security first.", n=_settings.TRUST_MAX)}
-    e["ident"] = ident
+    if not any(t["id"] == eid and (t.get("sha256") or t.get("signer")) == (entry.get("sha256") or entry.get("signer"))
+               for t in new):
+        # the settings file's checks refused the entry: nothing was trusted, so this is not a success
+        return {"ok": False, "error": tr("The settings file can't be saved right now. Try again in a moment.")}
     res = _resettle(new)
     return {"ok": True, "entry": entry, "trusted": new, "persistence": res}
 
