@@ -45,8 +45,12 @@ def _health_wmi():
     mp = rows(r"root\Microsoft\Windows\Defender", "MSFT_MpComputerStatus", ["RealTimeProtectionEnabled", "AntivirusSignatureAge"])
     mp = mp[0] if mp else None
     av = rows(r"root\SecurityCenter2", "AntiVirusProduct", ["displayName"]) or []
-    err = [e for e in (rows(r"root\cimv2", "Win32_PnPEntity", ["Name", "ConfigManagerErrorCode"], "ConfigManagerErrorCode<>0") or [])
-           if e["ConfigManagerErrorCode"] != 22]
+    try:  # the devices with a problem from SetupAPI (~15 ms; the same WMI query took ~270 ms of Home's health)
+        from .drivers import device_problems
+        bad = device_problems()
+    except Exception:  # noqa: BLE001
+        bad = rows(r"root\cimv2", "Win32_PnPEntity", ["Name", "ConfigManagerErrorCode"], "ConfigManagerErrorCode<>0")
+    err = [e for e in (bad or []) if e["ConfigManagerErrorCode"] != 22]
     restore = None
     try:  # Get-ComputerRestorePoint: needs administrator rights (access denied otherwise: no restore point is reported)
         pts = wmi.query(r"root\default", "SystemRestore", ["SequenceNumber", "CreationTime"])

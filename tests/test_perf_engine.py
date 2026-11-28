@@ -73,7 +73,7 @@ class SystemQueryTests(unittest.TestCase):
             raise system.wmi.WmiError("no System.Management")
         with mock.patch.object(system, "_query_wmi", boom), mock.patch.object(system, "_query_ps", lambda: {"maker": "PS"}):
             self.assertEqual(system._query()["maker"], "PS")
-        with mock.patch.object(system.wmi, "query", side_effect=system.wmi.WmiError("x")),                 mock.patch.object(drivers, "ps_json", return_value=[{"n": "A", "v": "1", "id": "1"}]):
+        with mock.patch.object(drivers, "_inventory_setupapi", side_effect=OSError("no SetupAPI")),                 mock.patch.object(system.wmi, "query", side_effect=system.wmi.WmiError("x")),                 mock.patch.object(drivers, "ps_json", return_value=[{"n": "A", "v": "1", "id": "1"}]):
             self.assertEqual(len(drivers._inventory()), 1)
 
     def test_link_speed_reads_like_get_netadapter(self):
