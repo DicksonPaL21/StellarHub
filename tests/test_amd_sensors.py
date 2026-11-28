@@ -185,8 +185,22 @@ class CpuTemperatureFromTheApu(unittest.TestCase):
         with mock.patch.object(sensors, "HWINFO_NAME", "Local\\StellarHubNoSuchBlock"), \
                 mock.patch.object(sensors, "CORETEMP_NAMES", ("Local\\StellarHubNoSuchBlock2",)), \
                 mock.patch.object(sensors, "wmi_monitor", return_value=None), \
-                mock.patch.object(telemetry, "_adapters", return_value=[("k1", RX), ("k2", IGPU)]):
+                mock.patch.object(telemetry, "_adapters", return_value=[("k1", RX), ("k2", IGPU)]), \
+                mock.patch.object(telemetry, "_display_power_states", return_value={RX: 1, IGPU: 1}):
             self.assertEqual(sensors.cpu_temp(max_age=0), (68, "AMD Software"))
+
+    def test_adl_is_not_opened_while_the_dedicated_radeon_sleeps(self):
+        a, lib = session()
+        sensors._amd["adl"] = a
+        for states, want in (({RX: 4, IGPU: 1}, (None, None)), ({RX: 1, IGPU: 1}, (68, "AMD Software"))):
+            with mock.patch.object(sensors, "HWINFO_NAME", "Local\\StellarHubNoSuchBlock"), \
+                    mock.patch.object(sensors, "CORETEMP_NAMES", ("Local\\StellarHubNoSuchBlock2",)), \
+                    mock.patch.object(sensors, "wmi_monitor", return_value=None), \
+                    mock.patch.object(telemetry, "_adapters", return_value=[("k1", RX), ("k2", IGPU)]), \
+                    mock.patch.object(telemetry, "_display_power_states", return_value=states):
+                self.assertEqual(sensors.cpu_temp(max_age=0), want)
+            if want[0] is None:
+                self.assertIsNone(a.ctx)  # never created: listing the adapters could wake the card
 
     def test_without_amd_graphics_nothing_is_loaded(self):
         with mock.patch.object(sensors, "HWINFO_NAME", "Local\\StellarHubNoSuchBlock"), \

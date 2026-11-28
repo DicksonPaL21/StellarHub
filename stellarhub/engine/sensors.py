@@ -132,6 +132,13 @@ def wmi_monitor():
 _amd = {"adl": None, "names": None, "at": -1e9}
 
 
+def _amd_dgpu_asleep():
+    """True while a dedicated AMD card is powered down (D3), read through SetupAPI without waking it."""
+    from .telemetry import _display_power_states, gpu_kind
+    return any(s > 1 for n, s in _display_power_states().items()
+               if gpu_kind(n) == "discrete" and ("amd" in (n or "").lower() or "radeon" in (n or "").lower()))
+
+
 def amd_apu():
     """An AMD processor with Radeon graphics (an APU, or a Ryzen 7000/9000 desktop with its graphics in use and AMD's
     driver installed): AMD's own display library reports the processor's temperature (engine/adl.py, PMLog sensor
@@ -148,6 +155,8 @@ def amd_apu():
         _amd["adl"] = Adl()
     if _amd["adl"].missing:
         return None
+    if _amd["adl"].ctx is None and _amd_dgpu_asleep():
+        return None  # opening ADL lists every AMD adapter: not while a dedicated Radeon sleeps (it is asked again later)
     t = _amd["adl"].cpu_temp(_amd["names"])
     return round(t) if _ok(t) else None
 

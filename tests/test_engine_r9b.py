@@ -72,5 +72,35 @@ class DriverInventoryTests(unittest.TestCase):
                              [("No driver", 28), ("Disabled thing", 22)])
 
 
+class AdlTests(unittest.TestCase):
+    def test_overdrive_temperatures_in_millidegrees_or_degrees(self):
+        from stellarhub.engine import adl
+        self.assertEqual([adl._milli_c(v) for v in (66000, 66, 54000000, 54000, -1, 0, None)], [66, 66, None, 54, None, None, None])
+
+    def test_an_apu_without_an_edge_sensor_reports_its_graphics_core(self):
+        from stellarhub.engine import adl
+        self.assertEqual(adl.pick({adl.PMLOG["gfxTemp"]: 52, adl.PMLOG["cpuTemp"]: 70}, 8)["temp"], 52)
+        self.assertEqual(adl.pick({adl.PMLOG["temp"]: 61, adl.PMLOG["gfxTemp"]: 52}, 8)["temp"], 61)
+
+    def test_a_failure_after_the_context_is_made_does_not_leave_it_open(self):
+        from tests.test_amd_sensors import FakeAdl
+        from stellarhub.engine import adl
+        lib = FakeAdl([(0, "AMD Radeon RX 7800 XT", 3, 0x1002, 1)])
+        lib.ADL2_Adapter_NumberOfAdapters_Get = mock.Mock(side_effect=OSError("access violation"))
+        a = adl.Adl(lib=lib)
+        self.assertFalse(a.open())
+        self.assertTrue(a.missing)
+        self.assertIsNone(a.ctx)
+        self.assertEqual(lib.destroyed, 1)
+
+    def test_the_library_is_loaded_from_system32_only(self):
+        from stellarhub.engine import adl
+        with mock.patch.object(adl.ctypes, "CDLL", side_effect=OSError("missing")) as cdll:
+            with self.assertRaises(OSError):
+                adl._load()
+        paths = [c.args[0].lower() for c in cdll.call_args_list]
+        self.assertTrue(paths and all(p.endswith(("\\system32\\atiadlxx.dll", "\\system32\\atiadlxy.dll")) for p in paths), paths)
+
+
 if __name__ == "__main__":
     unittest.main()

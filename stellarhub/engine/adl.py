@@ -10,6 +10,8 @@ What it gives, depending on the card's Overdrive generation (ADL2_Overdrive_Caps
 - 5 / 6 (older cards): temperature only.
 Sensor numbers are the ADL SDK's ADL_PMLOG_SENSORS (include/adl_defines.h, GPUOpen display-library).
 
+Calling conventions (adl_sdk.h): the library's functions are cdecl (CDLL; on 64-bit Windows there is only one), the
+memory allocation callback is __stdcall (WINFUNCTYPE) and must stay referenced for as long as the context lives.
 Every call goes through ctypes pointers (not byref) so tests can stand in for the library with plain Python."""
 import ctypes
 import threading
@@ -17,7 +19,7 @@ import threading
 ADL_OK = 0
 ADL_MAX_PATH = 256
 PMLOG = {"clock": 1, "temp": 8, "memTemp": 9, "fanRpm": 14, "fanPct": 15, "activity": 19, "asicPower": 23,
-         "hotspot": 27, "cpuTemp": 32, "cpuPower": 33, "boardPower": 73}
+         "hotspot": 27, "gfxTemp": 28, "cpuTemp": 32, "cpuPower": 33, "boardPower": 73}
 
 
 class AdapterInfo(ctypes.Structure):
@@ -45,14 +47,26 @@ _MALLOC = ctypes.WINFUNCTYPE(ctypes.c_void_p, ctypes.c_int)
 
 
 def _load():
+    # from System32 only (the driver installs it there), never a copy next to the program or in the current folder
+    import os
+    system = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32")
     try:
-        return ctypes.WinDLL("atiadlxx.dll")
+        return ctypes.CDLL(os.path.join(system, "atiadlxx.dll"))
     except OSError:
-        return ctypes.WinDLL("atiadlxy.dll")  # the 32-bit name, on a 32-bit Python
+        return ctypes.CDLL(os.path.join(system, "atiadlxy.dll"))  # the 32-bit name, on a 32-bit Python (SysWOW64)
 
 
 def _plausible(v, lo=1, hi=125):
     return v is not None and lo <= v <= hi
+
+
+def _milli_c(v):
+    """A temperature from the OverdriveN / Overdrive6 / Overdrive5 calls: millidegrees, though some drivers answer
+    in whole degrees. None when implausible (a card without that sensor can answer 54000 or -1)."""
+    if v is None:
+        return None
+    c = v / 1000 if abs(v) >= 1000 else v
+    return round(c) if _plausible(c) else None
 
 
 def pick(sensors, version):
@@ -60,6 +74,8 @@ def pick(sensors, version):
     ones), with what each card generation reports in which unit. Missing or implausible values are None."""
     s = sensors.get
     temp = s(PMLOG["temp"])
+    if not _plausible(temp):
+        temp = s(PMLOG["gfxTemp"])  # APUs without an edge sensor report the graphics core's own temperature
     hot = s(PMLOG["hotspot"])
     power = s(PMLOG["boardPower"]) or s(PMLOG["asicPower"])  # RDNA 3/4 report the board; older ones the ASIC
     clock = s(PMLOG["clock"])
@@ -107,8 +123,9 @@ class Adl:
                 self.ctx = ctx
                 self.adapters = self._list()
                 return True
-            except (OSError, AttributeError):
-                self.missing = True  # no AMD driver on this PC
+            except (OSError, AttributeError, ValueError):
+                self.close()          # a context made before the failure is not left open
+                self.missing = True   # no AMD driver on this PC (or one too old for the ADL2 calls)
                 return False
 
     def close(self):
@@ -159,7 +176,7 @@ class Adl:
         t = ctypes.c_int(0)
         if ver == 7:
             if self._ok(self.lib.ADL2_OverdriveN_Temperature_Get(self.ctx, idx, 1, ctypes.pointer(t))):  # 1 = edge
-                out["temp"] = round(t.value / 1000) if _plausible(t.value / 1000) else None
+                out["temp"] = _milli_c(t.value)
             p = ctypes.c_int(0)
             try:
                 if self._ok(self.lib.ADL2_Overdrive6_CurrentPower_Get(self.ctx, idx, 0, ctypes.pointer(p))):
@@ -169,11 +186,11 @@ class Adl:
                 pass
         elif ver == 6:
             if self._ok(self.lib.ADL2_Overdrive6_Temperature_Get(self.ctx, idx, ctypes.pointer(t))):
-                out["temp"] = round(t.value / 1000) if _plausible(t.value / 1000) else None
+                out["temp"] = _milli_c(t.value)
         elif ver == 5:
             tt = Temperature(ctypes.sizeof(Temperature), 0)
             if self._ok(self.lib.ADL2_Overdrive5_Temperature_Get(self.ctx, idx, 0, ctypes.pointer(tt))):
-                out["temp"] = round(tt.iTemperature / 1000) if _plausible(tt.iTemperature / 1000) else None
+                out["temp"] = _milli_c(tt.iTemperature)
         return out
 
     def read(self, name=None):
