@@ -15,6 +15,8 @@ CL = SECTOR * SPC                 # 4 KB clusters
 REC = 1024                        # 1 KB file records
 SEQ_MFT = 1                       # sequence number of $MFT (record 0)
 GB = 1024 ** 3
+CLAIMED = 64 * GB // CL           # clusters the boot sector says the volume has (only the first 128 are in memory):
+                                  # the big files' sizes must fit in the volume
 
 
 # ------------------------------------------------------------------ builders
@@ -111,7 +113,7 @@ class Volume:
         boot[3:11] = b"NTFS    "
         struct.pack_into("<H", boot, 0x0B, SECTOR)
         boot[0x0D] = SPC
-        struct.pack_into("<Q", boot, 0x28, clusters * SPC - 1)
+        struct.pack_into("<Q", boot, 0x28, CLAIMED * SPC - 1)
         struct.pack_into("<q", boot, 0x30, mft_runs[0][0])
         boot[0x40] = 0xF6                 # 2**10-byte records
         self.nrec = sum(n for _, n in mft_runs) * CL // REC
@@ -256,7 +258,8 @@ class FragmentedMft(unittest.TestCase):
                 self.assertTrue(m["flags"][r] & ntfs.F_USED and m["flags"][r] & ntfs.F_NAMED)
                 self.assertEqual(m["parent"][r], ntfs.ROOT)
         self.assertEqual(m["size"][24], 100)
-        self.assertEqual((m["size"][25], m["alloc"][25]), (int(9.5 * GB), 10 * GB))   # not the named stream's 26
+        # the size is not the named stream's 26; on the disk, that stream's own cluster counts too
+        self.assertEqual((m["size"][25], m["alloc"][25]), (int(9.5 * GB), 10 * GB + CL))
         self.assertEqual(m["names"][25], "big.vhdx")
         self.assertEqual((m["size"][29], m["alloc"][29]), (16 * GB, 16 * GB))
         self.assertEqual(m["names"][29], "pagefile.sys")
@@ -274,7 +277,7 @@ class FragmentedMft(unittest.TestCase):
         size_low = struct.unpack_from("<q", low[4], 8 * 25)[0]
         self.assertEqual(size_low, 0)                     # the base record alone has no size...
         self.assertIn(25, low[9])                         # ...so its name is kept for the merge
-        self.assertEqual(high[10][25][2:4], [int(9.5 * GB), 10 * GB])
+        self.assertEqual(high[10][25][2:4], [int(9.5 * GB), 10 * GB + CL])
         self.assertFalse(low[2][6] & ntfs.F_USED)          # the MFT's own extension record: not a file of its own
 
     def assert_refused(self, extra, alist_resident=True):
@@ -310,7 +313,7 @@ class FragmentedMft(unittest.TestCase):
         self.assert_refused(lambda v: v.put(6, record(6, [mft_data(4, 7, [(30, 2), (20, 2)])], base=SEQ_MFT << 48)))
 
     def test_run_outside_the_volume(self):
-        self.assert_refused(lambda v: v.put(6, record(6, [mft_data(4, 7, [(30, 2), (127, 2)])], base=SEQ_MFT << 48)))
+        self.assert_refused(lambda v: v.put(6, record(6, [mft_data(4, 7, [(30, 2), (CLAIMED - 1, 2)])], base=SEQ_MFT << 48)))
 
     def test_piece_that_maps_itself_is_unreachable(self):
         """The piece for VCN 4-7 kept in record 20 (VCN 5): only that piece could tell where record 20 is."""
