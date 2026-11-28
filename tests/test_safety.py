@@ -137,7 +137,7 @@ if __name__ == "__main__":
 
 
 class OtherDrives(unittest.TestCase):
-    """Shared folders on every drive are as protected as on C: (an installer may record "D:\Program Files")."""
+    """Shared folders on every drive are as protected as on C: (an installer may record "D:\\Program Files")."""
 
     def test_shared_folders_on_every_drive(self):
         from unittest import mock
