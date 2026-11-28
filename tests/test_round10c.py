@@ -197,6 +197,18 @@ class Flows(unittest.TestCase):
         self.assertIn("laptop screen", out["laptop"])
         self.assertNotIn("laptop", out["desktop"])
 
+    def test_health_and_network_never_wait_forever(self):
+        """An engine call that fails (eng() answers null) left their skeletons, and the loading sound with them, on
+        for good (each tab is drawn once): now an error with Try again, which asks again."""
+        src = read("js", "modules", "monitor.js")
+        for tab, loader in (("health", "const fillH = () => load('health', 'health')"), ("network", "const fillNet = () => load('net', 'network')")):
+            body = src[src.index(loader):]
+            body = body[:body.index("\n  });\n") + 6]
+            self.assertNotIn("if (!d) return;", body, tab)
+            self.assertIn(f"errState('{tab}')", body)
+            self.assertIn(f"RETRY.{tab} = () => {{ delete cache.", src)
+        self.assertIn("const rt = e.target.closest('[data-retry]');", src)
+
 
 class QuarantineStepTests(unittest.TestCase):
     class Job:

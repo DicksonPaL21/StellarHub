@@ -131,6 +131,9 @@ const LBL = { cores: [/^(cores|n\u00facleos)$/i, 'Cores'], threads: [/^(threads|
 const specRows = rows => (rows || []).map(([a, b]) => `<dt>${esc(_t(a))}</dt><dd>${esc(b)}</dd>`).join('');
 async function eng(fn_, ...a) { try { return await SH.engine('monitor', fn_, ...a); } catch (e) { console.error(e); return null; } }
 const cache = {};   /* slow engine results: requested once per tab visit */
+/* a panel whose engine call failed: what happened and Try again (RETRY[tab] asks again), never a skeleton forever */
+const RETRY = {};
+const errState = tab => SH.emptyState({ art: 'error', small: true, title: _t("Couldn't read from Windows"), action: { label: _t('Try again'), data: `data-retry="${tab}"`, icon: 'restore' } });
 async function load(k, fn_, ...a) { if (cache[k] && Date.now() - cache[k].t < 30000) return cache[k].d; const d = await eng(fn_, ...a); if (d !== undefined) cache[k] = { t: Date.now(), d }; return d; }
 /* cores: the first 2×P threads belong to the performance cores (with HT), the rest to the efficient ones (no HT) */
 function coreSplit() {
@@ -517,8 +520,9 @@ R.network = (el, t) => {
   const DNSN = { auto: _t('Automatic'), cloudflare: 'Cloudflare', google: 'Google' };
   const DNST = { auto: ip => ip ? _t('Uses the one your router provides ({ip}).', { ip }) : _t('Uses the one your router provides.'), cloudflare: () => _t('{a} and {b}. Fast, and it does not log what you visit.', { a: '1.1.1.1', b: '1.0.0.1' }), google: () => _t('{a} and {b}. Very reliable worldwide.', { a: '8.8.8.8', b: '8.8.4.4' }) };
   const setSeg = v => { $$('button', seg).forEach(x => x.classList.toggle('on', x.dataset.v === v)); SH.placeSeg(seg); const p = S(el, 'nDnsTxt'); p.textContent = DNST[v](adapter && adapter.gw && adapter.gw[0]); };
-  load('net', 'network').then(d => {
-    d = d === undefined ? MOCK_NET : d; if (!d) return;
+  const fillNet = () => load('net', 'network').then(d => {
+    d = d === undefined ? MOCK_NET : d;
+    if (!d) { S(el, 'nConn').innerHTML = errState('network'); S(el, 'nDnsTxt').textContent = ''; return; }   /* never skeletons forever */
     adapter = (d.adapters || []).find(a => !a.virtual) || (d.adapters || [])[0] || null; const w = d.wifi || {};
     seg.dataset.adapter = adapter ? adapter.alias : '';  /* read by the administrator relaunch ('monitor.dns') */
     S(el, 'nAd').textContent = adapter ? short(adapter.desc) : _t('offline');
@@ -549,6 +553,7 @@ R.network = (el, t) => {
         b.parentElement.classList.toggle('ok', x === best); b.closest('.dnsr').classList.toggle('best', x === best); });
     });
   });
+  fillNet(); RETRY.network = () => { delete cache.net; S(el, 'nConn').innerHTML = '<div class="sk" style="height:44px"></div><div class="sk" style="height:140px;margin-top:12px"></div>'; fillNet(); };
   seg.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b || b.classList.contains('on')) return;
     const again = { action: 'monitor.dns', args: { v: b.dataset.v, adapter: adapter ? adapter.alias : '' } };
@@ -820,8 +825,13 @@ R.health = (el, t) => {
     S(el, 'hMgA').textContent = MAXT.gpu == null ? '' : at(MAXT.gpuAt);
   });
   num(t, S(el, 'hMc'), () => MAXT.cpu); num(t, S(el, 'hMg'), () => MAXT.gpu);
-  load('health', 'health').then(d => {
-    d = d === undefined ? MOCK_HEALTH : d; if (!d) return;
+  const fillH = () => load('health', 'health').then(d => {
+    d = d === undefined ? MOCK_HEALTH : d;
+    if (!d) {   /* the engine failed: an error with Try again instead of skeletons forever (and the loading sound with them) */
+      const tp = S(el, 'hTop'); tp.classList.add('warn'); tp.firstElementChild.outerHTML = `<span class="warnmark">${ic('alert')}</span>`; $('.okt h3', tp).textContent = _t("Couldn't read from Windows");
+      S(el, 'hDevs').innerHTML = errState('health'); S(el, 'hErr').innerHTML = ''; S(el, 'hEv').innerHTML = '';
+      return;
+    }
     const errs = d.errors || [], total = (d.classes || []).reduce((s, c) => s + c.n, 0);
     const top = S(el, 'hTop'); const ok = !errs.length;
     top.classList.toggle('warn', !ok);
@@ -843,6 +853,7 @@ R.health = (el, t) => {
     refresh(t);
     $$('#hDevs .dv, #hEv .evt, #hErr .row', el).forEach((x, i) => anim(x, [{ opacity: 0, transform: 'translate3d(0,6px,0)' }, { opacity: 1, transform: 'none' }], { d: 360, delay: Math.min(i, 14) * 25, keep: true }));
   });
+  fillH(); RETRY.health = () => { delete cache.health; $('.okt h3', S(el, 'hTop')).textContent = _t('Checking the system…'); S(el, 'hDevs').innerHTML = '<div class="sk" style="height:180px"></div>'; fillH(); };
 };
 
 /* ---------- loop ---------- */
@@ -893,6 +904,7 @@ SH.module({
     });
     el.addEventListener('click', e => {
       const g = e.target.closest('[data-goto]'); if (g) { SH.go(ID, { tab: g.dataset.goto }); return; }
+      const rt = e.target.closest('[data-retry]'); if (rt) { const f = RETRY[rt.dataset.retry]; if (f) { SH.sound('refresh'); f(); } return; }
       const a = e.target.closest('[data-act]'); if (!a) return;
       if (a.dataset.act === 'storage') SH.go('storage', { tab: 'map' });
       if (a.dataset.act === 'drivers') SH.go('drivers', { tab: 'updates' });
