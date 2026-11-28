@@ -1,5 +1,6 @@
 """Driver Updater engine. Everything is real:
-- inventory: Win32_PnPSignedDriver (+ the state of each device from Win32_PnPEntity)
+- inventory: the PnP manager through SetupAPI (what Win32_PnPSignedDriver and Win32_PnPEntity read; WMI, then
+  PowerShell, are the fallbacks)
 - search and install: Windows Update (COM Microsoft.Update.Session), signed drivers only, no telemetry
 - problems: devices with errors (ConfigManagerErrorCode), disabled and disconnected ("ghost") devices
 - backup: pnputil /export-driver and /add-driver

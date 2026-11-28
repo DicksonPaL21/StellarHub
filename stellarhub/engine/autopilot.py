@@ -1160,7 +1160,10 @@ def _act(job, a, r):
         full = p.get("kind") == "full"
         if full:
             job.log(_en(_m("A full network reset is never run by a routine. Run it from Super Optimizer.")))
-        code = subprocess.run(["ipconfig", "/flushdns"], capture_output=True, creationflags=NO_WINDOW).returncode
+        try:  # a routine must not wait forever on a stuck DNS Client service
+            code = subprocess.run(["ipconfig", "/flushdns"], capture_output=True, timeout=30, creationflags=NO_WINDOW).returncode
+        except (OSError, subprocess.SubprocessError):
+            code = 1
         if full:
             return "skip", (_m("The DNS cache was flushed, but a full network reset is never run by a routine. Run it from Super Optimizer.")
                             if code == 0 else _m("A full network reset is never run by a routine. Run it from Super Optimizer.")), 0, 0
