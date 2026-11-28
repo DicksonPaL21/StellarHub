@@ -944,15 +944,15 @@ function trustDlg(e) {
   return new Promise(done => {
     const sec = $('#v-privacy'); let dlg = $('.mdlg.pv-tdlg', sec);
     if (!dlg) { dlg = document.createElement('div'); dlg.className = 'mdlg pv-tdlg'; sec.appendChild(dlg); }
-    const id = e.ident || {};
+    const id = e.ident || {}, dir = e.kind === 'ext';  /* a browser extension is trusted as its whole folder (hashed as a tree) */
     dlg.innerHTML = `<div class="scrim"></div><div class="box" role="dialog" aria-modal="true" aria-labelledby="pvTdT"><span class="bi">${ic('shield')}</span>
       <h3 id="pvTdT">${esc(t('Mark «{name}» as safe?', { name: e.name || '' }))}</h3>
       <p>${esc(t('StellarHub will stop warning you about it. It stays in the startup list and keeps starting by itself.'))}</p>
       <p class="pv-tdw">${ic('info')}<span>${esc(t('Only do this if you know what it is: you made it, or you trust its publisher.'))}</span></p>
-      <dl class="pv-tid"><dt>${t('File')}</dt><dd><code>${esc(id.path)}</code></dd>
+      <dl class="pv-tid"><dt>${dir ? t('Folder') : t('File')}</dt><dd><code>${esc(id.path)}</code></dd>
         ${id.sha256 ? `<dt>SHA-256</dt><dd><code>${esc(id.sha256)}</code></dd>` : `<dt>${t('Signed by')}</dt><dd>${esc(id.signer)}</dd>`}
         ${e.where ? `<dt>${t('Starts from')}</dt><dd><code>${esc(e.where)}</code></dd>` : ''}</dl>
-      <p class="pv-tdn">${esc(id.sha256 ? t('If the file changes, StellarHub will ask again.') : t('If the file changes or is no longer signed by this publisher, StellarHub will ask again.'))}</p>
+      <p class="pv-tdn">${esc(dir ? t('If anything in it changes, StellarHub will ask again.') : id.sha256 ? t('If the file changes, StellarHub will ask again.') : t('If the file changes or is no longer signed by this publisher, StellarHub will ask again.'))}</p>
       <div class="row-btns"><button class="btn ghost" data-d="no" data-close>${t('Cancel')}</button><button class="btn pri" data-d="yes">${ic('check')}${t('Mark as safe')}</button></div></div>`;
     /* the element is reused: the fade of the one closed just before must not hide this one when it ends */
     const my = dlg._tok = (dlg._tok || 0) + 1;

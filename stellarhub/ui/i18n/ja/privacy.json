@@ -473,5 +473,6 @@
   "Its command is too long to mark as safe.": "コマンドが長すぎるため、安全としてマークできません。",
   "The settings file can't be saved right now. Try again in a moment.": "現在、設定ファイルを保存できません。しばらくしてからもう一度お試しください。",
   "You have marked {n} items as safe, the most StellarHub keeps. Remove some in Settings > Privacy & Security first.": "安全としてマークした項目が {n} 件あり、StellarHub が保持できる上限です。先に「設定 > プライバシーとセキュリティ」でいくつか削除してください。",
-  "Its path is too long to mark as safe.": "パスが長すぎるため、安全としてマークできません。"
+  "Its path is too long to mark as safe.": "パスが長すぎるため、安全としてマークできません。",
+  "If anything in it changes, StellarHub will ask again.": "中身が少しでも変わると、StellarHub が再度確認します。"
 }

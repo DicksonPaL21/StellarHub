@@ -473,5 +473,6 @@
   "Its command is too long to mark as safe.": "它的命令太长，无法标记为安全。",
   "The settings file can't be saved right now. Try again in a moment.": "暂时无法保存设置文件。请稍后再试。",
   "You have marked {n} items as safe, the most StellarHub keeps. Remove some in Settings > Privacy & Security first.": "你已将 {n} 个项目标记为安全，这是 StellarHub 能保存的上限。请先在“设置 > 隐私和安全性”中移除一些。",
-  "Its path is too long to mark as safe.": "它的路径太长，无法标记为安全。"
+  "Its path is too long to mark as safe.": "它的路径太长，无法标记为安全。",
+  "If anything in it changes, StellarHub will ask again.": "如果其中任何内容发生变化，StellarHub 会再次询问。"
 }

@@ -473,5 +473,6 @@
   "Its command is too long to mark as safe.": "Il suo comando è troppo lungo per segnarlo come sicuro.",
   "The settings file can't be saved right now. Try again in a moment.": "Al momento non è possibile salvare il file delle impostazioni. Riprova tra un attimo.",
   "You have marked {n} items as safe, the most StellarHub keeps. Remove some in Settings > Privacy & Security first.": "Hai già segnato {n} elementi come sicuri, il massimo che StellarHub conserva. Rimuovine qualcuno prima in Impostazioni > Privacy e sicurezza.",
-  "Its path is too long to mark as safe.": "Il suo percorso è troppo lungo per segnarlo come sicuro."
+  "Its path is too long to mark as safe.": "Il suo percorso è troppo lungo per segnarlo come sicuro.",
+  "If anything in it changes, StellarHub will ask again.": "Se qualcosa al suo interno cambia, StellarHub te lo chiederà di nuovo."
 }
