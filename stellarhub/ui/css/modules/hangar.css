@@ -170,7 +170,8 @@
 #v-hangar .hg-kh>div:first-child{min-width:260px;flex:1 1 360px}
 #v-hangar .hg-kh h3{font:500 var(--fs-h3)/1.2 var(--display);letter-spacing:-.01em}
 #v-hangar .hg-kh p{font-size:var(--fs-sm);margin-top:5px;max-width:640px}
-#v-hangar .hg-kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(272px,calc((100% - 42px) / 4)),1fr));gap:var(--sp-md);margin-bottom:28px}
+/* 296 px: a kit's two buttons fit in Russian ("Настроить", "Добавить остальные"); three columns below ~1230 px */
+#v-hangar .hg-kgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(max(296px,calc((100% - 42px) / 4)),1fr));gap:var(--sp-md);margin-bottom:28px}
 #v-hangar .hg-kit{display:flex;flex-direction:column;gap:var(--sp-md);padding:16px 16px 12px;
   transition:transform calc(220ms*var(--f)) var(--e-snap),border-color calc(200ms*var(--f)),background-color calc(200ms*var(--f))}
 #v-hangar .hg-kit:hover{transform:translateY(-3px);border-color:var(--line2)}
@@ -272,7 +273,7 @@ html[data-int=min] #v-hangar .hg-qrow.st-inst .hg-qbar>span{animation:none}
 #v-hangar .hg-qc{display:flex;align-items:center;gap:var(--sp-sm);padding:8px 10px;border-radius:var(--r-s);background:var(--raise);border:1px solid var(--line);min-width:0}
 #v-hangar .hg-qc i{width:8px;height:8px;border-radius:50%;flex:none;background:var(--faint)}
 #v-hangar .hg-qc.c-ok i{background:var(--ok)} #v-hangar .hg-qc.c-bad i{background:var(--bad)} #v-hangar .hg-qc.c-acc i{background:var(--accent2)}
-#v-hangar .hg-qc span{flex:1;min-width:0;font-size:var(--fs-cap);color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#v-hangar .hg-qc span{flex:1;min-width:0;font-size:var(--fs-cap);line-height:1.25;color:var(--mute);overflow-wrap:break-word}  /* two lines rather than "Already insta…" in a narrow window */
 #v-hangar .hg-qc b{font:500 var(--fs-lg) var(--display);letter-spacing:-.02em}
 #v-hangar .hg-qsum{padding:16px 18px;flex:1 0 auto}
 #v-hangar .hg-qsum h4{color:var(--ink);font-size:var(--fs-body);margin-bottom:6px}

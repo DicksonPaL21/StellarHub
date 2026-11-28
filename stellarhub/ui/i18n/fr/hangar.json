@@ -187,7 +187,7 @@
  "{n} apps": "{n} applications",
  "Checking what's installed…": "Vérification de ce qui est installé…",
  "Couldn't check what's installed.": "Impossible de vérifier ce qui est installé.",
- "{n} of these are installed": "{n} de celles-ci sont installées",
+ "{n} of these are installed": "{n} déjà installées",
  "Search apps, or anything on winget": "Cherchez une appli, ici ou sur winget",
  "Clear the search": "Effacer la recherche",
  "All": "Tous",
