@@ -203,9 +203,10 @@ const mapDrv = d => { const [clsName, icon] = clsInfo(d.cls); return { ...d, cls
 const mapUpd = u => {
   const cur = u.current; const [clsName, icon] = clsInfo(cur ? cur.cls : u.cls);
   /* present: true (a connected device), false (only a disconnected one), null (no device found); a search saved by an
-     older version has none of these and is treated as optional and never ticked */
+     older version has none of these (undefined: not known, so its row says "New for this PC" as it did, never "No
+     device on this PC matches it") and is treated as optional and never ticked */
   return { id: u.id, title: u.title, ver: u.ver, date: u.date, mb: u.mb || 0, reboot: !!u.reboot, isNew: !cur,
-    present: u.present === undefined ? null : u.present, device: u.device || '', optional: u.optional !== false, older: !!u.older,
+    present: u.present, device: u.device || '', optional: u.optional !== false, older: !!u.older,
     classChange: !!u.classChange, preselect: !!u.preselect, curDate: cur ? cur.date : '', curCls: cur ? clsInfo(cur.cls)[0] : '', offerCls: clsInfo(u.cls)[0],
     d: { name: cur ? cur.name : (u.device || u.model || u.title), icon, version: cur ? cur.version : '', clsName, provider: u.maker || (cur && cur.provider) || '' } };
 };

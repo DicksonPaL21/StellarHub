@@ -353,5 +353,6 @@
   "Spare blocks": "Bloques de reserva",
   "Media errors": "Errores del soporte",
   "whole processor": "procesador completo",
-  "Windows has no energy meter for this processor, and reading its own power sensor needs a kernel driver, which StellarHub does not install.": "Windows no tiene un medidor de energía para este procesador, y leer su propio sensor de consumo requiere un controlador de kernel, que StellarHub no instala."
+  "Windows has no energy meter for this processor, and reading its own power sensor needs a kernel driver, which StellarHub does not install.": "Windows no tiene un medidor de energía para este procesador, y leer su propio sensor de consumo requiere un controlador de kernel, que StellarHub no instala.",
+  "According to Windows. Its SMART data (temperature, wear) could not be read.": "Según Windows. No se pudieron leer sus datos SMART (temperatura, desgaste)."
 }

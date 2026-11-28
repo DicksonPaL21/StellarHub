@@ -353,5 +353,6 @@
   "Spare blocks": "予備ブロック",
   "Media errors": "メディア エラー",
   "whole processor": "プロセッサ全体",
-  "Windows has no energy meter for this processor, and reading its own power sensor needs a kernel driver, which StellarHub does not install.": "Windows にはこのプロセッサのエネルギー メーターがありません。プロセッサ自体の電力センサーを読み取るにはカーネル ドライバーが必要ですが、StellarHub はインストールしません。"
+  "Windows has no energy meter for this processor, and reading its own power sensor needs a kernel driver, which StellarHub does not install.": "Windows にはこのプロセッサのエネルギー メーターがありません。プロセッサ自体の電力センサーを読み取るにはカーネル ドライバーが必要ですが、StellarHub はインストールしません。",
+  "According to Windows. Its SMART data (temperature, wear) could not be read.": "Windows の情報です。SMART データ (温度、消耗) を読み取れませんでした。"
 }
