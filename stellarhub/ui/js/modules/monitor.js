@@ -242,8 +242,8 @@ function topList(t, el, key, n, fmt, max) {
 }
 const mb = v => v >= 1024 ? fmt1(v / 1024) + ' GB' : fmtInt(v) + ' MB';
 /* the percent sign follows the language: "9,3 %" (es, fr: non-breaking space) but "9.3%" (en, pt, it, zh) */
-const PCT_SP = { es: '\u00a0', fr: '\u202f' }[SH.i18n && SH.i18n.lang] || '';
-const pct = v => (v < 10 ? fmt1(v) : fmtInt(v)) + PCT_SP + '%';
+const PCT_SP = SH.PCT_SP;  /* the language's space before % (core.js SH.fmtPct) */
+const pct = v => SH.fmtPct(v, 'auto');
 function upt(s) { if (SH.fmtUptime) return SH.fmtUptime(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return h >= 48 ? _t('{d} days {h} h', { d: Math.floor(h / 24), h: h % 24 }) : h ? `${h} h ${m} min` : `${m} min`; }
 
 /* ---------- HTML pieces ---------- */

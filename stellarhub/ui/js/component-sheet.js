@@ -5,6 +5,7 @@
 const { $, $$, anim, EASE, ic, esc, fmt1, fmtInt, tickers, state } = SH;
 const T = SH.tele, v = () => T.v, dash = '—';
 const f = (k, fn = x => Math.round(x), suf = '') => T.has(k) ? fn(T.v[k]) + suf : dash;
+const PCT = SH.PCT_SP + '%';  /* a value's % spaced as the language does (SH.fmtPct) */
 const comp = id => SH.PC.components.find(x => x.id === id) || { name: id, title: '', rows: [] };
 /* the same "8 days 11 h" / "2 h 5 min" as Home and Live Monitor, in the interface language (it was always English here) */
 const upt = s => SH.fmtUptime(s);
@@ -19,23 +20,23 @@ const CFG = {
     stats: () => [[t('Temperature'), f('gpuTemp', undefined, ' °C')], [t('Power draw'), f('gpuPower', undefined, ' W')], [t('Video memory'), T.has('vram') ? t('{used} of {total} GB', { used: fmt1(v().vram), total: v().vramTotal || '–' }) : dash], [t('Clock'), f('gpuClock', fmt1, ' GHz')]],
     actions: [[t('Check for a new driver'), 'drivers', 'updates', 'drivers'], [t('View in Live Monitor'), 'monitor', 'gpu', 'monitor']] },
   ram: { big: () => [f('ram', fmt1), t('of {n} GB in use', { n: Math.round(v().ramTotal || 0) })], chart: { key: 'ram', max: () => v().ramTotal || 16, label: t('Usage over the last minute') },
-    stats: () => [[t('In use'), T.has('ram') ? Math.round(v().ram / (v().ramTotal || 1) * 100) + '%' : dash], [t('Committed'), f('ramCommit', fmt1, ' GB')], [t('Cached'), f('ramCache', fmt1, ' GB')],
+    stats: () => [[t('In use'), T.has('ram') ? SH.fmtPct(v().ram / (v().ramTotal || 1) * 100) : dash], [t('Committed'), f('ramCommit', fmt1, ' GB')], [t('Cached'), f('ramCache', fmt1, ' GB')],
       [t('Slots'), comp('ram').slots ? t('{n} of {total} used', { n: comp('ram').modules, total: comp('ram').slots }) : dash]],
     actions: [[t('What is using the memory'), 'monitor', 'processes', 'list'], [t('View in Live Monitor'), 'monitor', 'memory', 'monitor']] },
   ssd: { big: () => [T.has('diskTotal') ? Math.round(v().diskTotal - v().diskUsed) : dash, t('GB free of {n} on C:', { n: v().diskTotal || '–' })], chart: { key: 'diskRead', label: t('Reads over the last minute (MB/s)') },
-    stats: () => [[t('Used'), T.has('diskUsed') ? Math.round(v().diskUsed / v().diskTotal * 100) + '%' : dash], [t('Read'), f('diskRead', fmtInt, ' MB/s')], [t('Write'), f('diskWrite', fmtInt, ' MB/s')], [t('Activity'), T.has('diskRead') ? (v().diskRead + v().diskWrite > 50 ? t('high') : t('low')) : dash]],
+    stats: () => [[t('Used'), T.has('diskUsed') ? SH.fmtPct(v().diskUsed / v().diskTotal * 100) : dash], [t('Read'), f('diskRead', fmtInt, ' MB/s')], [t('Write'), f('diskWrite', fmtInt, ' MB/s')], [t('Activity'), T.has('diskRead') ? (v().diskRead + v().diskWrite > 50 ? t('high') : t('low')) : dash]],
     actions: [[t('See what takes up space'), 'storage', 'map', 'storage'], [t('Free up space'), 'optimizer', 'clean', 'broom']] },
   display: { wide: true, actions: [[t('Test the screen'), 'tester', 'screen', 'display'], [t('View graphics'), 'monitor', 'gpu', 'monitor']] },
   /* the battery changes all the time: title and status come from live telemetry, not from the cached PC info */
-  battery: { title: () => T.has('battery') ? (v().charging ? t('{pct}%, charging', { pct: Math.round(v().battery) }) : `${Math.round(v().battery)}%`) : null,
+  battery: { title: () => T.has('battery') ? (v().charging ? t('{pct}%, charging', { pct: Math.round(v().battery) }) : SH.fmtPct(v().battery)) : null,
     liveRows: () => [['Status', v().charging ? SH.tc('battery', 'Plugged in') : SH.tc('battery', 'On battery')]],
     big: () => [f('battery'), v().charging ? t('% and charging') : t('% charge')],
-    stats: () => [[t('Health'), f('batteryHealth', undefined, '%')], [t('Power'), T.has('batteryPower') ? (v().batteryPower > 0 ? '+' : '') + fmt1(v().batteryPower) + ' W' : dash],
+    stats: () => [[t('Health'), f('batteryHealth', undefined, PCT)], [t('Power'), T.has('batteryPower') ? (v().batteryPower > 0 ? '+' : '') + fmt1(v().batteryPower) + ' W' : dash],
       [t('Time left'), T.has('batterySecs') ? upt(v().batterySecs) : (v().charging ? t('plugged in') : dash)], [t('Status'), v().charging ? SH.tc('battery', 'Plugged in') : SH.tc('battery', 'On battery')]],
     meter: () => ({ label: t('Capacity it keeps'), v: (v().batteryHealth || 0) / 100 }),
     actions: [[t('View the battery'), 'monitor', 'battery', 'battery']] },
   wifi: { big: () => [f('down', fmt1), t('Mb/s down')], chart: { key: 'down', label: t('Download over the last minute') },
-    stats: () => [[t('Upload'), f('up', fmt1, ' Mb/s')], [t('Latency'), f('ping', undefined, ' ms')], [t('Wi-Fi signal'), f('wifiSignal', undefined, '%')], [t('Link'), (comp('wifi').rows.find(r => r[0] === 'Link') || [, dash])[1]]],
+    stats: () => [[t('Upload'), f('up', fmt1, ' Mb/s')], [t('Latency'), f('ping', undefined, ' ms')], [t('Wi-Fi signal'), f('wifiSignal', undefined, PCT)], [t('Link'), (comp('wifi').rows.find(r => r[0] === 'Link') || [, dash])[1]]],
     actions: [[t('View the network'), 'monitor', 'network', 'monitor']] },
   audio: { big: () => [String(1 + ((comp('audio').rows[0] || [, ''])[1].split(',').filter(x => x.trim() && x.trim() !== '–').length)), t('audio devices')],
     list: () => [comp('audio').title, ...((comp('audio').rows[0] || [, ''])[1].split(',').map(s => s.trim()).filter(s => s && s !== '–'))].map(n => ['speaker', n, '']),
@@ -98,7 +99,7 @@ async function html(id) {
         <div class="cs-big"><b id="csBig">${bv}</b><span>${esc(bl)}</span></div>
         ${k.stats ? `<div class="cs-stats">${k.stats().map(([a, b, hint]) => `<div><span>${a}</span><b${hint ? ` title="${esc(hint)}"` : ''}>${b}</b></div>`).join('')}</div>` : ''}
         ${k.chart ? `<div class="cs-chart"><span>${k.chart.label}</span><canvas></canvas></div>` : ''}
-        ${k.meter ? `<div class="cs-meter"><div><span>${k.meter().label}</span><b>${T.has('batteryHealth') ? Math.round(k.meter().v * 100) + ' %' : dash}</b></div><div class="bar ok"><span style="transform:scaleX(0)"></span></div></div>` : ''}
+        ${k.meter ? `<div class="cs-meter"><div><span>${k.meter().label}</span><b>${T.has('batteryHealth') ? SH.fmtPct(k.meter().v * 100) : dash}</b></div><div class="bar ok"><span style="transform:scaleX(0)"></span></div></div>` : ''}
         ${k.list ? `<div class="cs-list">${k.list().map(([i, a, b]) => `<div><span class="ri">${ic(i)}</span><span><b>${esc(a)}</b>${b ? `<small>${esc(b)}</small>` : ''}</span></div>`).join('')}</div>` : ''}`;
   return `<header class="cs-h"><span class="cs-ic">${ic(ICON[id] || id)}</span><div class="cs-t"><span>${esc(c.name)}</span><h2 id="csTitle">${esc((k.title && k.title()) || c.title)}</h2></div>
       <button class="iconbtn cs-x" aria-label="${t('Close')}">${ic('x')}</button></header>

@@ -133,7 +133,7 @@ const delta = (a, b) => (nil(a) || nil(b) || !b) ? null : (a - b) / b * 100;
 function deltaChip(d, quiet) {
   if (nil(d)) return '';
   if (Math.abs(d) < 3) return quiet ? '' : `<span class="chip bm-dc">${t('Same as before')}</span>`;
-  return `<span class="chip bm-dc ${d > 0 ? 'ok' : 'warn'}">${ic(d > 0 ? 'up' : 'down')}${fmtInt(Math.abs(d))}%</span>`;
+  return `<span class="chip bm-dc ${d > 0 ? 'ok' : 'warn'}">${ic(d > 0 ? 'up' : 'down')}${SH.fmtPct(Math.abs(d))}</span>`;
 }
 const skLine = (w, h = 10) => `<span class="sk" style="display:block;height:${h}px;width:${w}"></span>`;
 
@@ -619,7 +619,7 @@ async function runFull() {
   const sc = $('#bmScore', el); sc.textContent = '0%'; sc.dataset.v = 0; ringSet(0, false);
   const W8 = [.28, .08, .34, .30]; let rec = null;
   const stepEl = i => $(`.bm-st[data-i="${i}"]`, mid);
-  const setStep = (i, frac) => { const before = W8.slice(0, i).reduce((a, b) => a + b, 0); const p = before + W8[i] * clamp(frac, 0, 1); ringSet(p); SH.rollNumber(sc, fmtInt(p * 100) + '%', { percent: p * 100 }); benchProg(p, FULL_STEPS[i].n);
+  const setStep = (i, frac) => { const before = W8.slice(0, i).reduce((a, b) => a + b, 0); const p = before + W8[i] * clamp(frac, 0, 1); ringSet(p); SH.rollNumber(sc, SH.fmtPct(p * 100), { percent: p * 100 }); benchProg(p, FULL_STEPS[i].n);
     const u = $('.bm-sp u', stepEl(i)); if (u) u.style.transform = `scaleX(${clamp(frac, 0, 1)})`; };
   const live = (k, title, v, unit) => { $('#lvK', mid).textContent = k; if ($('#lvT', mid).textContent !== title) { $('#lvT', mid).textContent = title; sp.reset(); } if (!nil(v)) { $('#lvV', mid).textContent = fmtV(v); $('#lvU', mid).textContent = unit; sp.push(v); } };
   const res = {};
@@ -1020,7 +1020,7 @@ function stSummaryHTML(S) {
         : e.why === 'power' ? t('{part} hit its power limit: its clock dropped {n}%.', { part: e.part === 'gpu' ? t('The graphics card') : t('The processor'), n: fmtInt(e.drop) })
         : t('{part} lowered its clock by {n}% under load.', { part: e.part === 'gpu' ? t('The graphics card') : t('The processor'), n: fmtInt(e.drop) }))).join(' ') }
     : { tone: 'ok', txt: S.stopped ? t('No problems while it ran, but it was stopped early.') : t('Stable: no errors and no throttling.') };
-  const perf = (a, b) => nil(a) || nil(b) || !a ? DASH : `${b >= a ? '' : '−'}${fmtInt(Math.abs((b - a) / a * 100))}%`;
+  const perf = (a, b) => nil(a) || nil(b) || !a ? DASH : `${b >= a ? '' : '−'}${SH.fmtPct(Math.abs((b - a) / a * 100))}`;
   const rows = [
     [t('Duration'), `${fmtDur(S.elapsed)} / ${t('{n} min', { n: S.minutes })}`],
     S.target !== 'gpu' && [t('Processor temperature'), nil(S.cpuTempMax) ? `<small>${t('not reported')}</small> ${DASH}` : `${fmtInt(S.cpuTempMax)} °C`],

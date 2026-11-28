@@ -66,7 +66,7 @@ class Registry(unittest.TestCase):
         self.assertEqual(out["of"]["key"], "dups")          # the newest one is shown
         self.assertEqual(out["of"]["count"], 2)
         self.assertEqual(out["pct"], "")                    # not measurable yet
-        self.assertEqual(out["apct"], "38 %")
+        self.assertEqual(out["apct"], "38%")                # English: no space before % (SH.fmtPct)
         self.assertTrue(out["same"])                        # the same key is the same activity
         self.assertEqual(out["n"], 2)
         self.assertTrue(out["busy"])

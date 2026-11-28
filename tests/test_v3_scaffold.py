@@ -51,18 +51,19 @@ globalThis.localStorage = { getItem: () => null, setItem: noop, removeItem: noop
 const api = { settings_get: () => globalThis.SAVED, settings_set: c => { calls.push(['settings_set', c]); return true; },
   engine: (m, f) => ({ ok: true, data: (globalThis.ANSWERS || {})[m + '.' + f] }) };
 globalThis.pywebview = { api };
-globalThis.SH = { t: (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m) : s };
+globalThis.SH = { t: (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m) : s,
+  i18n: globalThis.LANG ? { lang: LANG[0], locale: LANG[1], pref: LANG[0], resolve: x => x, remember: noop } : undefined };
 eval(require('fs').readFileSync(process.env.CORE_JS, 'utf8'));
 const out = x => { process.stdout.write(JSON.stringify(x)); process.exit(0); };
 """
 
 
-def run_core(body, saved=None, answers=None):
+def run_core(body, saved=None, answers=None, lang=None):
     d = tempfile.mkdtemp()
     try:
         src = os.path.join(d, "t.js")
         with open(src, "w", encoding="utf-8") as fh:
-            fh.write(f"globalThis.SAVED = {json.dumps(saved or {})}; globalThis.ANSWERS = {json.dumps(answers or {})};\n"
+            fh.write(f"globalThis.SAVED = {json.dumps(saved or {})}; globalThis.ANSWERS = {json.dumps(answers or {})}; globalThis.LANG = {json.dumps(lang)};\n"
                      + PRELUDE + "(async () => {\n" + body + "\n})().catch(e => { console.log(String(e && e.stack || e)); process.exit(3); });")
         env = dict(os.environ, CORE_JS=os.path.join(UI, "js", "core.js"))
         r = subprocess.run(["node", src], capture_output=True, text=True, encoding="utf-8", timeout=60, env=env)
@@ -174,6 +175,31 @@ class InterfaceSettings(unittest.TestCase):
         self.assertIn("/* weekly x (WP4) */", core)
         out = run_core("out([SH.resolveMode(), SH.tone('#FF7A66', 'light'), typeof SH.applyMode()]);")
         self.assertEqual(out, ["dark", "#FF7A66", "undefined"])   # dark until WP1, as in 2.x
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node.js")
+class Percent(unittest.TestCase):
+    """A percentage built in code is spaced like the translated text around it (round 10: "80%" next to "Allumé à 80 %")."""
+
+    def test_spacing_follows_the_language(self):
+        body = "out([SH.fmtPct(80), SH.fmtPct(7.25, 'auto'), SH.fmtPct(12.5, 'auto'), SH.fmtPct(33.333, 1), SH.fmtPct(NaN), SH.activity.pct({ pct: .384 })]);"
+        got = {l: run_core(body, lang=[l, loc]) for l, loc in (("en", "en-US"), ("es", "es-ES"), ("fr", "fr-FR"), ("ru", "ru-RU"),
+                                                                 ("zh", "zh-CN"), ("ja", "ja-JP"), ("pt", "pt-BR"), ("it", "it-IT"))}
+        self.assertEqual(got["en"], ["80%", "7.3%", "13%", "33.3%", "—", "38%"])
+        self.assertEqual(got["es"], ["80 %", "7,3 %", "13 %", "33,3 %", "—", "38 %"])
+        self.assertEqual(got["fr"][0], "80 %")        # French: the narrow no-break space, as Live Monitor always had
+        self.assertEqual(got["ru"][:2], ["80 %", "7,3 %"])
+        for l in ("zh", "ja", "pt", "it"):
+            self.assertEqual(got[l][0], "80%", l)
+
+    def test_used_where_values_are_built(self):
+        for f, s in (("component-sheet.js", "SH.fmtPct(v().ram / (v().ramTotal || 1) * 100)"), ("component-sheet.js", "f('batteryHealth', undefined, PCT)"),
+                     ("shell.js", "starBright: v => SH.fmtPct(v * 100)"), ("shell.js", "<b>${SH.fmtPct(v / tot * 100, 1)}</b>"),
+                     ("home/bento.js", "x => SH.fmtPct(x)"), ("modules/monitor.js", "const pct = v => SH.fmtPct(v, 'auto');"),
+                     ("modules/benchmark.js", "SH.rollNumber(sc, SH.fmtPct(p * 100),"), ("modules/optimizer.js", "SH.fmtPct(Math.floor((i.pct || 0) * 100))"),
+                     ("modules/storage.js", "fmt1(v * 100)) + SH.PCT_SP + '%';")):
+            self.assertIn(s, read("js", *f.split("/")), f)
+        self.assertNotIn("PCT_SP = {", read("js", "modules", "monitor.js"))   # one rule, in core.js
 
 
 class EngineStubs(unittest.TestCase):

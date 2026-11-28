@@ -269,7 +269,7 @@ async function paintIcons(root) {
   if (left && want.length) setTimeout(() => paintIcons(root), 200);
 }
 const fmtB = b => SH.fmtBytes(b);
-const pct = v => (v * 100 < 0.1 ? '<' + fmt1(.1) : fmt1(v * 100)) + '%';
+const pct = v => (v * 100 < 0.1 ? '<' + fmt1(.1) : fmt1(v * 100)) + SH.PCT_SP + '%';
 const fmtDate = t => new Date(t).toLocaleDateString(SH.i18n.locale, { day: 'numeric', month: 'short', year: 'numeric' });
 
 /* ---------------- treemap ---------------- */

@@ -339,6 +339,14 @@ requestAnimationFrame(loop);
 const LOCALE = (window.SH && SH.i18n && SH.i18n.locale) || 'en-US';
 const fmt1 = v => (+v).toLocaleString(LOCALE, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fmtInt = v => Math.round(+v).toLocaleString(LOCALE);
+/* a percentage built in code spaced like the translated text around it ("80 %" in Spanish, French and Russian, with a
+   no-break space; "80%" in English, Chinese, Japanese...). v is in percent; dec: decimals, or 'auto' (one below 10) */
+const PCT_SP = { es: '\u00a0', fr: '\u202f', ru: '\u00a0' }[(window.SH && SH.i18n && SH.i18n.lang) || 'en'] || '';
+function fmtPct(v, dec = 0) {
+  v = +v; if (!isFinite(v)) return '—';
+  const d = dec === 'auto' ? (v < 10 ? 1 : 0) : dec;
+  return (d ? v.toLocaleString(LOCALE, { minimumFractionDigits: d, maximumFractionDigits: d }) : fmtInt(v)) + PCT_SP + '%';
+}
 function fmtBytes(b) { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < u.length - 1) { b /= 1024; i++; } return (i ? fmt1(b) : Math.round(b)) + ' ' + u[i]; }
 function countUp(el, to, d = 900, dec = 0) {
   if (state.settings.countUp === false) { el.textContent = dec ? fmt1(to) : fmtInt(to); el.dataset.v = to; return; }
@@ -792,7 +800,7 @@ const activity = {
   clear(mod) { if (actDone.delete(actMod(mod))) actFlush(true); },
   here: actHere, open: actOpen, info: actInfo,
   /* "62 %", or '' while it cannot be measured */
-  pct: a => a && a.pct != null ? fmtInt(a.pct * 100) + ' %' : '',
+  pct: a => a && a.pct != null ? fmtPct(a.pct * 100) : '',
 };
 
 /* ---------- automatic fade on scrollable areas ---------- */
@@ -1136,7 +1144,7 @@ const compIcon = c => !c ? 'cpu' : c.id === 'sys' ? 'windows'
 window.SH = Object.assign(window.SH || {}, {
   $, $$, ROOT, state, DEFAULTS, FACT, ORBIT, motion, effInt, on, emit, call, apiReady, loadSettings, sanitizeSettings, setSetting, compIcon,
   resolveMode, applyMode, tone,
-  engine, job, activity, logActivity, activityText, fmtUptime, setPending, Spring, springEase, EASE, anim, assemble, tickers, fmt1, fmtInt, fmtBytes, countUp, rollNumber, fitText, esc,
+  engine, job, activity, logActivity, activityText, fmtUptime, setPending, Spring, springEase, EASE, anim, assemble, tickers, fmt1, fmtInt, fmtPct, PCT_SP, fmtBytes, countUp, rollNumber, fitText, esc,
   ic, icons, emptyState, emptyArt, ago, lastRun, onScreen, autoAnalyze, chartKit, PC, MODS, modById, registry, module, homeVariant, actions,
   go: () => {}, toast: () => {}, openComponent: () => {}, sfScan, sound,
   /* the window coming in after the start screen, and going away when StellarHub closes, updates or reopens as

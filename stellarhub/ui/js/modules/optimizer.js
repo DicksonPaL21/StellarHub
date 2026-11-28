@@ -1256,7 +1256,7 @@ function renderRepair(el) {
     if (st !== 'run') return { bar: 1, indet: false, main: st === 'err' ? t('Stopped with an error') : t('Finished'), sub: '', pct: '', el: t('Took {time}', { time: clock(elapsed) }) };
     const quiet = i.quiet != null ? i.quiet : (Date.now() - i.lastOut) / 1000;
     const det = i.hasPct || !STREAMED.has(id);
-    return { bar: i.pct || 0, indet: !det, pct: i.hasPct ? `${SH.fmtInt(Math.floor((i.pct || 0) * 100))}%` : '',
+    return { bar: i.pct || 0, indet: !det, pct: i.hasPct ? SH.fmtPct(Math.floor((i.pct || 0) * 100)) : '',
       main: quiet >= 12 ? t('Still working. No new output for {time}; long checks are often quiet for a while.', { time: clock(quiet) }) : (i.live || t('Working…')),
       sub: i.act && quiet >= 12 ? t('Windows log: {line}', { line: i.act }) : (quiet >= 12 && i.live ? i.live : ''),
       el: t('Elapsed {time}', { time: clock(elapsed) }) };
