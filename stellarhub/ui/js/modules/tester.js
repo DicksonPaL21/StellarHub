@@ -434,7 +434,16 @@ function closeAudio() { stopSweep(); [...au.voices].forEach(v => stopVoice(v)); 
 document.addEventListener('visibilitychange', () => { if (document.hidden && au.voices.size) stopNotes(); });
 
 /* ========================= Microphone ========================= */
-const mic = { stream: null, an: null, ctx: null, buf: null, peak: 0, lvl: 0, rec: null };
+const mic = { stream: null, an: null, ctx: null, buf: null, peak: 0, lvl: 0, rec: null, gen: 0 };
+/* Only the newest request keeps its device. Two device changes in a row (the arrow keys on the list fire one each) asked
+   Windows twice: the first stream to arrive was then overwritten, never stopped, and kept the microphone (or the
+   camera, and its light) on until StellarHub closed. */
+const takeStream = async (o, constraints, tabId, stop) => {
+  const my = ++o.gen; let s;
+  try { s = await navigator.mediaDevices.getUserMedia(constraints); } catch (e) { if (my !== o.gen) return null; throw e; } /* an older request's failure must not stop the newer stream */
+  if (my !== o.gen || !active(tabId)) { s.getTracks().forEach(x => x.stop()); if (my === o.gen) stop(); return null; }
+  return s;
+};
 /* camera and microphone errors: title, explanation and whether a trip to Windows Settings is needed */
 const denied = e => !!e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
 const MEDIA_ERR = (e, what) => {
@@ -483,8 +492,8 @@ async function startMic(deviceId) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { showMicState({ t: t('No microphone access'), m: t("This environment doesn't give access to the microphone.") }, true); return; }
   const go = $('#mcGo', el); go.disabled = true; go.textContent = t('Waiting for permission…');
   try {
-    mic.stream = await navigator.mediaDevices.getUserMedia({ audio: deviceId ? { deviceId: { exact: deviceId } } : true });
-    if (!active('mic')) { stopMic(); return; }
+    const s0 = await takeStream(mic, { audio: deviceId ? { deviceId: { exact: deviceId } } : true }, 'mic', stopMic);
+    if (!s0) return; mic.stream = s0;
     const C = window.AudioContext || window.webkitAudioContext; mic.ctx = new C(); const src = mic.ctx.createMediaStreamSource(mic.stream);
     mic.an = mic.ctx.createAnalyser(); mic.an.fftSize = 2048; src.connect(mic.an); mic.buf = new Float32Array(mic.an.fftSize);
     const tr = mic.stream.getAudioTracks()[0]; const s = tr.getSettings ? tr.getSettings() : {};
@@ -525,7 +534,7 @@ tickers.add(dt => {
 });
 
 /* ========================= Camera ========================= */
-const cam = { stream: null, mirror: true };
+const cam = { stream: null, mirror: true, gen: 0 };
 function renderCamera(el) {
   el.classList.add('fill');
   el.innerHTML = `<div class="cm">
@@ -557,8 +566,8 @@ async function startCam(deviceId) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { camState({ t: t('No camera access'), m: t("This environment doesn't give access to the camera.") }); return; }
   const go = $('#cmGo', el); go.disabled = true; go.textContent = t('Waiting for permission…');
   try {
-    cam.stream = await navigator.mediaDevices.getUserMedia({ video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } } : { width: { ideal: 1920 }, height: { ideal: 1080 } } });
-    if (!active('camera')) { stopCam(); return; }
+    const s0 = await takeStream(cam, { video: deviceId ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } } : { width: { ideal: 1920 }, height: { ideal: 1080 } } }, 'camera', stopCam);
+    if (!s0) return; cam.stream = s0;
     const v = $('#cmVid', el); v.srcObject = cam.stream; await v.play().catch(() => {});
     const s = cam.stream.getVideoTracks()[0].getSettings(); $('#cmRes', el).textContent = s.width ? `${s.width} × ${s.height}` : '–'; $('#cmFps', el).textContent = s.frameRate ? t('{n} per second', { n: Math.round(s.frameRate) }) : '–';
     const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); const sel = $('#cmDev', el); sel.disabled = false;
