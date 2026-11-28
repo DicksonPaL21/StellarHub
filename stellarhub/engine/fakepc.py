@@ -227,8 +227,11 @@ _TELE = {
 
 def telemetry(d):
     """Overrides the battery and hardware-size fields of a telemetry sample with the fake PC's."""
-    t = dict(_TELE[kind() or "desktop"])
+    k = kind() or "desktop"
+    t = dict(_TELE[k])
     if t.get("vramTotal") and not d.get("vramTotal"):
         t.pop("vramTotal")   # the fake VRAM size only replaces a measured one (no GPU counters: stays unknown)
+    if k != "desktop":
+        t["gpuState"] = "integrated"   # what the sampler says on a PC with no dedicated GPU (all but the tower)
     d.update(t)
     return d
