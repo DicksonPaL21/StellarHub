@@ -6,6 +6,12 @@ Every removal creates a session in <data>\\quarantine\\<id> with:
   reg\\           - .reg backups of keys and services
   tasks\\         - XML of scheduled tasks
 Safety is checked again item by item right before touching anything.
+
+Write-ahead: before each step that changes the system (a move, a delete), the item is saved in the manifest as
+"moving" with everything needed to undo it (where it goes in the quarantine, its .reg / XML / value backup); only then
+is the step taken, and the item becomes "done". A crash in between leaves a "moving" item, which _reconcile() settles
+from what is really on disk the next time the session is read: in the quarantine and gone from its place = done,
+still in its place = nothing happened.
 """
 import base64
 import ctypes
@@ -114,14 +120,18 @@ def _locked_file(src, dst, result):
 
 
 def _move_tree(src, dst, result):
-    """Move src to dst. If something is locked, move what it can and schedule the rest for reboot."""
+    """Move src to dst. If something is locked, move what it can and schedule the rest for reboot. A folder on another
+    volume is moved file by file: shutil.move copies a folder with copytree, which goes INTO the junctions inside it
+    and copied what they point to. Links inside the folder are moved as links when they can be; otherwise they are
+    recorded (result["_links"]: where, what they point to) and only the link is removed, so restore makes it again."""
     os.makedirs(os.path.dirname(dst), exist_ok=True)
     try:
         if _same_volume(src, dst):
             os.replace(src, dst)
-        else:
+            return
+        if not os.path.isdir(src):
             shutil.move(src, dst)
-        return
+            return
     except OSError:
         pass
     if os.path.isfile(src):
@@ -163,7 +173,9 @@ def _move_tree(src, dst, result):
                 os.replace(lk, os.path.join(tdir, os.path.basename(lk)))
             except OSError:
                 try:
+                    info = paths.link_info(lk)
                     paths.remove_link(lk)
+                    result.setdefault("_links", []).append(info)
                 except OSError:
                     pass
     _remove_empty_dirs(src, result)
@@ -306,6 +318,11 @@ def remove(program, items, programs=(), mode="quarantine", progress=None):
         rec = {"kind": it["kind"], "target": it["target"], "display": it.get("display", it["target"]),
                "status": "pending"}
         manifest["items"].append(rec)
+
+        def ahead(rec=rec, **undo):
+            """Saved BEFORE the step that changes the system: the item and how to undo it (see the module's doc)."""
+            rec.update(undo, status="moving")
+            _save(manifest)
         try:
             blocked = _recheck(it, ctx)
             if blocked:
@@ -314,7 +331,7 @@ def remove(program, items, programs=(), mode="quarantine", progress=None):
                 continue
             k = it["kind"]
             if k in ("file", "folder"):
-                _do_path(it, rec, sdir, n, mode, result)
+                _do_path(it, rec, sdir, n, mode, result, ahead)
             elif k == "regkey":
                 ref = RegRef.from_str(it["target"])
                 if not registry.key_exists(ref):
@@ -323,7 +340,7 @@ def remove(program, items, programs=(), mode="quarantine", progress=None):
                 regf = os.path.join(sdir, "reg", f"{n}.reg")
                 if not registry.export_key(ref, regf):
                     raise OSError(tr("Could not make the .reg backup; not deleting for safety"))
-                rec.update(reg_file=regf, view=ref.view)
+                ahead(reg_file=regf, view=ref.view)
                 registry.delete_tree(ref)
             elif k == "regvalue":
                 ref = RegRef.from_str(it["target"])
@@ -331,7 +348,7 @@ def remove(program, items, programs=(), mode="quarantine", progress=None):
                 if cur is None:
                     rec["status"] = "gone"
                     continue
-                rec["value"] = _pack_value(*cur)
+                ahead(value=_pack_value(*cur))
                 registry.delete_value(ref)
             elif k == "service":
                 regf = os.path.join(sdir, "reg", f"{n}.reg")
@@ -339,7 +356,7 @@ def remove(program, items, programs=(), mode="quarantine", progress=None):
                 if not registry.export_key(svc, regf) and registry.key_exists(svc):
                     # like a registry key: a service is never deleted without the backup that can bring it back
                     raise OSError(tr("Could not make the .reg backup; not deleting for safety"))
-                rec["reg_file"] = regf
+                ahead(reg_file=regf)
                 code, out = system.delete_service(it["target"])
                 if code not in (0, 1060):  # 1060 = no longer exists
                     raise OSError(out.strip()[:200])
@@ -354,7 +371,7 @@ def remove(program, items, programs=(), mode="quarantine", progress=None):
                 os.makedirs(os.path.dirname(tf), exist_ok=True)
                 with open(tf, "w", encoding="utf-16") as f:
                     f.write(xml)
-                rec["task_file"] = tf
+                ahead(task_file=tf)
                 code, out = system.delete_task(it["target"])
                 if code != 0:
                     raise OSError(out.strip()[:200])
@@ -363,8 +380,8 @@ def remove(program, items, programs=(), mode="quarantine", progress=None):
                 fw_batch.append((it["target"], rec))
                 continue  # applied in one go at the end
             elif k == "envpath":
-                _do_envpath(it, rec)
-            if rec["status"] == "pending":
+                _do_envpath(it, rec, ahead)
+            if rec["status"] in ("pending", "moving"):
                 rec["status"] = "done"
             result["ok"] += 1
         except Exception as e:
@@ -374,6 +391,9 @@ def remove(program, items, programs=(), mode="quarantine", progress=None):
         finally:
             _save(manifest)
     if fw_batch:
+        for _, rec in fw_batch:
+            rec["status"] = "moving"
+        _save(manifest)
         names = ",".join("'" + n.replace("'", "''") + "'" for n, _ in fw_batch)
         code, out = system.powershell(f"Remove-NetFirewallRule -Name {names} -ErrorAction SilentlyContinue; "
                                       f"exit 0")
@@ -415,16 +435,23 @@ def _recheck(it, ctx):
     return None
 
 
-def _do_path(it, rec, sdir, n, mode, result):
+def _do_path(it, rec, sdir, n, mode, result, ahead=None):
+    ahead = ahead or (lambda **undo: rec.update(undo))
     src = it["target"]
     if not os.path.lexists(src):
         rec["status"] = "gone"
         return
     if paths.is_link(src):     # a compressed or deduplicated file is a reparse point too, but holds its own data
-        rec["link_target"] = os.readlink(src) if hasattr(os, "readlink") else ""
-        (os.rmdir if os.path.isdir(src) else os.remove)(src)  # removes the link, never its contents
+        # a junction or symbolic link: what it points to is recorded and only the link is removed (never its
+        # contents, never a copy of them); restore makes the same link again
+        info = paths.link_info(src)
+        rec["link_target"] = info["target"]
+        if mode == "delete":
+            rec["restorable"] = False
+        else:
+            ahead(link=info)
+        paths.remove_link(src)
         rec["status"] = "done"
-        rec["restorable"] = False   # nothing was stored: restore() refuses it, so the list must not offer it
         return
     size = paths.path_size(src)
     before, lost0, pend0 = result["reboot"], result["reboot_unrestorable"], len(result["_pending"])
@@ -433,11 +460,14 @@ def _do_path(it, rec, sdir, n, mode, result):
         _delete_tree(src, result)
     else:
         dst = os.path.join(sdir, "files", f"{n}_{_slug(os.path.basename(src))}")
+        links0 = len(result.get("_links", []))
+        ahead(stored=dst)
         _move_tree(src, dst, result)
+        if len(result.get("_links", [])) > links0:
+            rec["links"] = result["_links"][links0:]   # links of the folder removed as links: restore makes them again
         pend = result["_pending"][pend0:]
-        if os.path.lexists(dst) or pend:
-            rec["stored"] = dst
-        else:
+        if not (os.path.lexists(dst) or pend):
+            rec.pop("stored", None)
             rec["restorable"] = False     # nothing reached the quarantine: it will only be deleted at restart
         if pend:
             rec["pending_moves"] = pend   # [source, destination in the quarantine], done at the next restart
@@ -455,7 +485,8 @@ def _do_path(it, rec, sdir, n, mode, result):
     rec["size"] = size
 
 
-def _do_envpath(it, rec):
+def _do_envpath(it, rec, ahead=None):
+    ahead = ahead or (lambda **undo: rec.update(undo))
     scope, entry = it["target"].split("|", 1)
     if scope == "user":
         hive, path = winreg.HKEY_CURRENT_USER, "Environment"
@@ -467,8 +498,8 @@ def _do_envpath(it, rec):
         if not removed:
             rec["status"] = "gone"
             return
-        rec["env_old_index"] = removed[0][0]
-        rec["env_removed"] = removed     # every copy, as written and where it was: restore puts back all of them
+        # every copy, as written and where it was: restore puts back all of them
+        ahead(env_old_index=removed[0][0], env_removed=removed)
         winreg.SetValueEx(k, "Path", 0, typ, ";".join(new))
     system.broadcast_env_change()
 
@@ -489,6 +520,71 @@ def _path_with(parts, removed):
 
 
 # ---------------------------------------------------------------- sessions
+def _still_there(it):
+    """Whether the thing an item names is still in its place (for _reconcile)."""
+    k, t = it["kind"], it["target"]
+    if k in ("file", "folder"):
+        return os.path.lexists(t)
+    if k == "regkey":
+        return registry.key_exists(RegRef.from_str(t))
+    if k == "regvalue":
+        return registry.read_value_full(RegRef.from_str(t)) is not None
+    if k == "service":
+        return registry.key_exists(RegRef("HKLM", rf"SYSTEM\CurrentControlSet\Services\{t}"))
+    if k == "fwrule":
+        fw = r"SYSTEM\CurrentControlSet\Services\SharedAccess\Parameters\FirewallPolicy\FirewallRules"
+        return registry.value_exists(RegRef("HKLM", fw, 0, t))
+    if k == "envpath":
+        scope, entry = t.split("|", 1)
+        hive, path = ((winreg.HKEY_CURRENT_USER, "Environment") if scope == "user" else
+                      (winreg.HKEY_LOCAL_MACHINE, r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"))
+        return bool(_path_without(str(registry.get_value(hive, path, "Path") or "").split(";"), entry)[1])
+    return False      # a task: its XML was saved first, and creating it again (/F) is harmless if it stayed
+
+
+def _reconcile(m):
+    """Settles the items a crash left "moving" (saved before their step, never marked after it), from what is on
+    disk: what reached the quarantine (or left its place, with its backup saved first) is done; what is still in its
+    place, with nothing of it in the quarantine, was not touched. True if anything changed."""
+    changed = False
+    for it in m.get("items", []):
+        if it.get("status") != "moving":
+            continue
+        changed = True
+        try:
+            there = _still_there(it)
+        except (OSError, ValueError, KeyError):
+            there = True
+        if it["kind"] in ("file", "folder") and not it.get("link"):
+            stored = it.get("stored")
+            if stored and os.path.lexists(stored):
+                it["status"] = "done"
+                it.setdefault("size", paths.path_size(stored))
+                if there:
+                    it["left"] = it.get("left") or 1      # part of it stayed: restore puts the rest back into it
+                continue
+            it.pop("stored", None)
+        elif not there:
+            it["status"] = "done"
+            continue
+        if there:
+            it.update(status="failed", error=tr("Interrupted before it was removed: nothing was changed."))
+        else:
+            it.update(status="failed", error=tr("It was deleted permanently or was a link"), restorable=False)
+    return changed
+
+
+def _load(mf):
+    with open(mf, encoding="utf-8") as f:
+        m = json.load(f)
+    if isinstance(m, dict) and isinstance(m.get("items"), list) and _reconcile(m):
+        try:
+            _save(m)
+        except OSError:
+            pass
+    return m
+
+
 def sessions():
     """Every session, newest first. A manifest that can't be read or isn't what remove() writes (edited, truncated by
     a crash, from a damaged disk) is left out; it never hides the other sessions."""
@@ -497,8 +593,7 @@ def sessions():
     for sid in sorted(os.listdir(root), reverse=True) if os.path.isdir(root) else []:
         mf = os.path.join(root, sid, "manifest.json")
         try:
-            with open(mf, encoding="utf-8") as f:
-                m = json.load(f)
+            m = _load(mf)
             out.append(_session_row(sid, m))
         except (OSError, ValueError, KeyError, TypeError, AttributeError):
             continue
@@ -532,8 +627,7 @@ def restore(sid, progress=None, only=None):
     progress = progress or (lambda *a: None)
     only = None if only is None else {int(x) for x in only}
     mf = os.path.join(_session_dir(sid), "manifest.json")
-    with open(mf, encoding="utf-8") as f:
-        m = json.load(f)
+    m = _load(mf)
     res = {"ok": 0, "failed": 0, "errors": [], "needs_reboot": False}
     items = [i for n, i in enumerate(m["items"]) if i["status"] == "done" and (only is None or n in only)]
     # reverse order: folders/files first, then registry, then services
@@ -542,7 +636,11 @@ def restore(sid, progress=None, only=None):
         progress(n / max(len(items), 1), it["display"][:80])
         try:
             k = it["kind"]
-            if k in ("file", "folder"):
+            if k in ("file", "folder") and it.get("link"):
+                if os.path.lexists(it["target"]):
+                    raise OSError(tr("Something already exists at the original path"))
+                paths.make_link(it["target"], it["link"])
+            elif k in ("file", "folder"):
                 if not it.get("stored") or it.get("restorable") is False:
                     raise OSError(tr("It was deleted permanently or was a link"))
                 pend = it.get("pending_moves") or []
@@ -556,6 +654,9 @@ def restore(sid, progress=None, only=None):
                     _merge_back(it["stored"], it["target"])
                 else:
                     _real_move(it["stored"], it["target"])
+                for info in it.get("links") or []:      # the folder's links that were removed as links
+                    if not os.path.lexists(info["path"]) and os.path.isdir(os.path.dirname(info["path"])):
+                        paths.make_link(info["path"], info)
             elif k in ("regkey", "service"):
                 ok, out = registry.import_reg(it["reg_file"], it.get("view", 0))
                 if not ok:

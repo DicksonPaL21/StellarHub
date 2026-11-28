@@ -275,7 +275,34 @@ class NoUndoNoDelete(unittest.TestCase):
         self.assertEqual((r["ok"], r["failed"]), (0, 1))
         dele.assert_not_called()
 
-    def test_a_removed_link_is_not_offered_for_restore(self):
+    def test_a_removed_link_comes_back_as_the_same_link(self):
+        """A junction is quarantined as a link: what it points to is recorded, only the link is removed (its target
+        and what is in it are never touched or copied), and restore makes the same junction again."""
+        tmp = tempfile.mkdtemp(prefix="mrq_link_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        target, link = os.path.join(tmp, "target"), os.path.join(tmp, "MiniRevoTestLink")
+        os.makedirs(target)
+        with open(os.path.join(target, "data.bin"), "wb") as fh:
+            fh.write(b"x" * 1000)
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, target], capture_output=True)
+        if not paths.is_reparse_point(link):
+            self.skipTest("could not make a junction")
+        r = quarantine.remove(self.prog, [{"kind": "folder", "target": link}], [])
+        self.addCleanup(quarantine.delete_session, r["session"])
+        self.assertEqual(r["ok"], 1)
+        self.assertFalse(os.path.lexists(link))
+        self.assertTrue(os.path.isfile(os.path.join(target, "data.bin")))
+        sdir = quarantine._session_dir(r["session"])
+        self.assertFalse(os.path.isdir(os.path.join(sdir, "files")))      # nothing of the target was copied
+        s = next(x for x in quarantine.sessions() if x["id"] == r["session"])
+        self.assertTrue(s["items"][0]["restorable"])
+        self.assertTrue(quarantine.restore(r["session"])["ok"] == 1)
+        self.assertTrue(os.path.isjunction(link))
+        self.assertEqual(os.path.normcase(paths.link_info(link)["target"]), os.path.normcase(target))
+        self.assertTrue(os.path.isfile(os.path.join(link, "data.bin")))
+        os.rmdir(link)
+
+    def test_delete_mode_removes_only_the_link(self):
         tmp = tempfile.mkdtemp(prefix="mrq_link_")
         self.addCleanup(shutil.rmtree, tmp, True)
         target, link = os.path.join(tmp, "target"), os.path.join(tmp, "MiniRevoTestLink")
@@ -283,13 +310,11 @@ class NoUndoNoDelete(unittest.TestCase):
         subprocess.run(["cmd", "/c", "mklink", "/J", link, target], capture_output=True)
         if not paths.is_reparse_point(link):
             self.skipTest("could not make a junction")
-        r = quarantine.remove(self.prog, [{"kind": "folder", "target": link}], [])
+        r = quarantine.remove(self.prog, [{"kind": "folder", "target": link}], [], mode="delete")
         self.addCleanup(quarantine.delete_session, r["session"])
-        self.assertEqual(r["ok"], 1)
-        self.assertTrue(os.path.isdir(target))
+        self.assertTrue(os.path.isdir(target) and not os.path.lexists(link))
         s = next(x for x in quarantine.sessions() if x["id"] == r["session"])
         self.assertFalse(s["items"][0]["restorable"])
-        self.assertFalse(s["restorable"])
 
 
 class RegImportOutput(unittest.TestCase):
@@ -581,6 +606,125 @@ class DataReparseFiles(unittest.TestCase):
                                  (0x410, 0x9000701A, True), (0x20, 0, False), (0x420, 0, True)):
             with self.subTest(attrs=hex(attrs), tag=hex(tag)),                     mock.patch.object(paths.os, "lstat", return_value=mock.Mock(st_file_attributes=attrs, st_reparse_tag=tag)):
                 self.assertEqual(paths.is_link(r"C:\x"), link)
+
+
+class CrossVolumeLinks(unittest.TestCase):
+    """A leftover folder on another volume than the quarantine is moved file by file (shutil.move copied it with
+    copytree, which goes INTO a junction and copied everything it points to). A junction inside it is removed as a
+    link and recorded; restore puts the folder back and makes the junction again. The other volume is simulated
+    (_same_volume says no, and os.replace refuses links, as it does between volumes)."""
+
+    def test_a_junction_inside_is_kept_as_a_link(self):
+        tmp = tempfile.mkdtemp(prefix="mrq_xv_")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        app, outside = os.path.join(tmp, "MiniRevoTestXV"), os.path.join(tmp, "outside")
+        make_tree(app)
+        os.makedirs(outside)
+        with open(os.path.join(outside, "big.bin"), "wb") as fh:
+            fh.write(b"y" * 5000)
+        link = os.path.join(app, "sub", "shared")
+        subprocess.run(["cmd", "/c", "mklink", "/J", link, outside], capture_output=True)
+        if not paths.is_reparse_point(link):
+            self.skipTest("could not make a junction")
+        real_replace = os.replace
+
+        def replace(a, b):
+            if paths.is_reparse_point(a):
+                raise OSError(17, "not the same device")
+            return real_replace(a, b)
+        with mock.patch.object(quarantine, "_same_volume", return_value=False), \
+                mock.patch.object(quarantine.os, "replace", replace), \
+                mock.patch.object(quarantine.shutil, "move", side_effect=AssertionError("copytree enters junctions")), \
+                mock.patch.object(quarantine.system, "delete_on_reboot", return_value=False):
+            r = quarantine.remove({"id": "t", "name": "MiniRevo Test XV"}, [{"kind": "folder", "target": app}])
+        self.addCleanup(quarantine.delete_session, r["session"])
+        self.assertEqual((r["ok"], r["failed"]), (1, 0))
+        self.assertFalse(os.path.lexists(app))
+        self.assertTrue(os.path.isfile(os.path.join(outside, "big.bin")))       # what it points to: untouched
+        stored = os.path.join(quarantine._session_dir(r["session"]), "files")
+        for dp, _, fs in os.walk(stored):
+            self.assertNotIn("big.bin", fs)                                        # and never copied
+        self.assertEqual(quarantine.restore(r["session"])["ok"], 1)
+        self.assertTrue(os.path.isfile(os.path.join(app, "a.txt")))
+        self.assertTrue(os.path.isjunction(link))
+        self.assertTrue(os.path.isfile(os.path.join(link, "big.bin")))
+        os.rmdir(link)
+
+
+class Crash(BaseException):
+    """The process dies here: no except, no finally that saves (the manifest's saves are cut off from this point)."""
+
+
+class WriteAhead(unittest.TestCase):
+    """Each item is in the manifest, with how to undo it, BEFORE the step that changes the system. A crash between
+    the step and the next save leaves it "moving"; reading the session settles it from what is on disk."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="mrq_wa_")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.app = os.path.join(self.tmp, "MiniRevoTestWA")
+        make_tree(self.app)
+        self.key = rf"Software\MiniRevoTest-{uuid.uuid4().hex[:12]}"
+        self.addCleanup(lambda: registry.delete_tree(RegRef("HKCU", self.key)))
+        k = winreg.CreateKey(winreg.HKEY_CURRENT_USER, self.key + r"\Vals")
+        winreg.SetValueEx(k, "v", 0, winreg.REG_SZ, "data")
+        winreg.CloseKey(k)
+
+    def crash(self, target, kind, fn_name, after):
+        """Runs remove() and kills it in fn_name, after the real call (after=True) or instead of it."""
+        real_save, real_fn = quarantine._save, getattr(quarantine if fn_name == "_move_tree" else registry, fn_name)
+        dead = []
+
+        def save(m):
+            if not dead:
+                real_save(m)
+
+        def fn(*a, **k):
+            if after:
+                real_fn(*a, **k)
+            dead.append(1)
+            raise Crash()
+        owner = quarantine if fn_name == "_move_tree" else registry
+        with mock.patch.object(quarantine, "_save", save), mock.patch.object(owner, fn_name, fn), \
+                mock.patch.object(quarantine.system, "delete_on_reboot", return_value=False):
+            with self.assertRaises(Crash):
+                quarantine.remove({"id": "t", "name": "MiniRevo Test WA"}, [{"kind": kind, "target": target, "display": "x"}])
+        sid = max(s for s in os.listdir(quarantine.qroot()) if "MiniRevo-Test-WA" in s)
+        self.addCleanup(quarantine.delete_session, sid)
+        with open(os.path.join(quarantine._session_dir(sid), "manifest.json"), encoding="utf-8") as fh:
+            self.assertEqual(json.load(fh)["items"][0]["status"], "moving")          # written ahead
+        return sid
+
+    def test_crash_after_the_move(self):
+        sid = self.crash(self.app, "folder", "_move_tree", after=True)
+        self.assertFalse(os.path.lexists(self.app))
+        s = next(x for x in quarantine.sessions() if x["id"] == sid)
+        self.assertEqual((s["items"][0]["status"], s["items"][0]["restorable"]), ("done", True))
+        self.assertEqual(quarantine.restore(sid)["ok"], 1)
+        self.assertTrue(os.path.isfile(os.path.join(self.app, "sub", "b.bin")))
+
+    def test_crash_before_the_move(self):
+        sid = self.crash(self.app, "folder", "_move_tree", after=False)
+        s = next(x for x in quarantine.sessions() if x["id"] == sid)
+        self.assertEqual(s["items"][0]["status"], "failed")                          # nothing happened
+        self.assertTrue(os.path.isfile(os.path.join(self.app, "a.txt")))
+        self.assertFalse(s["restorable"])
+
+    def test_crash_after_a_registry_value_is_deleted(self):
+        ref = RegRef("HKCU", self.key + r"\Vals", 0, "v")
+        sid = self.crash(ref.to_str(), "regvalue", "delete_value", after=True)
+        self.assertIsNone(registry.read_value_full(ref))
+        s = next(x for x in quarantine.sessions() if x["id"] == sid)
+        self.assertEqual(s["items"][0]["status"], "done")
+        quarantine.restore(sid)
+        self.assertEqual(registry.read_value_full(ref)[0], "data")
+
+    def test_crash_before_a_registry_value_is_deleted(self):
+        ref = RegRef("HKCU", self.key + r"\Vals", 0, "v")
+        sid = self.crash(ref.to_str(), "regvalue", "delete_value", after=False)
+        s = next(x for x in quarantine.sessions() if x["id"] == sid)
+        self.assertEqual(s["items"][0]["status"], "failed")
+        self.assertEqual(registry.read_value_full(ref)[0], "data")
 
 
 if __name__ == "__main__":

@@ -366,6 +366,29 @@ def is_link(path):
     return bool(attrs & _DIRECTORY or tag & _NAME_SURROGATE or not tag)
 
 
+def link_info(path):
+    """What a link is, to make it again later: {path, target, dir, junction}. The target as Windows stores it, without
+    the long-path prefix os.readlink adds to a junction's target."""
+    target = os.readlink(path)
+    if target.startswith("\\\\?\\UNC\\"):
+        target = "\\\\" + target[8:]
+    elif target.startswith(("\\\\?\\", "\\??\\")):
+        target = target[4:]
+    st = os.lstat(path)
+    return {"path": path, "target": target, "dir": bool(getattr(st, "st_file_attributes", 0) & _DIRECTORY),
+            "junction": bool(os.path.isjunction(path))}
+
+
+def make_link(path, info):
+    """Makes the link link_info() described again at `path` (a junction needs no rights; a symbolic link needs
+    Developer Mode or administrator rights, as Windows asks)."""
+    if info.get("junction"):
+        import _winapi
+        _winapi.CreateJunction(info["target"], path)
+    else:
+        os.symlink(info["target"], path, target_is_directory=bool(info.get("dir")))
+
+
 def remove_link(path):
     """Remove the link itself (junction, directory or file symlink), never its target."""
     try:
