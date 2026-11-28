@@ -35,6 +35,60 @@ class Installer(unittest.TestCase):
             self.assertIn(needle, self.ISS)
 
 
+class InstallerLanguages(unittest.TestCase):
+    """Every language both ways, read from the .iss itself: the wizard language -> the app's code (AppLangOf), the
+    combo's row -> the code (AppLangAt, AppLangIndex's loop) and back, the combo's rows in that same order, each in its
+    own name as Settings > Language shows it, and every wizard language with all the installer's own texts. A language
+    added to one list and not another (an upgrade then switched the app to the wrong one) fails here."""
+    ISS = Installer.ISS
+
+    def _section(self, name):
+        m = re.search(r"(?ms)^\[" + name + r"\]\n(.*?)(?=^\[)", self.ISS)
+        self.assertIsNotNone(m, name)
+        return m.group(1)
+
+    def _function(self, name):
+        m = re.search(r"(?ms)^function " + name + r"\b.*?^end;", self.ISS)
+        self.assertIsNotNone(m, name)
+        return m.group(0)
+
+    def test_every_language_maps_both_ways(self):
+        from stellarhub import i18n
+        wizard = re.findall(r'(?m)^Name: "(\w+)"; MessagesFile:', self._section("Languages"))
+        self.assertEqual(wizard[0], "english")
+        of = dict(re.findall(r"WizardLanguage = '(\w+)' then Result := '(\w+)'", self._function("AppLangOf")))
+        self.assertIn("else Result := 'en'", self._function("AppLangOf"))
+        of["english"] = "en"
+        self.assertEqual(sorted(of), sorted(wizard))                      # every wizard language, nothing else
+        self.assertEqual(sorted(of.values()), sorted(i18n.CODES))         # onto the app's codes, one each
+
+        at_src = self._function("AppLangAt")
+        at = {int(i): c for i, c in re.findall(r"(\d+): Result := '(\w+)';", at_src)}
+        self.assertRegex(at_src, r"else\s+Result := 'en'")
+        at.setdefault(0, "en")
+        n = len(i18n.CODES)
+        self.assertEqual(sorted(at), list(range(n)))
+        self.assertEqual(sorted(at.values()), sorted(i18n.CODES))
+        loop = re.search(r"for I := 0 to (\d+) do", self._function("AppLangIndex"))
+        self.assertEqual(int(loop.group(1)), n - 1)                      # AppLangIndex finds the last one too
+
+        rows = re.findall(r"LangCombo\.Items\.Add\('([^']+)'\);", self.ISS)
+        js = read("stellarhub", "ui", "js", "i18n.js")
+        native = dict(re.findall(r"\['(\w+)', '([^']+)', '[^']+', '[\w-]+'\]", js))
+        self.assertEqual(rows, [native[at[i]] for i in range(n)])        # row i is the language AppLangAt(i) names
+        self.assertIn(", ".join(i18n.CODES) + ")", self.ISS)              # the /APPLANG list in the header
+
+    def test_every_wizard_language_has_every_text(self):
+        wizard = re.findall(r'(?m)^Name: "(\w+)"; MessagesFile:', self._section("Languages"))
+        for sec in ("Messages", "CustomMessages"):
+            keys = {}
+            for lang, key in re.findall(r"(?m)^(\w+)\.(\w+)=", self._section(sec)):
+                keys.setdefault(lang, set()).add(key)
+            self.assertEqual(sorted(keys), sorted(wizard), sec)
+            for lang in wizard:
+                self.assertEqual(keys[lang], keys["english"], f"{sec}: {lang}")
+
+
 class ExeResources(unittest.TestCase):
     def test_version_resource_is_complete(self):
         sys.path.insert(0, os.path.join(ROOT, "packaging"))
