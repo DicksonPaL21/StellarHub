@@ -385,6 +385,15 @@ class WaitingForRestart(unittest.TestCase):
         self.assertNotIn(self.sids[1], ids)
         self.assertIn(self.sids[0], kept)
 
+    def test_deleting_it_alone_keeps_it_too(self):
+        from stellarhub.engine import remover
+        with mock.patch.object(remover.settings, "log"):
+            self.assertFalse(remover.quarantine_delete(self.sids[0]))
+            self.assertTrue(remover.quarantine_delete(self.sids[1]))
+        ids = {s["id"] for s in quarantine.sessions()}
+        self.assertIn(self.sids[0], ids)
+        self.assertNotIn(self.sids[1], ids)
+
     def test_empty_keeps_it_and_says_so(self):
         from stellarhub.engine import remover
         real = quarantine.sessions

@@ -431,6 +431,10 @@ def quarantine_restore(job, sid, only=None):
 
 
 def quarantine_delete(sid):
+    """Deletes one session. Like Empty and the 14-day purge, never one still waiting for the restart that moves its
+    files in (deleted now, those files would stay where they are and nothing would say so): False then."""
+    if any(s["id"] == sid and s.get("waitingRestart") for s in quarantine.sessions()):
+        return False
     quarantine.delete_session(sid)
     settings.log("delete_session", sid, {})
     return True
