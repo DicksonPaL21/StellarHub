@@ -11,7 +11,8 @@
   compared each service with its start type at the last read, which after Apply is the new one: it never undid
   anything in the app ("There were no changes to undo.").
 - Super Optimizer > Optimize everything: Undo changes undoes that run only, not what an earlier run changed.
-- Super Optimizer > Debloat: a setting Windows did not take back is said, not called undone.
+- Super Optimizer > Debloat, Services and Registry: what Windows did not take back on an undo is said, not called undone
+  (the engine answers ok: false there, it does not throw).
 
 The pieces are taken from the real files and run in Node against the small DOM of test_ui_dialogs."""
 import os
@@ -137,10 +138,12 @@ class OptimizerUndo(Node):
           const DB = { services: [{ id: 'fax', name: 'Fax', desc: '', svc: ['Fax'], run: false, start: 'disabled', orig: 'disabled', cur: 'disabled', bal: 'disabled' }] };
           const busyBtn = (b, txt) => { b.disabled = true; b.textContent = txt; }, freeBtn = b => { b.disabled = false; };
           const refresh = noop, rendered = {}, wait = tick;
-          const engJob = async (fn, args) => { calls.push([fn, ...args]); return { ok: true, restored: 1, failed: [] }; };
+          let undoAnswer = { ok: true, restored: 1, failed: [] };
+          const engJob = async (fn, args) => { calls.push([fn, ...args]); return undoAnswer; };
           const eng = async (fn, ...a) => { calls.push([fn, ...a]); return { ok: true, backup: 'new' }; };
           const load = async () => { calls.push(['load']); };
-          Object.assign(SH, { toast: (m, o = {}) => toasts.push(m), requireAdmin: () => true, placeSeg: noop, logActivity: noop, sound: noop,
+          const opts = [];
+          Object.assign(SH, { toast: (m, o = {}) => { toasts.push(m); opts.push(o); }, requireAdmin: () => true, placeSeg: noop, logActivity: noop, sound: noop,
             emptyState: o => '<div class="empty">' + o.title + '</div>' });
           globalThis.requestAnimationFrame = f => f();
           """ + code + r"""
@@ -157,6 +160,29 @@ class OptimizerUndo(Node):
         self.assertEqual(out["calls"], [["services_undo_job", "b2"], ["services_undo_job", "b1"], ["load"]])
         self.assertEqual(out["toasts"], ["Services are back to how they were when StellarHub opened."])
         self.assertEqual(out["left"], [])
+
+    def test_a_service_windows_did_not_put_back_is_named(self):
+        out = self.services(r"""
+          DB.services[0].start = DB.services[0].orig = DB.services[0].cur = 'manual';
+          renderServices(el);                                   /* drawn again with the service as it is */
+          $('.toggle', $('.sv-it[data-id="fax"]', el)).click();  /* manual -> disabled */
+          $('#svApply', el).click(); await tick(20);
+          const undo = opts.find(o => o.action).action; toasts.length = 0;
+          undoAnswer = { ok: false, restored: 0, failed: ['Fax'] };
+          await undo.run(); await tick(5);
+          out({ toasts, left: svcBids, calls });
+        """, "[]")
+        self.assertEqual(out["toasts"][-1], "Undone, except: Fax.")
+        self.assertNotIn("Services restored.", out["toasts"])
+        self.assertEqual(out["left"], ["new"])                  # its backup is still there for Windows defaults
+
+    def test_registry_entries_windows_did_not_take_back_are_said(self):
+        # registry_undo_job answers { ok: false } (not thrown) when an entry was not imported again: it said
+        # "Registry restored from the backup." and dropped the button to try again
+        src = read("js", "modules", "optimizer.js")
+        self.assertRegex(src, r"const part = r && r\.ok === false;\s*if \(!part && last\.regBackup === bid\) last\.regBackup = null;\s*"
+                              r"say\(t\('Checking again…'\)\); await rescan\(\);\s*"
+                              r"if \(part\) throw new Error\(t\('It did not work: \{msg\}', \{ msg: t\('Windows did not accept some of them\.'\) \}\)\);")
 
     def test_windows_defaults_with_nothing_changed(self):
         out = self.services(r"""

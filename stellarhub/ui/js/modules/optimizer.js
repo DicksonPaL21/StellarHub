@@ -693,7 +693,8 @@ async function undo(el, btn) {
       last.startupChanged = [];
       let svc = false;
       if (last.svcBackup) { phase(t('Restoring services…'));
-        try { await engJob('services_undo_job', [last.svcBackup], { onProgress: m => { if (m.text && m.kind === 'progress') sub.textContent = m.text; } }); dropBid(last.svcBackup); last.svcBackup = null; svc = true; } catch (e) { errs.push(t('services')); } }
+        try { const r = await engJob('services_undo_job', [last.svcBackup], { onProgress: m => { if (m.text && m.kind === 'progress') sub.textContent = m.text; } }); svc = true;
+          if (r && r.ok === false) errs.push(t('services')); else { dropBid(last.svcBackup); last.svcBackup = null; } } catch (e) { errs.push(t('services')); } }
       if (last.prevAc && last.prevAc !== DB.perf.ac) { try { Object.assign(DB.perf, await eng('perf_set', 'ac', last.prevAc)); } catch (e) { errs.push(t('power mode')); } }
       if (svc) { phase(t('Checking again…')); await load('services', true).catch(() => {}); }
       score = calcScore(); SH.rollNumber($('#optScore', el), score);
@@ -1056,9 +1057,12 @@ function renderServices(el) {
     SH.toast(t('Restoring services…'), g);
     try {
       if (REAL) {
-        await engJob('services_undo_job', [bid], { bg: true, label: t('Restoring services…'), onProgress: m => { if (m.kind === 'progress' && m.text) SH.toast(m.text, g); } }); dropBid(bid);
+        const r = await engJob('services_undo_job', [bid], { bg: true, label: t('Restoring services…'), onProgress: m => { if (m.kind === 'progress' && m.text) SH.toast(m.text, g); } });
         SH.toast(t('Checking again…'), g);
         await load('services', true);
+        /* a service Windows didn't put back ({ ok: false, failed }, not thrown): named, and its backup kept */
+        if (r && r.ok === false) throw new Error(t('Undone, except: {list}.', { list: (r.failed || []).join(', ') }));
+        dropBid(bid);
       } else { await wait(900); DB.services.forEach(s => s.cur = s.orig); }
       SH.toast(t('Services restored.'), { group: 'svUndo' });
     } catch (e) { SH.toast(e.message, { group: 'svUndo', kind: 'error' }); }
@@ -1134,9 +1138,12 @@ function renderRegistry(el) {
     regBusy = true; let ok = false;
     try {
       if (REAL) {
-        await engJob('registry_undo_job', [bid], { bg: true, label: t('Restoring registry entries…'), onProgress: m => { if (m.kind === 'progress' && m.text) say(m.text); } });
-        if (last.regBackup === bid) last.regBackup = null;
+        const r = await engJob('registry_undo_job', [bid], { bg: true, label: t('Restoring registry entries…'), onProgress: m => { if (m.kind === 'progress' && m.text) say(m.text); } });
+        /* an entry Windows didn't take back ({ ok: false }, not thrown): said, and the backup stays offered */
+        const part = r && r.ok === false;
+        if (!part && last.regBackup === bid) last.regBackup = null;
         say(t('Checking again…')); await rescan();
+        if (part) throw new Error(t('It did not work: {msg}', { msg: t('Windows did not accept some of them.') }));
       } else { await wait(900); say(t('Checking again…')); await wait(500); }
       regDone = false; ok = true;
     } catch (e) { SH.toast(e.message, { kind: 'error' }); }
