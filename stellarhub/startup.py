@@ -445,8 +445,9 @@ def watch_system_theme(api):
 
 def system_theme_changed(api, seen, settle=0.3):
     """Reads Windows' apps theme; a change goes to every window. pywebview's own handler for the same event sets the
-    window's dark-mode attribute from the Windows theme: a moment later the frame is put back to StellarHub's mode (so
-    a Dark chosen in Settings stays dark on a light Windows)."""
+    window's dark-mode attribute from the Windows theme: a moment later the frame is put back to the mode the interface
+    resolved last (api._light; so a Dark chosen in Settings stays dark on a light Windows, and a Match Windows switch,
+    which the page tells through set_color_mode, wins whenever it arrives)."""
     from . import winmgr
     light = winmgr.apps_light()
     if light is None:
@@ -458,7 +459,7 @@ def system_theme_changed(api, seen, settle=0.3):
         api._emit_all("systheme", {"light": light})
     time.sleep(settle)
     try:
-        api.set_color_mode(winmgr.mode_light())
+        api.set_color_mode(getattr(api, "_light", False))
     except Exception as e:
         print("theme:", e)
     return told

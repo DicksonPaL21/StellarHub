@@ -266,8 +266,9 @@ class Engine(unittest.TestCase):
     def test_windows_switching_is_told_once_and_the_frame_put_back(self):
         from stellarhub import startup, winmgr
         api = mock.MagicMock()
+        api._light = False                     # the interface resolved Dark (chosen in Settings)
         seen = {"light": False}
-        with mock.patch.object(winmgr, "apps_light", return_value=True), mock.patch.object(winmgr, "mode_light", return_value=False):
+        with mock.patch.object(winmgr, "apps_light", return_value=True):
             self.assertTrue(startup.system_theme_changed(api, seen, settle=0))
             self.assertFalse(startup.system_theme_changed(api, seen, settle=0))   # another preference changed: nothing to tell
         api._emit_all.assert_called_once_with("systheme", {"light": True})
