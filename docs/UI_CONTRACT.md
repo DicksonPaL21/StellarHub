@@ -403,6 +403,12 @@ missing, StellarHub behaves as in 2.x.
   `--accent`/`--accent2` are toned deeper in light mode (text and lines read on white, `--on-accent` is white there);
   `--brand`/`--brand2` keep the raw pair: only for the logo, the 3D lights and the sky. Canvases re-read their colors on
   `look`. Parts that exist in one mode only: `.lm-only` / `.dm-only`.
+  Themes: one choice for both modes (`theme`: `deep`, `dusk`, `eclipse`, `SH.THEMES`); each has a dark and a light
+  version with its own name, `SH.themeName(id, mode)` (dark Deep space, Dusk, Eclipse; light Star chart, Dawn, Zenith).
+  Show a theme by that, never by a hard-coded name. A light theme is its token block in `base.css`, its `.atmo` ground
+  and its sky drawing (`shell.js` `drawDaylight`, inks `--sky-ink`/`--sky-grid`/`--sky-grid2`, drawn on change only);
+  the 3D studio reads `LOOK3D_DAY[theme]` (`home/model3d.js`). `localStorage 'sh.theme'` lets the head scripts paint the
+  right ground first.
   Tokens `--shade`, `--scrim`, `--paper`: use them through `color-mix` instead of `rgba(0,0,0,…)` and dark scrims
   (`tests/test_css_literals.py`); `tests/test_contrast_tokens.py` keeps every theme in both modes at AA.
 

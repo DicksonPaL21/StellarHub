@@ -455,7 +455,7 @@
   "Profiles": "Профили",
   "A test copy of StellarHub doesn't open as administrator.": "Тестовая копия StellarHub не открывается от имени администратора.",
   "Light mode": "Светлая тема",
-  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Every screen, chart and the 3D view has a calm daylight look.": "Теперь StellarHub сам следует светлой или тёмной теме Windows, а можно выбрать тему в разделе «Параметры» > «Оформление». Все экраны, графики и 3D-вид выглядят спокойно, по-дневному.",
+  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Each theme has a daylight version of its own: Star chart, Dawn and Zenith.": "Теперь StellarHub сам следует светлой или тёмной теме Windows, а можно выбрать тему в разделе «Параметры» > «Оформление». У каждой темы есть своя дневная версия: «Звёздная карта», «Рассвет» и «Зенит».",
   "Health over time": "Динамика состояния",
   "Tap System health on Home to see how your disks, free space, temperatures, startup and battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse.": "Нажмите «Состояние системы» на главной, чтобы простыми словами увидеть, как неделя за неделей меняются диски, свободное место, температура, запуск системы и батарея. Сообщение появится, только если что-то действительно ухудшается.",
   "Gaming profile": "Игровой профиль",

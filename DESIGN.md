@@ -21,25 +21,31 @@ colors:
   raise3: "rgba(158,190,240,.13)"
   line: "rgba(170,200,245,.105)"
   line2: "rgba(170,200,245,.2)"
-  # light mode (3.0.0, html[data-mode=light], Deep space; Dusk and Eclipse retune the ground and text tiers in base.css)
-  light-void: "#F3F6FB"
+  # light mode (3.0.0, html[data-mode=light]): Star chart, the light version of Deep space; Dawn (Dusk) and Zenith
+  # (Eclipse) have their own grounds, glass, inks and shadows in base.css
+  light-void: "#F3F0E8"
   light-deep: "#FFFFFF"
-  light-ink: "#0E1626"
-  light-mute: "#475570"
-  light-faint: "#5D6A84"
+  light-ink: "#141A2A"
+  light-mute: "#454C5E"
+  light-faint: "#5A6072"
   light-accent: "#BE3F2F"
   light-accent2: "#0E71A7"
   light-on-accent: "#FFFFFF"
   light-ok: "#18794E"
   light-warn: "#8F5C00"
   light-bad: "#BE2D3A"
-  light-shade: "rgba(20,32,64,.30)"
-  light-scrim: "rgba(24,34,56,.42)"
-  light-raise: "rgba(30,55,100,.045)"
-  light-raise2: "rgba(30,55,100,.08)"
-  light-raise3: "rgba(30,55,100,.12)"
-  light-line: "rgba(25,45,85,.12)"
-  light-line2: "rgba(25,45,85,.22)"
+  light-shade: "rgba(34,36,52,.30)"
+  light-scrim: "rgba(30,32,46,.40)"
+  light-raise: "rgba(38,48,78,.045)"
+  light-raise2: "rgba(38,48,78,.08)"
+  light-raise3: "rgba(38,48,78,.12)"
+  light-line: "rgba(38,48,78,.13)"
+  light-line2: "rgba(38,48,78,.23)"
+  dawn-void: "#F6EEF0"
+  dawn-ink: "#2A1F2E"
+  dawn-sky: "#ECEDF8 / #F6EEF0 / #FCEADD"
+  zenith-void: "#EEF1F5"
+  zenith-ink: "#05080F"
 typography:
   mono:
     fontFamily: "Cascadia Mono, Consolas, monospace"
@@ -154,12 +160,25 @@ Source of truth: `stellarhub/ui/css/base.css` (`:root` tokens) and `docs/UI_CONT
   pair; never hard-code the hex in a component.
 - States: `--ok`, `--warn`, `--bad`, only where they carry meaning.
 - Light mode (3.0.0, Settings > Appearance > Mode: Match Windows, Light, Dark): the same tokens with daylight values
-  (`html[data-mode=light]`, one block per theme in `base.css`; Deep space balanced, Dusk softer, Eclipse the most
-  contrast), all at WCAG AA (`tests/test_contrast_tokens.py`). The accents are toned deeper by `SH.tone` (coral
+  (`html[data-mode=light]`, one block per theme in `base.css`), all at WCAG AA (`tests/test_contrast_tokens.py`).
+  Each theme has a light version with a name and a personality of its own (`SH.themeName`; one Theme choice for both
+  modes, the picker shows the names of the mode in use and one quiet line names the others):
+  - **Star chart** (Deep space): warm plotting paper `#F3F0E8` with a blue-ink grid (a major line every five squares),
+    a ruled double border with ticks and the hours along the foot, the ecliptic dashed in the accent, real
+    constellations in ink (stars sized by brightness, a ring of bare paper where the lines stop). White cards float
+    over it with a tight contact shadow and a wide soft one.
+  - **Dawn** (Dusk): a lavender-to-apricot morning sky (`--sky-a/b/c`), the sun's glow just under the horizon and a haze
+    band; warm glass with a peach light from above and plum-tinted shadows; plum ink; the last stars fade toward the
+    horizon, the morning star low on the left.
+  - **Zenith** (Eclipse): cool porcelain `#EEF1F5`, pure white cards, crisp hairline edges, short shadows, near-black ink
+    (the most contrast); the rings and spokes of a sky dome around the centre and crisp hairline constellations.
+  Every ground (Dawn's sky stops too) stays lighter than the ground `SH.tone` reads on. The sky drawing is static: drawn
+  on a change only (size, look, theme, mouse depth crossing a whole pixel), never per frame. The 3D studio takes each
+  theme's light (warm paper, peach morning, cool and crisp). The accents are toned deeper by `SH.tone` (coral
   `#FF7A66` → about `#BE3F2F`, ice `#9ED6FF` → about `#0E71A7`) so text and lines read on white, with white
   `--on-accent`; `--brand`/`--brand2` keep the raw pair for the logo planet, the 3D lights and the sky only. Shadows
-  and dims are navy and soft, through `--shade` and `--scrim` (never `rgba(0,0,0,…)`). The sky is daylight: no moving
-  stars, a few faint constellations in the gutters, a pale ice glow and a warm peach wash. The start screen stays dark.
+  and dims are tinted and soft, through `--shade` and `--scrim` (never `rgba(0,0,0,…)`). The sky is daylight: no moving
+  stars, the light theme's own drawing (above). The start screen stays dark.
 
 ## Typography
 - Unbounded (500) only from 15 px up: the brand, page and section titles, hero numbers. The zero is swapped for a

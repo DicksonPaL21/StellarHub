@@ -236,7 +236,7 @@ async function check(manual) {
    once, in a mini sheet, on the first start after updating to it; other versions keep the toast with a link. */
 const WHATS_NEW = {
   '3.0.0': () => [
-    [t('Light mode'), t('StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Every screen, chart and the 3D view has a calm daylight look.')],
+    [t('Light mode'), t('StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Each theme has a daylight version of its own: Star chart, Dawn and Zenith.')],
     [t('Health over time'), t('Tap System health on Home to see how your disks, free space, temperatures, startup and battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse.')],
     [t('Gaming profile'), t('One click in the top bar or the tray: best performance, the apps you chose closed, notifications quiet and StellarHub calm. One more click puts everything back exactly as it was. There’s a Quiet profile for battery too.')],
     [t('Weekly report'), t('Once a week, a short summary: what was cleaned, updated and fixed, how your PC’s health is trending, and one useful tip. You can turn it off in Settings > General.')],

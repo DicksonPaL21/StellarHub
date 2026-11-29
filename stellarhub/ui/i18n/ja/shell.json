@@ -453,7 +453,7 @@
   "Profiles": "プロファイル",
   "A test copy of StellarHub doesn't open as administrator.": "StellarHub のテスト用コピーは管理者として開きません。",
   "Light mode": "ライト モード",
-  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Every screen, chart and the 3D view has a calm daylight look.": "StellarHub は Windows のライト/ダークの設定に自動で合わせるようになりました。「設定 > 外観」で選ぶこともできます。すべての画面、グラフ、3D ビューが落ち着いた昼の見た目になります。",
+  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Each theme has a daylight version of its own: Star chart, Dawn and Zenith.": "StellarHub は Windows のライト/ダークの設定に自動で合わせるようになりました。「設定 > 外観」で選ぶこともできます。テーマごとに昼のバージョン（星図、夜明け、天頂）があります。",
   "Health over time": "正常性の推移",
   "Tap System health on Home to see how your disks, free space, temperatures, startup and battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse.": "ホームの「システムの正常性」をタップすると、ディスク、空き領域、温度、起動、バッテリーの数週間の様子をわかりやすい言葉で確認できます。本当に悪化しているときだけお知らせします。",
   "Gaming profile": "ゲーム プロファイル",

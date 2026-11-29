@@ -287,7 +287,14 @@ const LOOK3D = {
   light: { exposure: 1.0, key: 1.35, rim: 1.1, sky: 0xffffff, ground: 0xd6dde8, hemi: .55, sh: ['rgba(20,32,64,.22)', 'rgba(20,32,64,.28)'],
     room: ['#c3ccda', .62], back: ['#9fb0cc', .9], bounce: ['#c9d2e0', .85], floor: ['#aebbd2', 1] },
 };
-const look3d = () => LOOK3D[dayLight() ? 'light' : 'dark'];
+/* each light theme's own studio (3.0.0): Star chart a warm paper room, Dawn a peach and rose morning, Zenith cool and crisp */
+const LOOK3D_DAY = {
+  deep: { sky: 0xfffaf0, ground: 0xdcd5c6, sh: ['rgba(52,44,32,.2)', 'rgba(46,40,30,.26)'], room: ['#cdc7ba', .62], back: ['#b8b1a2', .9], bounce: ['#d6cfc1', .85], floor: ['#bdb6a7', 1] },
+  dusk: { sky: 0xfff0e4, ground: 0xe6d0cc, hemi: .58, sh: ['rgba(92,44,64,.2)', 'rgba(92,44,64,.26)'], room: ['#d8c4c4', .62], back: ['#e2b9a8', .9], bounce: ['#e6cfc6', .85], floor: ['#c8b0b8', 1] },
+  eclipse: { exposure: 1.03, sky: 0xf4f8ff, ground: 0xd0d8e4, sh: ['rgba(14,22,40,.24)', 'rgba(14,22,40,.32)'], room: ['#c6d0de', .62], back: ['#a8b8d0', .9], bounce: ['#cfd8e6', .85], floor: ['#b2c0d6', 1] },
+};
+const look3d = () => dayLight() ? { ...LOOK3D.light, ...(LOOK3D_DAY[document.documentElement.dataset.theme] || {}) } : LOOK3D.dark;
+const lookKey = () => dayLight() ? 'light-' + (document.documentElement.dataset.theme || 'deep') : 'dark';
 function shadowCanvas() {
   const c = mk(512, 512), g = c.getContext('2d'), L = look3d();
   g.filter = 'blur(26px)'; g.fillStyle = L.sh[0]; g.beginPath(); g.roundRect(256 - 180, 256 - 170, 360, 340, 40); g.fill();
@@ -302,7 +309,7 @@ function lightLook(R0, swap) {
   if (l.key) l.key.intensity = L.key;
   l.rimA.intensity = l.rimB.intensity = L.rim;
   if (l.hemi) { l.hemi.color.setHex(L.sky); l.hemi.groundColor.setHex(L.ground); l.hemi.intensity = L.hemi; }
-  const mode = dayLight() ? 'light' : 'dark';
+  const mode = lookKey();  /* the mode and, in light mode, the theme: a change redraws the contact shadows */
   if (swap && R0.mode3d && R0.mode3d !== mode) {
     const t = shadowTex();
     R0.scene.traverse(o => { const m = o.material; if (m && m.map && m.map.userData && m.map.userData.sh) { m.map = t; m.needsUpdate = true; } });

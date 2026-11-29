@@ -455,7 +455,7 @@
   "Profiles": "情景模式",
   "A test copy of StellarHub doesn't open as administrator.": "StellarHub 的测试副本不会以管理员身份打开。",
   "Light mode": "浅色模式",
-  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Every screen, chart and the 3D view has a calm daylight look.": "StellarHub 现在会自动跟随 Windows 的浅色或深色设置，你也可以在“设置 > 外观”中自选。每个界面、图表和 3D 视图都有安静的日间外观。",
+  "StellarHub now follows Windows’ light or dark setting by itself, or you pick one in Settings > Appearance. Each theme has a daylight version of its own: Star chart, Dawn and Zenith.": "StellarHub 现在会自动跟随 Windows 的浅色或深色设置，你也可以在“设置 > 外观”中自选。每个主题都有自己的日间版本：星图、黎明和天顶。",
   "Health over time": "健康状况趋势",
   "Tap System health on Home to see how your disks, free space, temperatures, startup and battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse.": "在主页点按“系统健康状况”，即可用通俗的话了解磁盘、可用空间、温度、启动和电池在这几周里的变化。只有情况真的变差时才会提醒你。",
   "Gaming profile": "游戏情景模式",

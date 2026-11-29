@@ -1,6 +1,8 @@
 """WCAG AA over the color tokens (light mode, 3.0.0): base.css is parsed for the 6 sets (3 themes x 2 modes). Text tiers
 on the window, the glass and a raised row; the states on the glass; the focus ring (the toned --accent2) on the glass; white
-text on the toned accents; the dims and shadows of light mode really are lighter than dark mode's."""
+text on the toned accents; the dims and shadows of light mode really are lighter than dark mode's. The three light themes
+(Star chart, Dawn, Zenith): text and toned accents also read on Dawn's sky from top to horizon, every light ground stays
+lighter than the ground SH.tone() reads on, and the three are clearly different from each other."""
 import os
 import re
 import shutil
@@ -63,6 +65,19 @@ def ratio(a, b):
 
 
 SETS = [(t, m) for m in ("dark", "light") for t in ("deep", "dusk", "eclipse")]
+SKY = ("--sky-a", "--sky-b", "--sky-c", "--sky-sun")      # Dawn's sky, top to horizon, and the sun under it
+
+
+def light_grounds(theme):
+    """Every ground text can sit on directly in a light theme: the window and, for Dawn, each stop of its sky."""
+    t = tokens(theme, "light")
+    return {"void": rgba(t["--void"]), **{k: rgba(t[k]) for k in SKY if k in t}}
+
+
+def tone_ground():
+    """The ground SH.tone() makes every accent read on (core.js LIGHT_GROUND)."""
+    with open(os.path.join(ROOT, "stellarhub", "ui", "js", "core.js"), encoding="utf-8") as fh:
+        return rgba(re.search(r"const LIGHT_GROUND = lumOf\(hexRgb\('(#[0-9A-Fa-f]{6})'\)\)", fh.read()).group(1))
 
 
 class Tokens(unittest.TestCase):
@@ -72,8 +87,9 @@ class Tokens(unittest.TestCase):
             void, deep = rgba(t["--void"]), rgba(t["--deep"])
             grounds = {"void": void, "deep": deep, "raise on deep": over(rgba(t["--raise"]), deep),
                        "raise on void": over(rgba(t["--raise"]), void)}
-            if mode == "light":                 # light mode keeps faint readable on a hovered row too
+            if mode == "light":                 # light mode keeps faint readable on a hovered row too, and on Dawn's sky
                 grounds["raise2 on deep"] = over(rgba(t["--raise2"]), deep)
+                grounds.update(light_grounds(theme))
             for tier in ("--ink", "--mute", "--faint"):
                 for g, c in grounds.items():
                     self.assertGreaterEqual(ratio(rgba(t[tier]), c), 4.5, f"{theme}/{mode}: {tier} on {g}")
@@ -84,6 +100,9 @@ class Tokens(unittest.TestCase):
             t = tokens(theme, mode)
             for s in ("--ok", "--warn", "--bad"):
                 self.assertGreaterEqual(ratio(rgba(t[s]), rgba(t["--deep"])), 4.5, f"{theme}/{mode}: {s}")
+                if mode == "light":
+                    for g, c in light_grounds(theme).items():
+                        self.assertGreaterEqual(ratio(rgba(t[s]), c), 4.5, f"{theme}/{mode}: {s} on {g}")
 
     @unittest.skipUnless(shutil.which("node"), "needs Node.js")
     def test_focus_ring_and_accents(self):
@@ -99,6 +118,8 @@ class Tokens(unittest.TestCase):
                 self.assertGreaterEqual(ratio(col, deep), 4.5, f"{theme}/{mode}: accent text {c}")
                 if mode == "light":
                     self.assertGreaterEqual(ratio(on, col), 4.5, f"{theme}/{mode}: --on-accent on {c}")
+                    for g, gc in light_grounds(theme).items():
+                        self.assertGreaterEqual(ratio(col, gc), 4.5, f"{theme}/{mode}: accent text {c} on {g}")
         self.assertEqual(rgba(tokens("deep", "dark")["--on-accent"])[:3], [0x1C, 0x0A, 0x06])
 
     def test_light_dims_and_shadows_are_softer(self):
@@ -110,10 +131,28 @@ class Tokens(unittest.TestCase):
         self.assertIn("--brand", dark)          # the raw pair has a default before applyMode sets it
         self.assertIn("--brand2", dark)
 
-    def test_the_three_light_themes_keep_their_character(self):
-        deep, dusk, ecl = (tokens(x, "light") for x in ("deep", "dusk", "eclipse"))
-        self.assertLess(lum(rgba(dusk["--void"])), lum(rgba(deep["--void"])))                      # Dusk: less glare
-        self.assertGreater(ratio(rgba(ecl["--ink"]), rgba(ecl["--void"])), ratio(rgba(deep["--ink"]), rgba(deep["--void"])))  # Eclipse: most contrast
+    def test_every_light_ground_is_lighter_than_the_tone_ground(self):
+        floor = lum(tone_ground())
+        for theme in ("deep", "dusk", "eclipse"):
+            for g, c in light_grounds(theme).items():
+                self.assertGreater(lum(c), floor, f"{theme}: {g} is darker than SH.tone()'s ground")
+
+    def test_the_three_light_themes_are_clearly_different(self):
+        chart, dawn, zen = (tokens(x, "light") for x in ("deep", "dusk", "eclipse"))
+        paper, porcelain = rgba(chart["--void"]), rgba(zen["--void"])
+        self.assertGreater(paper[0], paper[2] + 6)                    # Star chart: warm paper
+        self.assertGreater(porcelain[2], porcelain[0] + 4)            # Zenith: cool porcelain
+        top, horizon = rgba(dawn["--sky-a"]), rgba(dawn["--sky-c"])
+        self.assertGreater(top[2], top[0])                            # Dawn: a cool sky overhead...
+        self.assertGreater(horizon[0], horizon[2] + 20)               # ...warm at the horizon
+        self.assertGreater(ratio(rgba(zen["--ink"]), rgba(zen["--deep"])), 19)   # Zenith: the most contrast
+        for a, b in ((chart, dawn), (chart, zen), (dawn, zen)):     # each its own ground, glass, ink and sky drawing
+            for k in ("--void", "--ink", "--sky-ink", "--shade"):
+                self.assertNotEqual(a[k], b[k], k)
+            for k in ("--lift", "--line"):
+                self.assertNotEqual(a[k], b[k], k)
+        for t in (chart, zen):
+            self.assertIn("--sky-grid", t)                           # the chart grid, the dome rings
 
 
 if __name__ == "__main__":

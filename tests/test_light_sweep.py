@@ -1,8 +1,9 @@
-"""Light mode (3.0.0), the computed-style sweep: sample mode in headless Edge (index.html?mode=light), every tab of every
-module, Home in both views, Settings (every section), the palette and the dialogs. On each visible element: no dark
-surface (a background darker than the daylight ground) and no light text on a light ground. Device pictures that are
-physical things (the 3D view, the monitor drawings, Device Tester's test screens, app and file-type color chips) are
-allowed. Heavy (a browser, about a minute): runs only with STELLARHUB_UI_SWEEP=1 and Playwright + Edge installed."""
+"""Light mode (3.0.0), the computed-style sweep: sample mode in headless Edge (index.html?mode=light), in each of the three
+light themes (Star chart, Dawn, Zenith), every tab of every module, Home in both views, Settings (every section), the
+palette and the dialogs. On each visible element: no dark surface (a background darker than the daylight ground) and no
+light text on a light ground. Device pictures that are physical things (the 3D view, the monitor drawings, Device
+Tester's test screens, app and file-type color chips) are allowed. Heavy (a browser, a few minutes): runs only with
+STELLARHUB_UI_SWEEP=1 and Playwright + Edge installed."""
 import functools
 import http.server
 import json
@@ -63,47 +64,49 @@ class LightSweep(unittest.TestCase):
                 ctx = p.chromium.launch_persistent_context(prof, executable_path=EDGE, headless=True, viewport={"width": 1280, "height": 720},
                                                            args=["--mute-audio"])
                 pg = ctx.pages[0]
-                pg.goto(f"http://127.0.0.1:{port}/index.html?mode=light")
-                pg.evaluate("try{localStorage.setItem('sh.lang','en');sessionStorage.setItem('sh.noteAuto','1')}catch(e){}")
-                pg.goto(f"http://127.0.0.1:{port}/index.html?mode=light")
-                pg.wait_for_function("() => !document.getElementById('boot')", timeout=30000)
-                time.sleep(1.5)
+                for theme in ("deep", "dusk", "eclipse"):   # the three light themes: Star chart, Dawn, Zenith
+                    pg.set_viewport_size({"width": 1280, "height": 720})
+                    pg.goto(f"http://127.0.0.1:{port}/index.html?mode=light")
+                    pg.evaluate("t => { try { localStorage.setItem('sh.lang', 'en'); sessionStorage.setItem('sh.noteAuto', '1'); const s = JSON.parse(localStorage.getItem('sh.settings') || '{}'); s.theme = t; s.homeVariant = 'bento'; localStorage.setItem('sh.settings', JSON.stringify(s)); } catch (e) {} }", theme)
+                    pg.goto(f"http://127.0.0.1:{port}/index.html?mode=light")
+                    pg.wait_for_function("() => !document.getElementById('boot')", timeout=30000)
+                    time.sleep(1.5)
 
-                def check(where):
-                    time.sleep(.9)
-                    b = pg.evaluate(SWEEP)
-                    if b:
-                        found[where] = b
-                check("home")
-                mods = pg.evaluate("SH.MODS.filter(m => m.id !== 'home').map(m => [m.id, ((SH.registry.modules[m.id] || {}).tabs || m.tabs || []).map(t => Array.isArray(t) ? t[0] : t.id)])")
-                for mid, tabs in mods:
-                    pg.evaluate(f"SH.go({json.dumps(mid)}, {{ silent: true }})")
-                    time.sleep(1.2)
-                    check(mid)
-                    for t in tabs:
-                        pg.evaluate(f"SH.go({json.dumps(mid)}, {{ tab: {json.dumps(t)}, silent: true }})")
-                        check(f"{mid}/{t}")
-                pg.evaluate("SH.go('home', { silent: true })"); time.sleep(1)
-                pg.evaluate("SH.setSetting('homeVariant', 'model3d')"); check("home 3D")
-                pg.evaluate("SH.setSetting('homeVariant', 'bento')")
-                pg.evaluate("document.getElementById('gearBtn').click()"); time.sleep(.8)
-                for sec in pg.evaluate("[...document.querySelectorAll('#sheet nav [data-sec]')].filter(b => !b.hidden).map(b => b.dataset.sec)"):
-                    pg.evaluate(f"document.querySelector('[data-sec={sec}]').click()")
-                    check(f"settings/{sec}")
-                pg.keyboard.press("Escape"); time.sleep(.5)
-                pg.evaluate("SH.openPalette()"); check("palette"); pg.keyboard.press("Escape")
-                pg.evaluate("SH.openComponent('cpu')"); check("component sheet"); pg.keyboard.press("Escape")
-                pg.evaluate("SH.toast('Settings exported.', {action:{label:'Undo', run(){}}})"); check("toast")
-                pg.evaluate("SH.requireAdmin('to install drivers.')"); check("admin prompt"); pg.keyboard.press("Escape")
-                # 3.0.0's own surfaces: the profile pill's popover, the health and weekly sheets, a profile's confirmation
-                for name, js in (("profile popover", "SH.profiles && SH.profiles.open()"), ("health sheet", "SH.health && SH.health.open()"),
-                                 ("weekly sheet", "SH.weekly && SH.weekly.open()"), ("profile sheet", "SH.emit('opensheet', { kind: 'profile:gaming' })")):
-                    pg.evaluate(js); check(name); pg.keyboard.press("Escape"); time.sleep(.4)
-                    pg.evaluate("SH.profiles && SH.profiles.close && SH.profiles.close()")
-                for page in ("tray.html", "widget.html"):
-                    pg.set_viewport_size({"width": 344, "height": 488})   # the tray panel's size (api/tray_panel.py PANEL_H)
-                    pg.goto(f"http://127.0.0.1:{port}/{page}?mode=light"); time.sleep(3)
-                    check(page)
+                    def check(where):
+                        time.sleep(.9)
+                        b = pg.evaluate(SWEEP)
+                        if b:
+                            found[f"{theme}: {where}"] = b
+                    check("home")
+                    mods = pg.evaluate("SH.MODS.filter(m => m.id !== 'home').map(m => [m.id, ((SH.registry.modules[m.id] || {}).tabs || m.tabs || []).map(t => Array.isArray(t) ? t[0] : t.id)])")
+                    for mid, tabs in mods:
+                        pg.evaluate(f"SH.go({json.dumps(mid)}, {{ silent: true }})")
+                        time.sleep(1.2)
+                        check(mid)
+                        for t in tabs:
+                            pg.evaluate(f"SH.go({json.dumps(mid)}, {{ tab: {json.dumps(t)}, silent: true }})")
+                            check(f"{mid}/{t}")
+                    pg.evaluate("SH.go('home', { silent: true })"); time.sleep(1)
+                    pg.evaluate("SH.setSetting('homeVariant', 'model3d')"); check("home 3D")
+                    pg.evaluate("SH.setSetting('homeVariant', 'bento')")
+                    pg.evaluate("document.getElementById('gearBtn').click()"); time.sleep(.8)
+                    for sec in pg.evaluate("[...document.querySelectorAll('#sheet nav [data-sec]')].filter(b => !b.hidden).map(b => b.dataset.sec)"):
+                        pg.evaluate(f"document.querySelector('[data-sec={sec}]').click()")
+                        check(f"settings/{sec}")
+                    pg.keyboard.press("Escape"); time.sleep(.5)
+                    pg.evaluate("SH.openPalette()"); check("palette"); pg.keyboard.press("Escape")
+                    pg.evaluate("SH.openComponent('cpu')"); check("component sheet"); pg.keyboard.press("Escape")
+                    pg.evaluate("SH.toast('Settings exported.', {action:{label:'Undo', run(){}}})"); check("toast")
+                    pg.evaluate("SH.requireAdmin('to install drivers.')"); check("admin prompt"); pg.keyboard.press("Escape")
+                    # 3.0.0's own surfaces: the profile pill's popover, the health and weekly sheets, a profile's confirmation
+                    for name, js in (("profile popover", "SH.profiles && SH.profiles.open()"), ("health sheet", "SH.health && SH.health.open()"),
+                                     ("weekly sheet", "SH.weekly && SH.weekly.open()"), ("profile sheet", "SH.emit('opensheet', { kind: 'profile:gaming' })")):
+                        pg.evaluate(js); check(name); pg.keyboard.press("Escape"); time.sleep(.4)
+                        pg.evaluate("SH.profiles && SH.profiles.close && SH.profiles.close()")
+                    for page in ("tray.html", "widget.html"):
+                        pg.set_viewport_size({"width": 344, "height": 488})   # the tray panel's size (api/tray_panel.py PANEL_H)
+                        pg.goto(f"http://127.0.0.1:{port}/{page}?mode=light"); time.sleep(3)
+                        check(page)
                 ctx.close()
         finally:
             srv.shutdown()

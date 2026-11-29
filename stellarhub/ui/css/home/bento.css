@@ -150,6 +150,9 @@ html[data-int=min] .hv-bento *{animation:none!important}
 
 /* ---------- every tile with the same background (Network, Audio and Displays used to look "switched off") ---------- */
 .hv-bento .k-deep .tilt,.hv-bento .k-open .tilt{background:var(--sheen),var(--raise);box-shadow:var(--rim)}
+/* light mode (3.0.0): the tiles are cards floating over the day sky, frosted like the panels ("Solid panels" sets how much
+   of the sky drawing shows through) and lifted by the same soft shadow; their accent glows stay on top of the fill */
+html[data-mode=light] .hv-bento .tilt{background-color:color-mix(in oklab,var(--deep) clamp(0%,calc((var(--pa,1) - 1) * 112%),96%),var(--raise));box-shadow:var(--rim),var(--lift)}
 /* the stage never gets the scroll-area fade */
 #stage,#stage .vwrap,.hv-bento{-webkit-mask-image:none!important;mask-image:none!important}
 /* dynamic grid: bento.js builds it from the components this PC has */

@@ -78,10 +78,12 @@ class Tone(unittest.TestCase):
         rnd = random.Random(30)
         colors = [c for p in PRESETS for c in p] + ["#%06X" % rnd.randrange(0x1000000) for _ in range(200)]
         out = run(f"out({json.dumps(colors)}.map(c => [SH.tone(c, 'light'), SH.tone(c, 'dark')]));")
+        from tests.test_contrast_tokens import light_grounds
+        grounds = {"#E9EDF4", "#FFFFFF"} | {"#%02X%02X%02X" % tuple(round(v) for v in g[:3]) for th in ("deep", "dusk", "eclipse") for g in light_grounds(th).values()}
         for c, (light, dark) in zip(colors, out):
             self.assertEqual(dark, c)                                              # dark mode: the color as chosen
             self.assertGreaterEqual(contrast(light, "#FFFFFF"), 4.5, (c, light))  # text and lines on the glass
-            for ground in ("#F3F6FB", "#E9EDF4", "#FFFFFF"):                       # the three light grounds
+            for ground in grounds:                                                # every light ground, Dawn's sky too
                 self.assertGreaterEqual(contrast(light, ground), 4.5, (c, light, ground))
             self.assertGreaterEqual(contrast(light, "#FFFFFF"), 4.5)              # white text on the toned fill
         for a, b in PRESETS:                                                      # the presets already pass in dark
@@ -144,7 +146,7 @@ class Mode(unittest.TestCase):
         self.assertEqual(out["s1"]["--accent"], "#BE3F2F")         # toned in light
         self.assertNotEqual(out["s1"]["--accent2"], "#9ED6FF")
         self.assertEqual([out["s2"]["--accent"], out["s2"]["--accent2"]], ["#FF7A66", "#9ED6FF"])  # untouched in dark
-        self.assertEqual(out["store"], {"sh.mode": "dark", "sh.cmode": "dark"})                     # the head scripts' cache
+        self.assertEqual(out["store"], {"sh.mode": "dark", "sh.cmode": "dark", "sh.theme": "deep"})  # the head scripts' cache
         self.assertEqual(out["told"], [["set_color_mode", True], ["set_color_mode", False]])        # only on a change
         self.assertEqual(out["looks"], ["light", "light", "dark"])                                  # quiet: no 'look'
 
@@ -173,6 +175,49 @@ class Mode(unittest.TestCase):
         out = run("await SH.loadSettings(); await tick(30); out([SH.state.appsLight, document.documentElement.dataset.mode]);",
                   appsLight=True)
         self.assertEqual(out, [True, "light"])
+
+
+@unittest.skipUnless(shutil.which("node"), "needs Node.js")
+class ThemeNames(unittest.TestCase):
+    """One theme choice for both modes; each theme has a dark and a light name (SH.themeName), translated everywhere."""
+    LIGHT = {"deep": "Star chart", "dusk": "Dawn", "eclipse": "Zenith"}
+    DARK = {"deep": "Deep space", "dusk": "Dusk", "eclipse": "Eclipse"}
+
+    def test_names_per_mode(self):
+        out = run("""
+          const ids = ['deep', 'dusk', 'eclipse', 'bogus', undefined];
+          const r = { light: ids.map(i => SH.themeName(i, 'light')), dark: ids.map(i => SH.themeName(i, 'dark')), themes: SH.THEMES };
+          SH.state.settings.colorMode = 'light'; SH.applyMode(); r.now = SH.THEMES.map(i => SH.themeName(i));   // the mode in use
+          SH.state.settings.colorMode = 'dark'; SH.applyMode(); r.after = SH.THEMES.map(i => SH.themeName(i));
+          out(r);""")
+        self.assertEqual(out["themes"], ["deep", "dusk", "eclipse"])
+        self.assertEqual(out["light"], ["Star chart", "Dawn", "Zenith", "Star chart", "Star chart"])  # unknown: the default theme
+        self.assertEqual(out["dark"], ["Deep space", "Dusk", "Eclipse", "Deep space", "Deep space"])
+        self.assertEqual(out["now"], ["Star chart", "Dawn", "Zenith"])
+        self.assertEqual(out["after"], ["Deep space", "Dusk", "Eclipse"])
+
+    def test_names_go_through_the_translation(self):
+        out = run("""SH.t = s => '<' + s + '>'; out(SH.THEMES.map(i => [SH.themeName(i, 'light'), SH.themeName(i, 'dark')]));""")
+        self.assertEqual(out, [[f"<{self.LIGHT[i]}>", f"<{self.DARK[i]}>"] for i in ("deep", "dusk", "eclipse")])
+
+    def test_every_language_has_its_own_six_names(self):
+        from tests.test_i18n_keys import LANGS, dictionary
+        for lang in LANGS:
+            d = dictionary(lang)
+            light = [d.get(self.LIGHT[i]) for i in ("deep", "dusk", "eclipse")]
+            dark = [d.get(self.DARK[i]) for i in ("deep", "dusk", "eclipse")]
+            self.assertTrue(all(light) and all(dark), lang)
+            self.assertEqual(len(set(light + dark)), 6, (lang, light, dark))   # six different names in every language
+            for k in ("Each theme has a light and a dark version. In light mode they are {a}, {b} and {c}.",
+                      "Each theme has a light and a dark version. In dark mode they are {a}, {b} and {c}."):
+                self.assertIn(k, d, lang)
+
+    def test_settings_shows_both_names_and_the_line_for_each_mode(self):
+        with open(os.path.join(UI, "js", "shell.js"), encoding="utf-8") as fh:
+            src = fh.read()
+        self.assertIn("seg('theme', SH.THEMES.map(id => [id, both(id)]))", src)
+        self.assertIn("<span class=\"dm-only\">${tn(id, 'dark')}</span><span class=\"lm-only\">${tn(id, 'light')}</span>", src)
+        self.assertNotIn("In light mode, Dusk is softer", src)
 
 
 class HeadScripts(unittest.TestCase):
@@ -204,6 +249,22 @@ class HeadScripts(unittest.TestCase):
               const matchMedia = q => ({{ matches: q.includes('forced') ? {json.dumps(hc)} : {json.dumps(light)} }});
               {js}
               out.push(document.documentElement.dataset.mode); }})();""" for st, q, light, hc, _ in cases) + "\nconsole.log(JSON.stringify(out));"
+        r = subprocess.run(["node", "-e", prog], capture_output=True, text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(json.loads(r.stdout), [c[-1] for c in cases])
+
+    @unittest.skipUnless(shutil.which("node"), "needs Node.js")
+    def test_head_script_sets_the_last_theme(self):
+        import re
+        with open(os.path.join(UI, "index.html"), encoding="utf-8") as fh:
+            js = re.search(r"<script>(.*?)</script>", fh.read(), re.S).group(1)
+        cases = [({}, "deep"), ({"sh.theme": "dusk"}, "dusk"), ({"sh.theme": "eclipse"}, "eclipse"), ({"sh.theme": "<b>"}, "deep")]
+        prog = "const out = [];\n" + "\n".join(
+            f"""(() => {{ const store = {json.dumps(st)}; const document = {{ documentElement: {{ dataset: {{ theme: 'deep' }} }} }};
+              const localStorage = {{ getItem: k => k in store ? store[k] : null }}; const location = {{ search: '' }};
+              const matchMedia = q => ({{ matches: false }});
+              {js}
+              out.push(document.documentElement.dataset.theme); }})();""" for st, _ in cases) + "\nconsole.log(JSON.stringify(out));"
         r = subprocess.run(["node", "-e", prog], capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(json.loads(r.stdout), [c[-1] for c in cases])

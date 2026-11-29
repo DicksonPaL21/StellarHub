@@ -4,12 +4,16 @@
   "Light": "Claro",
   "Dark": "Oscuro",
   "Match Windows follows the light or dark setting in Windows, and changes with it.": "Como Windows sigue el modo claro u oscuro de Windows y cambia con él.",
-  "In light mode, Dusk is softer and Eclipse has the most contrast.": "En modo claro, Crepúsculo es más suave y Eclipse tiene el mayor contraste.",
   "In light mode, colors are drawn a little deeper so text stays easy to read.": "En modo claro, los colores se ven un poco más oscuros para que el texto se lea con facilidad.",
   "Constellations": "Constelaciones",
-  "A few faint star lines in the margins.": "Unas pocas líneas de estrellas, muy tenues, en los márgenes.",
   "Light mode uses a calm daylight sky. The moving stars come back in dark mode.": "El modo claro usa un cielo de día tranquilo. Las estrellas en movimiento vuelven en el modo oscuro.",
   "Switch to light mode": "Cambiar al modo claro",
   "Switch to dark mode": "Cambiar al modo oscuro",
-  "Match the light or dark setting of Windows": "Seguir el modo claro u oscuro de Windows"
+  "Match the light or dark setting of Windows": "Seguir el modo claro u oscuro de Windows",
+  "Star chart": "Carta estelar",
+  "Dawn": "Alba",
+  "Zenith": "Cénit",
+  "Each theme has a light and a dark version. In light mode they are {a}, {b} and {c}.": "Cada tema tiene una versión clara y una oscura. En modo claro son {a}, {b} y {c}.",
+  "Each theme has a light and a dark version. In dark mode they are {a}, {b} and {c}.": "Cada tema tiene una versión clara y una oscura. En modo oscuro son {a}, {b} y {c}.",
+  "Star figures and chart lines drawn behind the panels.": "Figuras de estrellas y líneas de carta celeste dibujadas detrás de los paneles."
 }

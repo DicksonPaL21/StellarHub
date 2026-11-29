@@ -279,7 +279,9 @@ function fromOklch(L, C, h) {
   const l = (L + .3963377774 * A + .2158037573 * B) ** 3, m = (L - .1055613458 * A - .0638541728 * B) ** 3, s = (L - .0894841775 * A - 1.2914855480 * B) ** 3;
   return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.7076147010 * s];
 }
-const LIGHT_GROUND = lumOf(hexRgb('#E9EDF4'));  /* the darkest ground of the three light themes (Dusk) */
+/* the ground every toned color must read on: darker than every light ground (Star chart's paper, Dawn's sky from top to
+   horizon, Zenith's porcelain; tests/test_contrast_tokens.py checks they stay lighter than it) */
+const LIGHT_GROUND = lumOf(hexRgb('#E9EDF4'));
 const reads = c => { const y = lumOf(c); return 1.05 / (y + .05) >= 4.8 && (LIGHT_GROUND + .05) / (y + .05) >= 4.5; };
 const toneCache = new Map();
 function tone(hex, mode) {
@@ -297,6 +299,15 @@ function tone(hex, mode) {
   if (toneCache.size > 64) toneCache.clear();
   toneCache.set(key, out); return out;
 }
+/* Themes (3.0.0): each one has a dark and a light version with a name of its own, one choice for both modes (the
+   setting `theme` keeps its three values). Dark: Deep space, Dusk, Eclipse. Light: Star chart, Dawn, Zenith.
+   themeName(id, mode) is the name to show, for the mode given or the one in use. */
+const THEMES = ['deep', 'dusk', 'eclipse'];
+const themeNames = () => ({ deep: [SH.t('Deep space'), SH.t('Star chart')], dusk: [SH.t('Dusk'), SH.t('Dawn')], eclipse: [SH.t('Eclipse'), SH.t('Zenith')] });
+function themeName(id, mode) {
+  const n = themeNames()[THEMES.includes(id) ? id : 'deep'];
+  return n[(mode || resolveMode()) === 'light' ? 1 : 0];
+}
 let toldLight = null;
 function applyMode(o = {}) {
   const mode = resolveMode(), st = state.settings, was = ROOT.dataset.mode;
@@ -309,7 +320,7 @@ function applyMode(o = {}) {
   /* a real switch (not the first paint) cross-fades the whole window in 250 ms x --f; at intensity min it is instant */
   const fade = was && was !== mode && o.fade !== false && SH.booted && effInt() !== 'min' && typeof document.startViewTransition === 'function' && !document.hidden;
   if (fade) { try { document.startViewTransition(() => { set(); emit('look'); }); } catch { set(); } } else set();
-  try { localStorage.setItem('sh.mode', mode); localStorage.setItem('sh.cmode', st.colorMode || 'system'); } catch {}
+  try { localStorage.setItem('sh.mode', mode); localStorage.setItem('sh.cmode', st.colorMode || 'system'); localStorage.setItem('sh.theme', THEMES.includes(st.theme) ? st.theme : 'deep'); } catch {}
   if (!o.quiet && !fade) emit('look');
   const light = mode === 'light';
   if (light !== toldLight && !o.noEngine) { toldLight = light; call('set_color_mode', light); }
@@ -1228,6 +1239,7 @@ const compIcon = c => !c ? 'cpu' : c.id === 'sys' ? 'windows'
 window.SH = Object.assign(window.SH || {}, {
   $, $$, ROOT, state, DEFAULTS, FACT, ORBIT, motion, effInt, on, emit, call, apiReady, loadSettings, sanitizeSettings, setSetting, compIcon,
   resolveMode, applyMode, tone,
+  THEMES, themeName,
   engine, job, activity, logActivity, activityText, fmtUptime, setPending, Spring, springEase, EASE, anim, assemble, tickers, fmt1, fmtInt, fmtPct, PCT_SP, fmtBytes, countUp, rollNumber, fitText, esc,
   ic, icons, emptyState, emptyArt, ago, lastRun, onScreen, autoAnalyze, chartKit, PC, MODS, modById, registry, module, homeVariant, actions,
   go: () => {}, toast: () => {}, openComponent: () => {}, sfScan, sound,

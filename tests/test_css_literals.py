@@ -15,6 +15,7 @@ ALLOW = [
     ("tester.css", ".sc-ov"),             # Device Tester's full-screen test overlays stay pure (black, white, colors)
     ("tester.css", ".cm-flash"),
     ("base.css", ".swatch.custom span"),  # a badge on the colored swatch, the same in both modes
+    ("base.css", ".thsw[data-th="),       # Settings > Theme: a sample of each theme's own ground, a picture of it
     ("sheet.css", ".cs-scr .frame"),      # the monitors drawn in the component sheet are physical: a dark bezel and stand
     ("sheet.css", "inset 0 0 0 1px"),
     ("sheet.css", ".cs-scr .stand"),

@@ -6,7 +6,7 @@ const S = () => state.settings;
 
 /* ================= stars ================= */
 /* Light mode (3.0.0) draws a daylight sky instead (drawDaylight below): no moving stars, no twinkle, no shooting stars,
-   no warp streaks; with Stardust on, a few faint constellations in the gutters, drawn once. */
+   no warp streaks; with Stardust on, each light theme's own sky (a chart sheet, a dawn sky, a dome), drawn on change only. */
 SH.icons.add({ sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
   moon: '<path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z"/>' });
 const cv = $('#stars'), cx = cv.getContext('2d'); let SW = 0, SH_ = 0, DPR = 1;
@@ -99,36 +99,123 @@ function drawStars(dt, t) {
   }
   cx.globalAlpha = 1;
 }
-/* The daylight sky: 7 small figures of 4-6 dots joined by 0.75 px lines, in --ink at 7-9 %, only in the side gutters
-   (the panels own the middle). Drawn when something changed (size, look, the setting fading in or out) and when mouse
-   depth moves them, by 4 px at most; otherwise this returns at once and the canvas stays as it is: nothing per frame. */
-let figs = null, dayKey = '', dayInk = '#0E1626';
-SH.on('look', () => { dayInk = getComputedStyle(ROOT).getPropertyValue('--ink').trim() || '#0E1626'; });
-function makeFigs() {
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  figs = Array.from({ length: 7 }, (_, i) => {
-    const n = 4 + Math.floor(rnd() * 3), pts = [];
-    let x = 0, y = 0;
-    for (let k = 0; k < n; k++) { pts.push([x, y, .9 + rnd() * .9]); x += 10 + rnd() * 22; y += (rnd() - .5) * 34; }
-    return { side: i % 2, fy: (i + .6) / 7.4, gx: rnd(), z: .4 + rnd() * .6, pts };
-  });
+/* The daylight sky (3.0.0): each light theme draws its own, and only when something changed (size, look, theme, the
+   setting fading in or out, mouse depth crossing a whole pixel); otherwise this returns at once and the canvas stays as
+   it is: nothing per frame. The panels float over it (their glass lets a little of it through).
+   Star chart (Deep space by day): a plotting sheet, a blue-ink grid with a major line every five squares, a ruled border
+     with ticks and hour marks, the ecliptic dashed in the accent, and the constellations in ink, each star a dot sized
+     by its brightness with a ring of bare paper around it, as printed charts do.
+   Dawn (Dusk by day): no grid; the last stars of the night, fading toward the horizon, and the morning star low down.
+   Zenith (Eclipse by day): the rings and spokes of a sky dome around the window's centre, a ring of degree ticks, and
+     crisp hairline constellations.
+   The figures are real constellations, simplified: [x, y, magnitude] in units of the figure, the lines join stars. */
+const FIGS = [
+  /* Big Dipper: in the free middle of the header band, under the top bar */
+  { x: .62, y: .07, min: 68, s: .82, dawn: 1, st: [[0, 0, 1.8], [.05, .55, 2.3], [.75, .75, 2.4], [.85, .35, 3.3], [1.45, .4, 1.8], [1.95, .35, 2.2], [2.5, .7, 1.9]], ln: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]] },
+  /* Orion: low on the left, beside the dock */
+  { x: .07, b: .1, s: .5, st: [[0, 0, .5], [1.25, .15, 1.6], [.45, 1.05, 1.8], [.65, 1, 1.7], [.85, .93, 2.2], [.2, 1.9, 2.1], [1.35, 1.75, .2], [.68, -.45, 3.4]], ln: [[0, 7], [7, 1], [0, 2], [1, 4], [2, 3], [3, 4], [2, 5], [4, 6]] },
+  /* Lyra: low, left of the dock */
+  { x: .21, b: .092, s: .78, st: [[0, 0, 0], [.32, .3, 4.3], [.62, .38, 4.2], [.55, .98, 3.2], [.25, .9, 3.5]], ln: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 1]] },
+  /* Leo: low on the right, beside the dock */
+  { x: .755, b: .085, s: .62, st: [[0, 1, 1.4], [.08, .62, 3.5], [.3, .36, 2], [.24, .1, 3.4], [.5, -.05, 3.9], [.66, .12, 3], [1.4, .42, 2.6], [1.45, .86, 3.3], [2.05, .72, 2.1]], ln: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [2, 6], [6, 8], [8, 7], [7, 0], [6, 7]] },
+  /* under the glass: Cassiopeia, Cygnus, the Southern Cross */
+  { x: .8, y: .3, s: 1, dawn: 1, st: [[0, .2, 2.3], [.5, .75, 2.2], [1, .35, 2.5], [1.45, .8, 2.7], [1.9, .1, 3.4]], ln: [[0, 1], [1, 2], [2, 3], [3, 4]] },
+  { x: .26, y: .3, s: 1, dawn: 1, st: [[0, 0, 1.3], [.55, .55, 2.2], [1.45, 1.45, 3.1], [.05, 1, 2.5], [1.05, .05, 2.9]], ln: [[0, 1], [1, 2], [3, 1], [1, 4]] },
+  { x: .56, y: .58, s: .9, st: [[0, 0, 1.6], [.1, 1.3, .8], [-.48, .62, 1.3], [.42, .45, 2.8], [.12, .8, 3.6]], ln: [[0, 1], [2, 3]] },
+];
+let field = null, dayKey = '', sky = null;
+const readSky = () => { const cs = getComputedStyle(ROOT), g = k => cs.getPropertyValue(k).trim();
+  sky = { theme: ROOT.dataset.theme || 'deep', ink: g('--sky-ink') || g('--ink') || '#1F2B4A', grid: g('--sky-grid') || 'rgba(52,90,150,.085)', grid2: g('--sky-grid2') || 'rgba(52,90,150,.17)', mark: g('--accent') || '#BE3F2F', font: g('--text') || 'sans-serif' }; };
+SH.on('look', readSky);
+function makeField() {
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  field = Array.from({ length: 90 }, () => [rnd(), rnd(), 3.6 + rnd() * 2]);
 }
+const magR = m => Math.max(.55, 2.5 - m * .4);
 function drawDaylight() {
-  if (!figs) makeFigs();
+  if (!field) makeField();
+  if (!sky) readSky();
   const st = S(), par = st.parallax && SH.effInt() !== 'min' && !state.lite ? 1 : 0;
-  const ox = mouse.x.v * 4 * par, oy = mouse.y.v * 3 * par;
-  const key = `${SW}x${SH_}|${ox.toFixed(1)}|${oy.toFixed(1)}|${starAlpha.v.toFixed(2)}|${dayInk}`;
+  const ox = Math.round(mouse.x.v * 4 * par), oy = Math.round(mouse.y.v * 3 * par), al = starAlpha.v;
+  const key = `${SW}x${SH_}|${DPR}|${ox}|${oy}|${al.toFixed(2)}|${sky.theme}|${sky.ink}|${sky.grid}|${sky.mark}`;
   if (!starDirty && key === dayKey) return;
   starDirty = false; starCleared = false; dayKey = key;
-  cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, SW, SH_);
-  const gut = Math.max(36, Math.min(170, SW * .085)), top = 76, bot = Math.max(top + 1, SH_ - 40);
-  cx.fillStyle = cx.strokeStyle = dayInk; cx.lineWidth = .75; cx.lineCap = 'round';
-  for (const f of figs) {
-    const span = f.pts[f.pts.length - 1][0], room = Math.max(0, gut - 12 - span);
-    const bx = (f.side ? SW - gut : 0) + 6 + room * f.gx, by = top + (bot - top) * f.fy, dx = ox * f.z, dy = oy * f.z;
-    const P = f.pts.map(([x, y]) => [bx + Math.min(x, gut - 12) - dx, by + y - dy]);
-    cx.globalAlpha = .07 * starAlpha.v; cx.beginPath(); P.forEach(([x, y], k) => k ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.stroke();
-    cx.globalAlpha = .09 * starAlpha.v; P.forEach(([x, y], k) => { cx.beginPath(); cx.arc(x, y, f.pts[k][2], 0, 6.283); cx.fill(); });
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, SW, SH_); cx.globalAlpha = 1; cx.setLineDash([]);
+  const W = SW, H = SH_, hair = 1 / DPR, px = v => (Math.round(v * DPR) + .5) / DPR;  /* one device pixel, on the pixel */
+  const u = Math.max(40, Math.min(80, Math.min(W, H) * .07)), theme = sky.theme;
+  /* the sheet */
+  if (theme === 'deep') {
+    const cell = 24, major = cell * 5, x0 = (W / 2) % major, y0 = (H / 2) % major;
+    const isMajor = (v, o) => Math.abs(Math.round((v - o) / cell) % 5) === 0;
+    cx.lineWidth = hair;
+    for (const [col, maj] of [[sky.grid, false], [sky.grid2, true]]) {
+      cx.strokeStyle = col; cx.globalAlpha = al; cx.beginPath();
+      for (let x = x0 % cell; x < W; x += cell) if (isMajor(x, x0) === maj) { cx.moveTo(px(x), 0); cx.lineTo(px(x), H); }
+      for (let y = y0 % cell; y < H; y += cell) if (isMajor(y, y0) === maj) { cx.moveTo(0, px(y)); cx.lineTo(W, px(y)); }
+      cx.stroke();
+    }
+    /* the ruled border: a double line, ticks on every square, longer ones on the majors, the hours along the foot */
+    const i1 = 7, i2 = 10, box = i => [px(i), px(i), Math.round((W - 2 * i) * DPR) / DPR, Math.round((H - 2 * i) * DPR) / DPR];
+    cx.strokeStyle = sky.ink; cx.globalAlpha = .26 * al; cx.strokeRect(...box(i1));
+    cx.globalAlpha = .14 * al; cx.strokeRect(...box(i2));
+    cx.globalAlpha = .22 * al; cx.beginPath();
+    for (let x = x0 % cell; x < W; x += cell) { if (x < i2 + 2 || x > W - i2 - 2) continue; const l = isMajor(x, x0) ? 6 : 3; cx.moveTo(px(x), i2); cx.lineTo(px(x), i2 + l); cx.moveTo(px(x), H - i2); cx.lineTo(px(x), H - i2 - l); }
+    for (let y = y0 % cell; y < H; y += cell) { if (y < i2 + 2 || y > H - i2 - 2) continue; const l = isMajor(y, y0) ? 6 : 3; cx.moveTo(i2, px(y)); cx.lineTo(i2 + l, px(y)); cx.moveTo(W - i2, px(y)); cx.lineTo(W - i2 - l, px(y)); }
+    cx.stroke();
+    /* right ascension grows to the east, which is to the left on a sky chart: 12h on the middle line */
+    cx.fillStyle = sky.ink; cx.globalAlpha = .42 * al; cx.font = `500 9.5px ${sky.font}`; cx.textAlign = 'left'; cx.textBaseline = 'alphabetic';
+    for (let x = x0; x < W - 60; x += major) if (x > 60) cx.fillText(`${((12 - Math.round((x - W / 2) / major)) % 24 + 24) % 24}h`, x + 3, H - i2 - 5);
+    /* the ecliptic: high over the header's free middle, low beside the dock */
+    cx.strokeStyle = sky.mark; cx.globalAlpha = .34 * al; cx.lineWidth = 1; cx.setLineDash([6, 5]);
+    cx.beginPath(); for (let x = 0; x <= W + 8; x += 8) { const y = H * (.52 - .4 * Math.cos(2 * Math.PI * (x / W - .6))); x ? cx.lineTo(x, y) : cx.moveTo(x, y); } cx.stroke();
+    cx.setLineDash([]);
+  } else if (theme === 'eclipse') {
+    /* the dome seen from below: the zenith in the middle, a ring every 15 degrees down to the horizon, a spoke every 30 */
+    const c0 = W / 2, c1 = H * .5, R = Math.hypot(W / 2, H / 2) * 1.02, n = 6;
+    cx.lineWidth = hair; cx.globalAlpha = al;
+    cx.strokeStyle = sky.grid; cx.beginPath();
+    for (let k = 1; k <= n; k++) { const r = R * k / n; cx.moveTo(c0 + r, c1); cx.arc(c0, c1, r, 0, 6.2832); }
+    for (let a = 0; a < 12; a++) { const t = a * Math.PI / 6, r0 = R / n; cx.moveTo(c0 + Math.cos(t) * r0, c1 + Math.sin(t) * r0); cx.lineTo(c0 + Math.cos(t) * R, c1 + Math.sin(t) * R); }
+    cx.stroke();
+    /* degree ticks on the 30 degree ring, every 5 degrees of azimuth, longer every 30 */
+    const rt = R * 4 / n; cx.strokeStyle = sky.grid2; cx.beginPath();
+    for (let d = 0; d < 360; d += 5) { const t = d * Math.PI / 180, l = d % 30 ? 4 : 9; cx.moveTo(c0 + Math.cos(t) * rt, c1 + Math.sin(t) * rt); cx.lineTo(c0 + Math.cos(t) * (rt + l), c1 + Math.sin(t) * (rt + l)); }
+    cx.stroke();
+    /* the zenith itself: a small cross */
+    cx.globalAlpha = .3 * al; cx.strokeStyle = sky.ink; cx.beginPath(); cx.moveTo(c0 - 5, c1); cx.lineTo(c0 + 5, c1); cx.moveTo(c0, c1 - 5); cx.lineTo(c0, c1 + 5); cx.stroke();
+  }
+  /* the stars: a field of faint ones, then the figures; Dawn keeps the bright ones high up, fading toward the horizon */
+  const dawn = theme === 'dusk', fade = y => dawn ? Math.max(0, 1 - y / (H * .72)) ** 1.4 : 1;
+  const lineA = theme === 'deep' ? .3 : dawn ? .2 : .26, dotA = theme === 'deep' ? .62 : dawn ? .5 : .66, ring = theme === 'deep' ? 2.2 : 1.4;
+  cx.fillStyle = cx.strokeStyle = sky.ink; cx.lineCap = 'round'; cx.lineJoin = 'round';
+  for (const [fx, fy, m] of field) {
+    const x = fx * W - ox * .5, y = fy * H - oy * .5, a = fade(y) * al * (dawn ? .45 : .34);
+    if (a < .01) continue;
+    cx.globalAlpha = a; cx.beginPath(); cx.arc(x, y, magR(m), 0, 6.2832); cx.fill();
+  }
+  for (const f of FIGS) {
+    if (dawn && !f.dawn) continue;
+    const s = u * f.s, low = f.b != null, top = low ? H * (1 - f.b) : Math.max(f.min || 0, H * f.y), bx = W * f.x - ox, by = top - oy;
+    const P = f.st.map(([x, y, m]) => [bx + x * s, by + y * s, m]);
+    const k = fade(by + s);
+    if (k < .02) continue;
+    cx.lineWidth = theme === 'deep' ? .85 : .75; cx.globalAlpha = lineA * k * al;
+    cx.beginPath(); for (const [i, j] of f.ln) { cx.moveTo(P[i][0], P[i][1]); cx.lineTo(P[j][0], P[j][1]); } cx.stroke();
+    /* a ring of bare sky around each star, where the lines stop */
+    cx.globalCompositeOperation = 'destination-out'; cx.globalAlpha = 1;
+    for (const [x, y, m] of P) { cx.beginPath(); cx.arc(x, y, magR(m) + ring, 0, 6.2832); cx.fill(); }
+    cx.globalCompositeOperation = 'source-over'; cx.globalAlpha = dotA * k * al;
+    for (const [x, y, m] of P) { cx.beginPath(); cx.arc(x, y, magR(m), 0, 6.2832); cx.fill(); }
+  }
+  if (dawn) {
+    /* the morning star, low in the east: a warm glow, a white core in a fine ring and four rays, the long ones upright */
+    const x = W * .135 - ox, y = H - Math.min(96, H * .1) - oy, g = cx.createRadialGradient(x, y, 0, x, y, 30);
+    g.addColorStop(0, 'rgba(255,246,236,1)'); g.addColorStop(.3, 'rgba(255,226,196,.55)'); g.addColorStop(1, 'rgba(255,226,196,0)');
+    cx.globalAlpha = al; cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 30, 0, 6.2832); cx.fill();
+    cx.strokeStyle = sky.ink; cx.globalAlpha = .34 * al; cx.lineWidth = .8;
+    cx.beginPath(); cx.moveTo(x - 9, y); cx.lineTo(x + 9, y); cx.moveTo(x, y - 14); cx.lineTo(x, y + 14); cx.stroke();
+    cx.fillStyle = '#FFFFFF'; cx.globalAlpha = al; cx.beginPath(); cx.arc(x, y, 3, 0, 6.2832); cx.fill();
+    cx.globalAlpha = .55 * al; cx.lineWidth = .9; cx.beginPath(); cx.arc(x, y, 3, 0, 6.2832); cx.stroke();
   }
   cx.globalAlpha = 1;
 }
@@ -552,23 +639,25 @@ function sectionHTML(id) {
   if (SH.settingsSections[id]) return SH.settingsSections[id].html();
   const st = S(), t = SH.t;
   switch (id) {
-    /* light mode (3.0.0): the first row is the mode; the hint under Theme and the note under Colors show in light mode only
-       (.lm-only, base.css), so they follow a Windows switch with the sheet open */
-    case 'look': return `<h3>${t('Appearance')}</h3><p>${t('How StellarHub looks.')}</p>
+    /* light mode (3.0.0): the first row is the mode; the note under Colors shows in light mode only (.lm-only, base.css),
+       so it follows a Windows switch with the sheet open. Theme: one choice for both modes; each button carries the dark
+       and the light name (SH.themeName) and shows the one of the mode in use, and one quiet line names the other three. */
+    case 'look': { const tn = (id, m) => SH.themeName(id, m), both = id => `<i class="thsw" data-th="${id}"></i><span class="dm-only">${tn(id, 'dark')}</span><span class="lm-only">${tn(id, 'light')}</span>`;
+      return `<h3>${t('Appearance')}</h3><p>${t('How StellarHub looks.')}</p>
       <div class="set"><div class="lbl"><div>${t('Mode')}<span>${t('Match Windows follows the light or dark setting in Windows, and changes with it.')}</span></div></div>${seg('colorMode', [['system', t('Match Windows')], ['light', t('Light')], ['dark', t('Dark')]])}</div>
-      <div class="set"><div class="lbl"><div>${t('Theme')}<span class="lm-only">${t('In light mode, Dusk is softer and Eclipse has the most contrast.')}</span></div></div>${seg('theme', [['deep', t('Deep space')], ['dusk', t('Dusk')], ['eclipse', t('Eclipse')]])}</div>
+      <div class="set"><div class="lbl"><div>${t('Theme')}<span class="dm-only">${t('Each theme has a light and a dark version. In light mode they are {a}, {b} and {c}.', { a: tn('deep', 'light'), b: tn('dusk', 'light'), c: tn('eclipse', 'light') })}</span><span class="lm-only">${t('Each theme has a light and a dark version. In dark mode they are {a}, {b} and {c}.', { a: tn('deep', 'dark'), b: tn('dusk', 'dark'), c: tn('eclipse', 'dark') })}</span></div></div>${seg('theme', SH.THEMES.map(id => [id, both(id)]))}</div>
       <div class="set"><div class="lbl"><div>${t('Colors')}<span class="lm-only">${t('In light mode, colors are drawn a little deeper so text stays easy to read.')}</span></div></div><div class="sw-row" id="swatches">${ACCENTS.map(([a, b, n]) => `<button class="swatch${st.accent === a && st.accent2 === b ? ' on' : ''}" style="--s:${a};--s2:${b}" data-a="${a}" data-b="${b}" aria-label="${n}" title="${n}"></button>`).join('')}
         <button class="swatch custom${ACCENTS.some(([a, b]) => st.accent === a && st.accent2 === b) ? '' : ' on'}" id="swCustom" style="--s:${st.accent};--s2:${st.accent2}" aria-label="${t('Custom colors')}" title="${t('Custom colors')}"><span>${ic('plus')}</span></button></div>
         <div class="cpick-row" id="cpickRow"${ACCENTS.some(([a, b]) => st.accent === a && st.accent2 === b) ? ' hidden' : ''}><span>${t('Primary')}</span><input type="color" data-color="accent" value="${st.accent}" aria-label="${t('Primary color')}"><span>${t('Secondary')}</span><input type="color" data-color="accent2" value="${st.accent2}" aria-label="${t('Secondary color')}"></div></div>
       <div class="set"><div class="lbl"><div>${t('Interface size')}<span>${t('Automatic picks the one that best fits your screen ({pct}%).', { pct: Math.round(autoZoom * 100) })}</span><span class="zn" id="zoomNote">${zoomNote()}</span></div><button class="btn sm sec" data-act="autozoom">${ic('sparkle')}${t('Automatic')}</button></div>${seg('zoom', ZOOMS)}</div>
       <div class="set"><div class="lbl">${t('Density')}</div>${seg('density', [['comfortable', t('Comfortable')], ['compact', t('Compact')]])}</div>
       <div class="set"><div class="lbl">${t('Corners')}</div>${seg('corners', [['soft', t('Very round')], ['mid', t('Round')], ['sharp', t('Square')]])}</div>
-      ${rng('panelAlpha', t('Solid panels'), t('Raise it so the stars show less behind the panels.'), 1, 2, .05, RNG_FMT.panelAlpha)}`;
+      ${rng('panelAlpha', t('Solid panels'), t('Raise it so the stars show less behind the panels.'), 1, 2, .05, RNG_FMT.panelAlpha)}`; }
     /* light mode (3.0.0): Stardust reads "Constellations", the star rows are hidden and one note line says why (.lm-only
        and .dm-only, base.css: they follow the mode as it changes) */
     case 'background': return `<h3>${t('Background')}</h3><p>${t('The space behind everything.')}</p>
       <p class="set-note lm-only">${t('Light mode uses a calm daylight sky. The moving stars come back in dark mode.')}</p>
-      <div class="set inline"><div class="lbl"><div><i class="alt dm-only">${t('Stardust')}</i><i class="alt lm-only">${t('Constellations')}</i><span class="dm-only">${t('The animated background.')}</span><span class="lm-only">${t('A few faint star lines in the margins.')}</span></div></div><button class="toggle${st.stars ? ' on' : ''}" data-key="stars" aria-label="${t('Stardust')}"><i></i></button></div>
+      <div class="set inline"><div class="lbl"><div><i class="alt dm-only">${t('Stardust')}</i><i class="alt lm-only">${t('Constellations')}</i><span class="dm-only">${t('The animated background.')}</span><span class="lm-only">${t('Star figures and chart lines drawn behind the panels.')}</span></div></div><button class="toggle${st.stars ? ' on' : ''}" data-key="stars" aria-label="${t('Stardust')}"><i></i></button></div>
       <div class="dm-only">
       ${rng('starCount', t('Number of stars'), '', 0, 900, 10, RNG_FMT.starCount)}
       ${rng('starSpeed', t('Drift speed'), t('How fast they move.'), 0, 4, .1, RNG_FMT.starSpeed)}

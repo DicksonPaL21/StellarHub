@@ -59,7 +59,9 @@ StellarHub 3.0.0 **"Orion"** adds four things, each inside a place that was alre
 dock icon):
 
 - **Light mode**: StellarHub follows Windows' light or dark setting by itself, or you pick one in
-  *Settings > Appearance*. Every screen, chart and the 3D view has a calm daylight look.
+  *Settings > Appearance*. Every screen, chart and the 3D view has a calm daylight look, and each theme has a light
+  version of its own: *Star chart* (white cards floating on astronomer's graph paper), *Dawn* (a soft sunrise sky) and
+  *Zenith* (cool porcelain, crisp, the most contrast).
 - **Health over time**: tap *System health* on Home to see how your disks, free space, temperatures, startup and
   battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse, and it
   stays on your PC.

@@ -53,38 +53,83 @@ html[data-theme=eclipse]{
 }
 /* ---------- light mode (WP1) ----------
    html[data-mode=light|dark] is set before the first paint by the head script of index.html, tray.html and widget.html
-   (the last mode, else prefers-color-scheme) and then by SH.applyMode() (core.js). The same tokens, a daylight set:
-   Deep space balanced, Dusk softer with less glare, Eclipse the most contrast. Text tiers keep their promises (ink, mute
-   ~7:1, faint >= 4.5:1 on a raise), states >= 4.5:1 on the glass; tests/test_contrast_tokens.py checks all six sets.
-   The accents are toned deeper by SH.tone() (core.js) and white text sits on them; --brand/--brand2 keep the raw pair
-   for the logo planet, the 3D lights and the sky. Shadows and dims are navy, not black, and much softer. */
-html[data-mode=light]{
+   (the last mode, else prefers-color-scheme) and then by SH.applyMode() (core.js). The same tokens, a daylight set.
+   Each theme has a light version of its own, with its own name (SH.themeName, core.js): Deep space by day is Star chart
+   (warm plotting paper, a blue-ink grid, white cards floating on it), Dusk is Dawn (a lavender-to-apricot morning sky,
+   warm glass, the last stars fading), Eclipse is Zenith (cool porcelain, crisp edges and the most contrast, the rings of a
+   sky dome). Text tiers keep their promises (ink, mute ~7:1, faint >= 4.5:1 on a raise), states >= 4.5:1 on the glass,
+   every ground (and Dawn's sky stops) stays lighter than the ground SH.tone() reads on; tests/test_contrast_tokens.py
+   checks all six sets. The accents are toned deeper by SH.tone() (core.js) and white text sits on them; --brand/--brand2
+   keep the raw pair for the logo planet, the 3D lights and the sky. Shadows and dims are tinted, never black, and soft.
+   --sky-ink / --sky-grid / --sky-grid2 are the inks of the sky drawing (shell.js drawDaylight, drawn on change only). */
+html[data-mode=light]{  /* Star chart (the Deep space slot) */
   color-scheme:light; --scheme:light;
-  --void:#F3F6FB; --deep:#FFFFFF;
-  --raise:rgba(30,55,100,.045); --raise2:rgba(30,55,100,.08); --raise3:rgba(30,55,100,.12);
-  --line:rgba(25,45,85,.12); --line2:rgba(25,45,85,.22);
-  --ink:#0E1626; --mute:#475570; --faint:#5D6A84;
+  --void:#F3F0E8; --deep:#FFFFFF;
+  --raise:rgba(38,48,78,.045); --raise2:rgba(38,48,78,.08); --raise3:rgba(38,48,78,.12);
+  --line:rgba(38,48,78,.13); --line2:rgba(38,48,78,.23);
+  --ink:#141A2A; --mute:#454C5E; --faint:#5A6072;
   --on-accent:#FFFFFF;
   --ok:#18794E; --warn:#8F5C00; --bad:#BE2D3A;
-  --shade:rgba(20,32,64,.30); --scrim:rgba(24,34,56,.42);
-  --rim:inset 0 1px 0 rgba(255,255,255,.9);
-  --lift:0 18px 40px -26px rgba(20,32,64,.28),0 2px 6px -3px rgba(20,32,64,.12);
-  --lift-hi:0 36px 80px -34px rgba(20,32,64,.35),0 10px 24px -14px rgba(20,32,64,.18);
-  --sheen:linear-gradient(180deg,color-mix(in oklab,var(--brand2) 7%,transparent),transparent 150px);
+  --shade:rgba(34,36,52,.30); --scrim:rgba(30,32,46,.40);
+  --rim:inset 0 1px 0 rgba(255,255,255,.95);
+  /* paper cards: a tight contact shadow and a wide soft one, warm grey like a sheet lifted off the desk */
+  --lift:0 1px 1px rgba(46,40,30,.05),0 4px 10px -4px rgba(46,40,30,.09),0 26px 48px -26px rgba(40,42,62,.30);
+  --lift-hi:0 2px 4px rgba(46,40,30,.06),0 14px 30px -14px rgba(40,42,62,.22),0 44px 90px -36px rgba(40,42,62,.36);
+  --sheen:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,0));
+  --sky-ink:#1F2B4A; --sky-grid:rgba(52,90,150,.085); --sky-grid2:rgba(52,90,150,.17);
 }
-html[data-mode=light][data-theme=dusk]{ --void:#E9EDF4; --deep:#F7F9FC; --raise:rgba(30,55,100,.05); --raise2:rgba(30,55,100,.085); --raise3:rgba(30,55,100,.125);
-  --ink:#1A2233; --mute:#4A566E; --faint:#56627C;
-  --lift:0 16px 36px -26px rgba(20,32,64,.22),0 2px 6px -3px rgba(20,32,64,.1); }
-html[data-mode=light][data-theme=eclipse]{ --void:#FFFFFF; --deep:#FFFFFF; --line:rgba(10,20,40,.16); --line2:rgba(10,20,40,.28);
-  --ink:#05080F; --mute:#3A4660; --faint:#4E5A72; }
-/* the daylight sky (spec 1.7): a pale ice glow top right and a warm peach bottom left, in the raw brand pair */
-html[data-mode=light] .atmo{background:
-    radial-gradient(900px 520px at 6% 112%, color-mix(in oklab,var(--brand) 9%,transparent), transparent 70%),
-    radial-gradient(820px 520px at 96% -12%, color-mix(in oklab,var(--brand2) 16%,transparent), transparent 70%),
-    radial-gradient(1400px 340px at 50% 118%, color-mix(in oklab,var(--brand2) 7%,transparent), transparent 72%)}
+html[data-mode=light][data-theme=dusk]{  /* Dawn */
+  --void:#F6EEF0; --deep:#FFFCFA;
+  --raise:rgba(84,44,72,.05); --raise2:rgba(84,44,72,.085); --raise3:rgba(84,44,72,.125);
+  --line:rgba(84,44,72,.13); --line2:rgba(84,44,72,.23);
+  --ink:#2A1F2E; --mute:#56495A; --faint:#66586A;
+  --shade:rgba(78,38,58,.28); --scrim:rgba(62,34,54,.36);
+  --lift:0 2px 6px -3px rgba(110,60,72,.10),0 24px 50px -26px rgba(110,60,82,.30);
+  --lift-hi:0 10px 26px -14px rgba(110,60,82,.18),0 40px 90px -36px rgba(110,60,82,.34);
+  --sheen:linear-gradient(180deg,rgba(255,232,214,.5),transparent 150px);
+  /* the sky, top to horizon, and the sun just below it: all lighter than SH.tone()'s ground, so toned text reads on them */
+  --sky-a:#ECEDF8; --sky-b:#F6EEF0; --sky-c:#FCEADD; --sky-sun:#FFEAD9;
+  --sky-ink:#3B3566; --sky-grid:rgba(59,53,102,.06); --sky-grid2:rgba(59,53,102,.1);
+}
+html[data-mode=light][data-theme=eclipse]{  /* Zenith */
+  --void:#EEF1F5; --deep:#FFFFFF;
+  --raise:rgba(16,26,46,.045); --raise2:rgba(16,26,46,.08); --raise3:rgba(16,26,46,.12);
+  --line:rgba(16,26,46,.16); --line2:rgba(16,26,46,.3);
+  --ink:#05080F; --mute:#333D51; --faint:#475166;
+  --shade:rgba(14,22,40,.32); --scrim:rgba(14,22,40,.4);
+  --rim:inset 0 1px 0 #FFFFFF;
+  /* crisp: a hairline edge does the work, the shadow stays short */
+  --lift:0 1px 2px rgba(14,22,40,.06),0 8px 18px -12px rgba(14,22,40,.2);
+  --lift-hi:0 2px 6px -2px rgba(14,22,40,.1),0 30px 64px -30px rgba(14,22,40,.34);
+  --sheen:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,0));
+  --sky-ink:#16223A; --sky-grid:rgba(30,50,85,.13); --sky-grid2:rgba(30,50,85,.24);
+}
+/* the daylight grounds (spec 1.7, 3.0.0 themes). Static gradients, painted once; the Nebula slider still scales them. */
+html[data-mode=light] .atmo{background:  /* Star chart: a lamp over the sheet, top left, and a breath of the brand coral low down */
+    radial-gradient(1300px 820px at 18% -8%, rgba(255,255,255,.6), transparent 70%),
+    radial-gradient(1200px 360px at 70% 116%, color-mix(in oklab,var(--brand) 4%,transparent), transparent 72%)}
+html[data-mode=light][data-theme=dusk] .atmo{background:  /* Dawn: the sun just under the horizon, a haze band, the sky */
+    radial-gradient(1100px 440px at 24% 106%, var(--sky-sun), transparent 72%),
+    linear-gradient(180deg, transparent 60%, rgba(255,255,255,.34) 80%, transparent 96%),
+    linear-gradient(180deg, var(--sky-a), var(--sky-b) 55%, var(--sky-c))}
+html[data-mode=light][data-theme=eclipse] .atmo{background:  /* Zenith: the bright top of the dome, a cool breath of ice below */
+    radial-gradient(1500px 900px at 50% -18%, rgba(255,255,255,.85), transparent 68%),
+    radial-gradient(1400px 380px at 50% 118%, color-mix(in oklab,var(--brand2) 5%,transparent), transparent 72%)}
+/* a switch that is off: its thumb a mid tone in light mode (the deeper text tiers of the light themes would make it a dark
+   blot; still >= 3:1 on its track) */
+html[data-mode=light] .toggle:not(.on) i{background:color-mix(in oklab,var(--mute) 72%,var(--deep))}
+html[data-mode=light] .toggle:not(.on):hover i{background:color-mix(in oklab,var(--ink) 62%,var(--deep))}
 /* parts of a view that only make sense in one mode (Settings > Background, Appearance's hints) */
 html[data-mode=light] .dm-only,html:not([data-mode=light]) .lm-only{display:none!important}
 .set .lbl i.alt{font-style:normal}
+/* Settings > Appearance > Theme: a small sample of each theme's ground beside its name, for the mode in use */
+.thsw{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1.5px;border-radius:50%;box-shadow:inset 0 0 0 1px var(--line2)}
+.thsw[data-th=deep]{background:radial-gradient(circle at 34% 36%,#CFE6FF 0 .7px,transparent 1.2px),radial-gradient(circle at 68% 62%,#A9BDDC 0 .6px,transparent 1.1px),#060A14}
+.thsw[data-th=dusk]{background:radial-gradient(circle at 60% 40%,#CFE6FF 0 .7px,transparent 1.2px),#18233D}
+.thsw[data-th=eclipse]{background:#000}
+html[data-mode=light] .thsw[data-th=deep]{background:repeating-linear-gradient(0deg,rgba(52,90,150,.35) 0 1px,transparent 1px 4px),repeating-linear-gradient(90deg,rgba(52,90,150,.35) 0 1px,transparent 1px 4px),#F3F0E8}
+html[data-mode=light] .thsw[data-th=dusk]{background:linear-gradient(180deg,#DADDF3,#F6E6EA 55%,#FAD9C2)}
+html[data-mode=light] .thsw[data-th=eclipse]{background:radial-gradient(circle,transparent 0 2.6px,rgba(30,50,85,.45) 2.8px 3.4px,transparent 3.6px),#FFFFFF}
 /* switching modes cross-fades the whole window (SH.applyMode, document.startViewTransition) */
 ::view-transition-old(root),::view-transition-new(root){animation-duration:calc(250ms*var(--f));animation-timing-function:ease}
 /* ---------- end of light mode (WP1) ---------- */

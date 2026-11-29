@@ -9,12 +9,13 @@
 /* light or dark before the first paint (3.0.0), so nothing flashes: ?mode=light|dark (previews, screenshots), else the
    setting cached by SH.applyMode (localStorage 'sh.cmode'): Light or Dark as chosen, Match Windows by the page's own
    prefers-color-scheme (WebView2 follows Windows' apps theme), else the last resolved mode ('sh.mode'). A high-contrast
-   Windows theme keeps the dark tokens. core.js (SH.applyMode) takes over once the settings are read. */
+   Windows theme keeps the dark tokens. core.js (SH.applyMode) takes over once the settings are read. The theme too
+   ('sh.theme'), so the loading screen already has the light theme's ground. */
 (function () { var d = document.documentElement, q = '', c = '', m = '', sys = '', hc = false;
   try { q = new URLSearchParams(location.search).get('mode') || ''; } catch (e) {}
   try { c = localStorage.getItem('sh.cmode') || ''; m = localStorage.getItem('sh.mode') || ''; } catch (e) {}
   try { sys = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; hc = matchMedia('(forced-colors: active)').matches; } catch (e) {}
-  d.dataset.mode = q === 'light' || q === 'dark' ? q : hc ? 'dark' : c === 'light' || c === 'dark' ? c : c === 'system' ? (sys || m || 'dark') : (m || sys || 'dark'); })();
+  d.dataset.mode = q === 'light' || q === 'dark' ? q : hc ? 'dark' : c === 'light' || c === 'dark' ? c : c === 'system' ? (sys || m || 'dark') : (m || sys || 'dark'); try { var th = localStorage.getItem('sh.theme'); if (th === 'dusk' || th === 'eclipse') d.dataset.theme = th; } catch (e) {}; })();
 </script>
 <style>
 /* loading screen: on the very first paint, before the stylesheets and scripts, gone once the app is ready (shell.js) */
@@ -37,6 +38,9 @@ html[data-mode=light] #boot{background:radial-gradient(600px 360px at 50% 46%,rg
 html[data-mode=light] #boot svg{filter:drop-shadow(0 6px 16px rgba(191,63,43,.22))}
 html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
 html[data-mode=light] #boot .msg{color:rgba(14,22,38,.62)}
+html[data-mode=light][data-theme=deep] #boot{background:radial-gradient(600px 360px at 50% 46%,rgba(255,255,255,.7),transparent 70%),#F3F0E8;color:#141A2A}
+html[data-mode=light][data-theme=dusk] #boot{background:radial-gradient(700px 300px at 50% 104%,#FFEAD9,transparent 72%),linear-gradient(180deg,#ECEDF8,#F6EEF0 55%,#FCEADD);color:#2A1F2E}
+html[data-mode=light][data-theme=eclipse] #boot{background:radial-gradient(600px 360px at 50% 46%,#FFFFFF,transparent 70%),#EEF1F5;color:#05080F}
 </style>
 <link rel="preload" href="fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
