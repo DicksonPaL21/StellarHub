@@ -243,17 +243,25 @@ class EngineStubs(unittest.TestCase):
 
     def test_safe_answers(self):
         from stellarhub.engine import health, profiles, weekly
-        self.assertEqual(health.summary(), {"days": 0, "since": None, "range": "30d", "rows": [], "alert": None})
-        self.assertEqual(health.summary("1y")["range"], "1y")
-        self.assertEqual(health.summary("forever")["range"], "30d")
-        self.assertIsNone(health.alert())
-        self.assertIsNone(health.headline(7))
-        self.assertFalse(health.ack("D1"))
-        self.assertTrue(health.clear())
-        with mock.patch.object(settings, "read", return_value={"healthHistory": False}):
-            self.assertEqual(health.status(), {"enabled": False, "days": 0, "bytes": 0})
-        self.assertIsNone(health.feed({"cpu": 12}))
-        self.assertIsNone(health.tick())
+        # Health over time with nothing recorded (an empty data folder; tests/test_health_history.py has the rest)
+        hd = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, hd, True)
+        self.addCleanup(health._reset)
+        with mock.patch.object(health, "_DIR", hd), mock.patch.object(settings, "read", return_value={}):
+            health._reset()
+            self.assertEqual(health.summary(), {"days": 0, "since": None, "range": "30d", "rows": [], "notes": [], "alert": None,
+                                                "enabled": True})
+            self.assertEqual(health.summary("1y")["range"], "1y")
+            self.assertEqual(health.summary("forever")["range"], "30d")
+            self.assertIsNone(health.alert())
+            self.assertIsNone(health.headline(7))
+            self.assertFalse(health.ack("D1"))
+            self.assertTrue(health.clear())
+            with mock.patch.object(settings, "read", return_value={"healthHistory": False}):
+                self.assertEqual(health.status(), {"enabled": False, "days": 0, "bytes": 0})
+            self.assertIsNone(health.feed({"cpu": 12}))
+            self.assertIsNone(health.tick())                         # not attached: nothing runs
+            self.assertFalse(os.path.isdir(hd) and os.listdir(hd))   # Clear took the (empty) folder; nothing wrote
         # Profiles with nothing on (an empty data folder; tests/test_profiles.py covers applying them, all mocked)
         d = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, d, True)

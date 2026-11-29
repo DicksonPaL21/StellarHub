@@ -235,3 +235,55 @@ def telemetry(d):
         t["gpuState"] = "integrated"   # what the sampler says on a PC with no dedicated GPU (all but the tower)
     d.update(t)
     return d
+
+
+# ---------- Health over time (engine/health.py): 60 made-up days for the history sheet ----------
+_HEALTH_DISK = {"desktop": ("Samsung SSD 990 PRO 2TB", 1863, 812), "handheld": ("Micron 2400 MTFDKBK512QFM", 476, 182),
+                "tablet": ("Samsung MZ9L4512HBLU", 476, 211), "aio": ("WD PC SN740 SDDPNQD-512G", 476, 236),
+                "mini": ("Crucial P3 Plus 1TB", 931, 305)}
+
+
+def _wave(i, k):
+    """A steady pseudo-random number in [-1, 1] for day i and series k (the same every run)."""
+    x = (i * 2654435761 + k * 40503) & 0xFFFFFFFF
+    x ^= x >> 13
+    x = (x * 1274126177) & 0xFFFFFFFF
+    return ((x >> 8) & 0xFFFF) / 32767.5 - 1
+
+
+def health_days(today, days=60):
+    """A believable, deterministic history ending on the local date today: one NVMe drive wearing slowly, C: losing a
+    little space (one small cleanup), steady temperatures, a few restarts and quiet logs; a battery on the portable kinds.
+    Nothing in it trends badly (a calm PC)."""
+    import datetime
+    k = kind() or "desktop"
+    name, total, used = _HEALTH_DISK[k]
+    end = datetime.date.fromisoformat(today)
+    portable = k in ("handheld", "tablet")
+    tele = _TELE[k]
+    out = []
+    for i in range(days):
+        d = end - datetime.timedelta(days=days - 1 - i)
+        if _wave(i, 1) > .82 and i < days - 1:   # a few days the PC stayed off
+            continue
+        free = round(total - used - 18 - i * 0.32 + (6 if i > 20 else 0) + _wave(i, 2) * 1.5, 1)
+        cpu = int(round(49 + _wave(i, 3) * 3))
+        gpu = int(round(44 + _wave(i, 4) * 3))
+        r = {"d": d.isoformat(), "v": 1, "act": int(150 + 120 * (1 + _wave(i, 5))), "tray": int(300 + 200 * (1 + _wave(i, 6))),
+             "cpu": [int(9 + 4 * (1 + _wave(i, 7))), int(48 + 10 * (1 + _wave(i, 8)))],
+             "ram": [int(41 + 4 * (1 + _wave(i, 9))), int(66 + 6 * (1 + _wave(i, 10)))],
+             "cpuT": [cpu, cpu + 22, cpu + 31], "vol": {"C:": [float(total), free]},
+             "dsk": {"f4c1a92e07": {"n": name, "bus": "NVMe", "h": "Healthy", "w": 4 + (i >= 41), "sp": 100, "spm": 10,
+                                    "t": 38, "me": 0, "poh": 1900 + i * 7, "cr": 0, "adm": False}},
+             "err": {"span": 24, "sys": int(_wave(i, 11) > .55), "kp41": 0, "bsod": 0, "whea": 0, "disk": 0, "dev": 0}}
+        if k == "desktop":
+            r["gpuT"] = [gpu, gpu + 24, gpu + 33]
+        if portable:
+            dw = tele["batteryDesignWh"]
+            h = round(tele["batteryHealth"] + 1.5 - i * 0.03)
+            r["bat"] = {"dw": dw, "fw": round(dw * h / 100, 1), "cy": tele["batteryCycles"] - (days - i) // 3, "h": h}
+        if i % 3 == 0 or i == days - 1:
+            r["boot"] = [{"at": int(datetime.datetime(d.year, d.month, d.day, 8, 30).timestamp()),
+                          "s": round(21 + _wave(i, 12) * 2.5, 1), "src": "explorer", "fw": 6.2, "fast": True}]
+        out.append(r)
+    return out
