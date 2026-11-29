@@ -33,6 +33,7 @@ function build() {
   $('#mods').innerHTML = mods.map(m => `<button data-m="${m.id}" title="${m.name}" aria-label="${m.name}">${ic(m.icon)}</button>`).join('');
   $('#qa').innerHTML = [
     ['widget', 'monitor', t('Always-on-top widget'), '<span class="toggle" id="wTog"><i></i></span>'],
+    ['profile', 'pfgame', t('Gaming profile'), '<span class="toggle" id="pfTog"><i></i></span>'],
     ['optimize', 'sparkle', t('Optimize everything'), ''],
     ['updates', 'download', t('Check for updates'), ''],
     ['disk', 'storage', t('Analyze the disk'), ''],
@@ -41,6 +42,11 @@ function build() {
   $('#settings').innerHTML = ic('gear'); $('#settings').title = t('Settings');
   $('#quit').innerHTML = ic('power'); $('#quit').title = t('Quit StellarHub');
 }
+/* the Gaming profile row (3.0.0): its switch follows the engine (SH.emit('profile') reaches every window) */
+SH.icons.add({ pfgame: '<path d="M7 7h10a4.5 4.5 0 0 1 4.4 5.4l-.9 4.2a2.6 2.6 0 0 1-4.3 1.4L14 16h-4l-2.2 2.9a2.6 2.6 0 0 1-4.3-1.4l-.9-4.2A4.5 4.5 0 0 1 7 7z"/><path d="M8 10v3M6.5 11.5h3M15.5 10.5h.01M17.5 12.5h.01"/>' });
+const paintProfile = () => { const tog = $('#pfTog'); if (tog) tog.classList.toggle('on', state.profile === 'gaming'); };
+SH.on('profile', paintProfile);
+SH.engine('profiles', 'state').then(s => { if (s && s.active) SH.emit('profile', s); }).catch(() => {});
 
 /* no battery (desktop): its tile goes away once real telemetry says so, and the other three share the row */
 const noBattery = v => !SH.tele.simulated && !ok(v.battery) && !(SH.PC && SH.PC.real && SH.PC.components.some(c => c.id === 'battery'));
@@ -93,7 +99,7 @@ document.addEventListener('pointerover', e => {
 }, { passive: true });
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
-  if (b && !b.disabled && e.isTrusted && e.detail > 0 && b.id !== 'quit' && b.dataset.a !== 'widget') SH.sound('click', { visible: true });
+  if (b && !b.disabled && e.isTrusted && e.detail > 0 && b.id !== 'quit' && b.dataset.a !== 'widget' && b.dataset.a !== 'profile') SH.sound('click', { visible: true });
 }, true);
 document.addEventListener('click', e => {
   const m = e.target.closest('.mods button'); if (m) { go(m.dataset.m); return; }
@@ -105,6 +111,16 @@ document.addEventListener('click', e => {
       a.dataset.busy = '1'; a.setAttribute('aria-busy', 'true');
       SH.call('widget_toggle').then(open => { const tog = $('#wTog'); if (tog) tog.classList.toggle('on', !!open); if (open !== undefined) SH.sound(open ? 'widget_on' : 'widget_off', { visible: true }); })
         .catch(() => {}).finally(() => { delete a.dataset.busy; a.removeAttribute('aria-busy'); });
+      return;
+    }
+    if (act === 'profile') {
+      /* Gaming on (the main window asks first when apps would close: the engine shows it) or back to Normal */
+      if (a.dataset.busy) return;
+      const on = state.profile === 'gaming', tog = $('#pfTog');
+      a.dataset.busy = '1'; a.setAttribute('aria-busy', 'true');
+      SH.sound(on ? 'toggle_off' : 'toggle_on', { visible: true }); if (tog) tog.classList.toggle('on', !on);
+      SH.call('engine_job', 'profiles', 'apply', [on ? 'normal' : 'gaming', true]).catch(() => {})
+        .finally(() => setTimeout(() => { delete a.dataset.busy; a.removeAttribute('aria-busy'); paintProfile(); }, 1500));
       return;
     }
     if (act === 'optimize') go('optimizer', 'overview');

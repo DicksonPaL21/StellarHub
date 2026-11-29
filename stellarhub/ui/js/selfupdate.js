@@ -221,7 +221,11 @@ async function check(manual) {
      turned off, the version skipped, an update of their own running */
   if (!manual && quiet(r)) {
     clearTimeout(stageT);
-    stageT = setTimeout(() => { stageT = 0; const st = state.settings; if (!running && st.autoUpdate !== false && st.skipVersion !== r.latest && quiet(r)) stage(r); }, Math.max(0, STAGE_AFTER - (Date.now() - bootAt)));
+    /* (3.0.0) while a profile has Calm StellarHub on (state.fxPaused) it waits, and starts a minute after it ends */
+    const later = () => { stageT = 0; const st = state.settings; if (running || st.autoUpdate === false || st.skipVersion === r.latest || !quiet(r)) return;
+      if (state.fxPaused) { const off = SH.on('profile', () => { if (!state.fxPaused) { off(); clearTimeout(stageT); stageT = setTimeout(later, 60000); } }); return; }
+      stage(r); };
+    stageT = setTimeout(later, Math.max(0, STAGE_AFTER - (Date.now() - bootAt)));
     return r;
   }
   if (manual || (kindOf(r.current, r.latest) !== 'patch' && state.settings.skipVersion !== r.latest)) { if (!box) { open(r); SH.sound('update_available'); } }

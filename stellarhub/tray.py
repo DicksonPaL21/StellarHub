@@ -275,6 +275,9 @@ class Tray:
             Item("panel", lambda i, it: a.tray_panel_toggle(), default=True, visible=False),
             Item(L("Open StellarHub"), lambda i, it: a.show_main()),
             Item(L("Always-on-top widget"), lambda i, it: a.widget_toggle(), checked=lambda it: a._widget is not None),
+            # 3.0.0 Profiles: checked while on; a click on the checked one goes back to Normal
+            Item(L("Gaming profile"), lambda i, it: self.profile("gaming"), checked=lambda it: self.profile_on() == "gaming"),
+            Item(L("Quiet profile"), lambda i, it: self.profile("quiet"), checked=lambda it: self.profile_on() == "quiet"),
             Menu.SEPARATOR,
             Item(L("Live Monitor"), go("monitor")),
             Item(L("Optimize everything"), go("optimizer", "overview")),
@@ -290,6 +293,21 @@ class Tray:
         )
         self.icon = _crisp_icon_class(pystray.Icon)("StellarHub", icon_image(), "StellarHub", menu)
         threading.Thread(target=self.icon.run, daemon=True, name="tray").start()
+
+    @staticmethod
+    def profile_on():
+        try:
+            from .engine import profiles
+            return profiles.active()
+        except Exception:
+            return "normal"
+
+    def profile(self, name):
+        """The menu's "Gaming profile" / "Quiet profile": on, or back to Normal when it already is. Its own thread (closing
+        apps takes a few seconds); when apps would close, the main window asks first (profiles.request)."""
+        from .engine import profiles
+        target = "normal" if profiles.active() == name else name
+        threading.Thread(target=profiles.request, args=(target,), daemon=True, name="tray-profile").start()
 
     def to_admin(self):
         """The menu's "Turn on administrator mode". While something the user started still runs here, nothing is asked

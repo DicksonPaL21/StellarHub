@@ -534,7 +534,9 @@ class HoverSounds(unittest.TestCase):
     def test_the_tray_panel_has_its_hover_and_click(self):
         src = read("js", "tray-panel.js")
         self.assertIn("SH.sound(b.matches('.ft .ico') ? 'hover_soft' : 'hover', { visible: true })", src)
-        self.assertIn("b.id !== 'quit' && b.dataset.a !== 'widget') SH.sound('click', { visible: true })", src)
+        self.assertIn("b.id !== 'quit' && b.dataset.a !== 'widget' && b.dataset.a !== 'profile') SH.sound('click', { visible: true })", src)
+        # the Gaming profile switch (3.0.0) has its own toggle_on / toggle_off instead of the click
+        self.assertIn("SH.sound(on ? 'toggle_off' : 'toggle_on', { visible: true })", src)
 
 
 # core.js + sounds.js in Node: a tiny event bus for window/document, a Web Audio stand-in that "plays" every buffer,
