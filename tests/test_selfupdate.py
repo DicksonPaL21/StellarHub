@@ -25,6 +25,14 @@ def setUpModule():  # the updater sets the start screen's language: the rest of 
 def tearDownModule():
     from stellarhub import i18n
     i18n._lang, i18n._dict = setUpModule.saved
+    # the updater keeps its lock file open for the life of its process (_LOCK); the tests' process goes on, and an open
+    # updater.lock kept the run's temp folder from being removed at the end (one stellarhub_tests_* left per run)
+    lock, su._LOCK = su._LOCK, None
+    if lock not in (None, True):
+        try:
+            lock.close()
+        except OSError:
+            pass
 
 
 SEED = bytes(range(32))  # a throwaway key for these tests; the real one never leaves the owner's PC
