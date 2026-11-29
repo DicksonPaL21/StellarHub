@@ -1034,8 +1034,9 @@ function renderNotify(el) {
       <div class="nt-q${NT.quiet ? '' : ' dis'}" id="ntQ"><label>${tr('From')} <input type="time" class="field" data-q="qFrom" value="${NT.qFrom}"></label><label>${tr('to')} <input type="time" class="field" data-q="qTo" value="${NT.qTo}"></label></div>
       ${row('noGame', 'Don’t disturb while gaming', 'No notifications or heavy routines while something is in full screen.')}</div>
     <div class="pan nt-d" data-asm><div class="pan-h">${tr('Weekly summary')}</div>
-      ${row('weekly', 'One notification with the whole week', 'What your routines did, what was freed up and what’s pending.')}
-      <div class="nt-wd${NT.weekly ? '' : ' dis'}" id="ntWd"><span class="faint">${tr('On')}</span>${segH('weeklyDay', DAYS.map((d, i) => [i, esc(d)]), NT.weeklyDay)}</div></div>
+      ${/* 3.0.0: the weekly report replaces this notification; the same switch as Settings > General, and the day is the report's */ ''}
+      <div class="nt-row"><div class="rt"><b>${tr('Weekly report')}</b><span>${tr('Once a week, a short summary of what StellarHub did and how your PC’s health is trending.')}</span></div>${togH('data-wr', SH.state.settings.weeklyReport !== false, tr('Weekly report'))}</div>
+      <div class="nt-wd${SH.state.settings.weeklyReport !== false ? '' : ' dis'}" id="ntWd"><span class="faint">${tr('On')}</span>${segH('weeklyDay', DAYS.map((d, i) => [i, esc(d)]), NT.weeklyDay)}</div></div>
   </div>`;
   const WHEN_D = { always: tr('A notification every time a routine finishes.'), decide: tr('Only when there’s something to confirm, like installing a driver. Everything else happens quietly.'), errors: tr('Only if something didn’t go well. You’ll see the rest in the log.') };
   const preview = anim0 => { const p = $('#ntPrev', el);
@@ -1044,7 +1045,8 @@ function renderNotify(el) {
     $('#ntDot', el).classList.toggle('on', NT.tray); $('#ntWhenD', el).textContent = WHEN_D[NT.when]; };
   preview(true);
   el.addEventListener('click', e => {
-    const t = e.target.closest('[data-nt]'); if (t) { const k = t.dataset.nt; NT[k] = !NT[k]; t.classList.toggle('on', NT[k]); if (k === 'quiet') $('#ntQ', el).classList.toggle('dis', !NT.quiet); if (k === 'weekly') $('#ntWd', el).classList.toggle('dis', !NT.weekly); saveNT(); preview(['toast', 'sound'].includes(k)); return; }
+    const w = e.target.closest('[data-wr]'); if (w) { const on = SH.state.settings.weeklyReport === false; SH.setSetting('weeklyReport', on); w.classList.toggle('on', on); $('#ntWd', el).classList.toggle('dis', !on); return; }
+    const t = e.target.closest('[data-nt]'); if (t) { const k = t.dataset.nt; NT[k] = !NT[k]; t.classList.toggle('on', NT[k]); if (k === 'quiet') $('#ntQ', el).classList.toggle('dis', !NT.quiet); saveNT(); preview(['toast', 'sound'].includes(k)); return; }
     const b = e.target.closest('.seg button'); if (b) { const s = b.parentElement; if (b.classList.contains('on')) return; $$('button', s).forEach(x => x.classList.toggle('on', x === b)); SH.placeSeg(s); NT[s.dataset.seg] = s.dataset.seg === 'weeklyDay' ? +b.dataset.v : b.dataset.v; saveNT(); preview(s.dataset.seg === 'when'); }
   });
   $$('[data-q]', el).forEach(i => i.addEventListener('change', e => { NT[i.dataset.q] = e.target.value; saveNT(); }));

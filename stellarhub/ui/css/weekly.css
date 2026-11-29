@@ -1,2 +1,22 @@
-/* StellarHub · Weekly report (WP4), 3.0.0 (js/weekly.js). Tokens only (var(--shade), var(--scrim)...): no colour literals,
-   so it works in light and dark mode. */
+/* StellarHub · Weekly report (3.0.0, js/weekly.js): the body of its mini sheet. The lines are the mini sheet's own list
+   (.ms-list); below them the health line and the one tip. Tokens only (no colour literals): it works in light and dark. */
+.wk-lines>li{font-size:var(--fs-body)}
+.wk-quiet{color:var(--mute)}
+/* the health line: a dot in the level's colour, never colour alone (the sentence says it) */
+.wk-health{display:flex;align-items:baseline;gap:10px;margin:0;padding:10px 12px;border-radius:var(--r-m);background:var(--raise);border:1px solid var(--line);
+  color:var(--ink);line-height:1.5}
+.wk-health::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--ok);transform:translateY(-1px)}
+.wk-health[data-level=warn]::before{background:var(--warn)}
+.wk-health[data-level=bad]::before{background:var(--bad)}
+.wk-health[data-level=warn],.wk-health[data-level=bad]{border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}
+/* the tip: one sentence and its button */
+.wk-tip{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--sp-md);padding:10px 12px;border-radius:var(--r-m);
+  background:color-mix(in srgb,var(--accent2) 7%,var(--raise));border:1px solid color-mix(in srgb,var(--accent2) 22%,var(--line))}
+.wk-tip .wk-ti{width:32px;height:32px;border-radius:var(--r-s);display:grid;place-items:center;background:var(--raise2);color:var(--accent2)}
+.wk-tip .wk-ti svg{width:var(--ic-m);height:var(--ic-m)}
+.wk-tip p{margin:0;color:var(--ink);line-height:1.45}
+.wk-tip .btn{white-space:nowrap}
+/* narrow windows: the button goes under the sentence */
+@media (max-width:620px){ .wk-tip{grid-template-columns:auto minmax(0,1fr)} .wk-tip .btn{grid-column:2;justify-self:start} }
+html[data-corners=sharp] :is(.wk-health,.wk-tip,.wk-tip .wk-ti){border-radius:3px!important}
+html[data-corners=soft] :is(.wk-health,.wk-tip){border-radius:18px!important}
