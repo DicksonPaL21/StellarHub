@@ -735,7 +735,11 @@ async function runAct(a) {
     const old = { ...state.settings }; await SH.call('reset_settings'); try { localStorage.removeItem('sh.settings'); } catch {}
     /* the engine keeps the user's data (and turns off the startup entry and the always-admin task itself): same here */
     const kept = {}; RESET_KEEP.forEach(k => { if (old[k] !== undefined) kept[k] = old[k]; });
-    Object.keys(state.settings).forEach(k => delete state.settings[k]); Object.assign(state.settings, SH.DEFAULTS, kept); SH.call('settings_set', { registryCleaner: !!state.settings.registryCleaner }); applyAll(); showSection(secOn);
+    Object.keys(state.settings).forEach(k => delete state.settings[k]); Object.assign(state.settings, SH.DEFAULTS, kept);
+    /* the weekly report's switch is gone from the file now: the engine reads it as at first (off for someone who had turned off
+       Scheduled Tasks' weekly notification, kept with autopilotNotify), so the interface does the same (core.js loadSettings) */
+    if (kept.autopilotNotify && typeof kept.autopilotNotify === 'object' && kept.autopilotNotify.weekly === false) state.settings.weeklyReport = false;
+    SH.call('settings_set', { registryCleaner: !!state.settings.registryCleaner }); applyAll(); showSection(secOn);
     toast(SH.t('Settings reset. Your routines, history and kits were kept.'), { action: { label: SH.t('Undo'), sound: 'undo', run: async () => {
       await SH.call('settings_set', old); Object.assign(state.settings, old); applyAll(); showSection(secOn);
       if (old.startWithWindows) SH.call('set_autostart', true).then(r => { if (r === false) toast(SH.t('Windows did not allow changing automatic startup.')); });
