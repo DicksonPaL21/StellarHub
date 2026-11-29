@@ -89,13 +89,10 @@ def _load():
 
 
 def _save(st):
-    path = _state_file()
+    """settings.write_json: its own temp file and a replace retried while an antivirus or indexer holds the file for a
+    moment (a lost write could let the same week be announced again at the next start)."""
     try:
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        tmp = path + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(st, fh, ensure_ascii=False)
-        os.replace(tmp, path)
+        settings.write_json(_state_file(), st)
     except OSError as e:  # a full disk: nothing breaks
         print("[weekly] state:", e)
 

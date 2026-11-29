@@ -92,17 +92,10 @@ def _load_json(path):
 
 
 def _save_json(path, data):
-    """Atomic, and on disk before the change it announces is made (write-ahead)."""
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as fh:
-        json.dump(data, fh, ensure_ascii=False)
-        fh.flush()
-        try:
-            os.fsync(fh.fileno())
-        except OSError:
-            pass
-    os.replace(tmp, path)
+    """Atomic, and on disk before the change it announces is made (write-ahead): settings.write_json (a temp file of
+    this writer's own, flushed to the disk, and a replace retried while an antivirus or indexer has the file open for
+    a moment; a fixed ".tmp" name could be held by the scan of the last write and fail the switch)."""
+    settings.write_json(path, data)
 
 
 def _remove(path):
