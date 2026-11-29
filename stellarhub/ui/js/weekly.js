@@ -56,12 +56,16 @@ function lineText(l) {
   }
   return '';
 }
-/* Health over time's own sentence when it gave one (a plain text, or a message { t, v } translated here); else the level */
-function healthText(h) {
+/* health.headline(7)'s whole line ("Health: one thing to look at. {what}": a plain text, or a message { t, v } translated
+   here). A steady week is always said in the language of the moment, and when the tip is that same alert the line keeps
+   to its first sentence, so the alert's words are not said twice (the tip says them, with its button). */
+function healthText(h, tip) {
   if (!h) return '';
+  const warn = h.level === 'warn' || h.level === 'bad';
+  if (!warn) return t('Health: steady.');
+  if (tip && tip.k === 'alert') return t('Health: one thing to look at.');
   const own = typeof h.text === 'string' ? h.text : h.text && typeof h.text.t === 'string' ? t(h.text.t, h.text.v) : '';
-  if (own) return own;
-  return h.level === 'warn' || h.level === 'bad' ? t('Health: one thing to look at.') : t('Health: steady.');
+  return own || t('Health: one thing to look at.');
 }
 const TIPS = {
   alert: v => ({ text: (v && v.text) || t('Health over time found something worth a look.'), label: t('Take a look'), icon: 'alert', health: true }),
@@ -75,7 +79,7 @@ const tipOf = r => r.tip && TIPS[r.tip.k] ? TIPS[r.tip.k](r.tip.v) : null;
 
 function bodyHTML(r) {
   const lines = (r.lines || []).map(lineText).filter(Boolean);
-  const h = healthText(r.health), tip = tipOf(r);
+  const h = healthText(r.health, r.tip), tip = tipOf(r);
   return (lines.length ? `<ul class="ms-list wk-lines">${lines.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`
     : `<p class="ms-p wk-quiet">${esc(t('A quiet week: nothing needed your attention.'))}</p>`)
     + (h ? `<p class="wk-health" data-level="${esc(r.health.level)}">${esc(h)}</p>` : '')
