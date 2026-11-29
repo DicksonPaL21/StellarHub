@@ -1,2 +1,58 @@
-/* StellarHub · Health over time (WP2), 3.0.0 (js/health.js). Tokens only (var(--shade), var(--scrim)...): no colour literals,
-   so it works in light and dark mode. */
+/* StellarHub · Health over time (3.0.0, js/health.js): the chip and the tap on Home's System health card, the history
+   sheet's rows and sparklines (inside the mini sheet, css/minisheet.css), the Health history row in Settings > Data.
+   Tokens only (no colour literals): the same lines read in light and dark mode. */
+
+/* ---------- Home's card: it opens the history sheet (the same calm hover as the rows: a raised fill, a lighter edge) */
+.healthp[role=button]{cursor:pointer;transition:border-color calc(160ms*var(--f))}
+.healthp[role=button]::after{content:"";position:absolute;inset:0;border-radius:inherit;background:var(--raise);opacity:0;pointer-events:none;transition:opacity calc(160ms*var(--f))}
+.healthp[role=button]:hover{border-color:var(--line2)}
+.healthp[role=button]:hover::after{opacity:1}
+.healthp .h-tl{display:flex;flex-wrap:wrap;align-items:center;gap:3px 8px;min-width:0}
+.healthp .h-tl b{min-width:0}
+/* at most one, only for a real trend; it may wrap onto a second line (24 characters in English) */
+.healthp .h-chip{height:auto;min-height:21px;padding:2px 9px;font-size:var(--fs-cap);line-height:1.3;white-space:normal;max-width:100%}
+.healthp .h-chip[hidden]{display:none}
+/* (the card's own '.hh span' rule would make its text grey) */
+.healthp .hh .h-chip.warn{color:var(--warn)}
+.healthp .hh .h-chip.bad{color:var(--bad)}
+
+/* ---------- the sheet ---------- */
+.hl-seg{display:inline-grid}
+.hl-seg button{height:28px;font-size:var(--fs-cap);padding:0 12px}
+.hl-wait{display:flex;flex-direction:column;gap:var(--sp-sm)}
+.hl-wait .sk{display:block;height:58px;border-radius:var(--r-m)}
+.hl-es{padding:4px 0 0}
+.hl-col{display:flex;justify-content:center;margin-top:-6px}
+.hl-g{display:flex;flex-direction:column;gap:6px}
+.hl-gh{display:flex;align-items:center;gap:7px;font:600 var(--fs-cap)/1.2 var(--text);color:var(--faint);letter-spacing:.01em;margin:2px 0 0 2px}
+.hl-gh svg{width:var(--ic-s);height:var(--ic-s);color:var(--mute)}
+.hl-r{position:relative;padding:10px 12px 11px;border-radius:var(--r-m);background:var(--raise);border:1px solid var(--line)}
+.hl-r.lv-warn{border-color:color-mix(in oklab,var(--warn) 34%,var(--line))}
+.hl-r.lv-bad{border-color:color-mix(in oklab,var(--bad) 40%,var(--line))}
+.hl-top{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(58px,auto);align-items:center;gap:var(--sp-md)}
+.hl-n{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;font-size:var(--fs-sm);color:var(--ink)}
+.hl-v{justify-self:end;font:500 var(--fs-body)/1 var(--text);font-variant-numeric:tabular-nums;color:var(--ink);white-space:nowrap}
+.hl-t{margin-top:6px;font-size:var(--fs-sm);line-height:1.45;color:var(--mute)}
+.hl-note{margin-top:2px;font-size:var(--fs-cap);line-height:1.4;color:var(--faint)}
+.hl-a{display:flex;flex-wrap:wrap;gap:var(--sp-sm);margin-top:9px}
+.hl-notes{font-size:var(--fs-sm)}
+
+/* sparkline: currentColor by level, a faint area under a thin line, a dot on today */
+.hl-sp{display:block;width:120px;height:28px;color:var(--accent2);overflow:visible}
+.lv-warn .hl-sp{color:var(--warn)}
+.lv-bad .hl-sp{color:var(--bad)}
+.hl-sl{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.hl-sa{fill:currentColor;opacity:.1;stroke:none}
+.hl-sd{fill:currentColor;stroke:var(--deep);stroke-width:1.2}
+
+/* a narrow window: the sparkline goes under the name */
+@media (max-width:620px){
+  .hl-top{grid-template-columns:minmax(0,1fr) auto}
+  .hl-sp{grid-column:1 / -1;grid-row:2;width:100%}
+}
+
+/* ---------- Settings > Data: Health history (Clear next to the switch) ---------- */
+.hl-ctl{display:flex;align-items:center;gap:var(--sp-md);flex:none}
+
+html[data-corners=sharp] :is(.hl-r,.hl-wait .sk){border-radius:3px!important}
+html[data-corners=soft] .hl-r{border-radius:18px!important}

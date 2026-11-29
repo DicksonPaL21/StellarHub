@@ -9,6 +9,10 @@ Everything it knows (settings, logs, scan results, benchmark history, scheduled 
 your own settings stay in your user folder, where other accounts on the PC can't read them. Uninstalling asks
 whether to remove all of it too.
 
+Health over time keeps a few numbers a day about this PC's health (disk wear, free space, temperatures, startup
+time, battery capacity, error counts) in `%APPDATA%\StellarHub\health`, for about a year. It is never uploaded or
+exported; *Settings > Data > Health history* turns it off or clears it.
+
 ## When StellarHub goes online
 
 These are all of the connections StellarHub itself makes. None of them sends personal data; like any request on the
