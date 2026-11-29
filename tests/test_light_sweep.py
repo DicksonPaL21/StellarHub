@@ -95,8 +95,13 @@ class LightSweep(unittest.TestCase):
                 pg.evaluate("SH.openComponent('cpu')"); check("component sheet"); pg.keyboard.press("Escape")
                 pg.evaluate("SH.toast('Settings exported.', {action:{label:'Undo', run(){}}})"); check("toast")
                 pg.evaluate("SH.requireAdmin('to install drivers.')"); check("admin prompt"); pg.keyboard.press("Escape")
+                # 3.0.0's own surfaces: the profile pill's popover, the health and weekly sheets, a profile's confirmation
+                for name, js in (("profile popover", "SH.profiles && SH.profiles.open()"), ("health sheet", "SH.health && SH.health.open()"),
+                                 ("weekly sheet", "SH.weekly && SH.weekly.open()"), ("profile sheet", "SH.emit('opensheet', { kind: 'profile:gaming' })")):
+                    pg.evaluate(js); check(name); pg.keyboard.press("Escape"); time.sleep(.4)
+                    pg.evaluate("SH.profiles && SH.profiles.close && SH.profiles.close()")
                 for page in ("tray.html", "widget.html"):
-                    pg.set_viewport_size({"width": 344, "height": 452})
+                    pg.set_viewport_size({"width": 344, "height": 488})   # the tray panel's size (api/tray_panel.py PANEL_H)
                     pg.goto(f"http://127.0.0.1:{port}/{page}?mode=light"); time.sleep(3)
                     check(page)
                 ctx.close()

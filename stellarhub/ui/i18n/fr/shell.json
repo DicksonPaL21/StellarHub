@@ -464,5 +464,6 @@
   "Once a week, a short summary: what was cleaned, updated and fixed, how your PC’s health is trending, and one useful tip. You can turn it off in Settings > General.": "Une fois par semaine, un court résumé : ce qui a été nettoyé, mis à jour et réparé, l’évolution de l’état de votre PC et un conseil utile. Vous pouvez le désactiver dans Paramètres > Général.",
   "Calmer and lighter": "Plus calme et plus léger",
   "StellarHub pauses its own background work while you play, and the new features add nothing that runs in the background. Plus many fixes.": "StellarHub met en pause son propre travail en arrière-plan pendant que vous jouez, et les nouveautés n’ajoutent rien qui tourne en arrière-plan. Et de nombreuses corrections.",
-  "See the full release notes": "Voir les notes de version complètes"
+  "See the full release notes": "Voir les notes de version complètes",
+  "shell|View": "Voir"
 }

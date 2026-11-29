@@ -840,7 +840,7 @@ function actTell(a, ok, r, error, go) {
   if (pageHidden()) { call('notify_activity', text, a.mod, go.tab || ''); return; }
   /* exactly one sound for the moment: the job's own scan_complete, if it just played, else this toast's */
   const quiet = performance.now() - sound.last < 700;
-  SH.toast(text, { kind: ok ? (r.kind || 'success') : 'error', silent: quiet, ms: 9000, group: 'act:' + a.mod, action: { label: t('View'), run: () => actOpen(a.mod, go) } });
+  SH.toast(text, { kind: ok ? (r.kind || 'success') : 'error', silent: quiet, ms: 9000, group: 'act:' + a.mod, action: { label: SH.tc('shell', 'View'), run: () => actOpen(a.mod, go) } });
 }
 /* StellarHub's taskbar button follows every shown activity at once: indeterminate while any of them cannot be
    measured, red for a moment when one fails, nothing when all are done. Sent only when it changes. */
