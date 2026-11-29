@@ -43,6 +43,13 @@ def parse(lit):
     return [float(x) for x in p[:3]]
 
 
+def _rel(path):
+    # relpath raises across drives (CI checks out on D:, its temp folder is on C:): fall back to the full path
+    try:
+        return os.path.relpath(path, CSS)
+    except ValueError:
+        return path
+
 def dark_literals(path):
     with open(path, encoding="utf-8") as fh:
         src = fh.read()
@@ -68,7 +75,7 @@ def dark_literals(path):
                     line = src.count("\n", 0, m.start(2) + body.find(decl)) + 1
                     if any(f == name and k in (sel + decl) for f, k in ALLOW):
                         continue
-                    out.append(f"{os.path.relpath(path, CSS)}:{line} {sel[:50]} {{ {decl.strip()[:90]} }}")
+                    out.append(f"{_rel(path)}:{line} {sel[:50]} {{ {decl.strip()[:90]} }}")
     return out
 
 
