@@ -409,3 +409,28 @@ come with it. Building blocks: `.ms-p`, `.ms-list`, `.ms-row`.
   (start), `health.headline(days)`.
 - Marked places in shared files, one per package: comments `WP1: …` (core.js, shell.js, base.css), `/* weekly x (WP4) */`
   (core.js `logActivity`), `WP2`/`WP4` (shell.js, at the rows hooks).
+
+**Profiles** (`engine/profiles.py`, `js/profiles.js`):
+- The engine is the truth: the active profile is `<data>/profiles/active.json` (written before anything changes), never a
+  setting. Restore puts back each value only if it still is what the profile set (a change the user made meanwhile
+  wins); a crash or a quit while active is undone at the next start, and a `RunOnce --restore-profile` brings Windows
+  notifications back even if StellarHub never opens again. Gaming → Quiet always goes through Normal.
+- Switching: `SH.profiles.choose(name)` (the popover, the palette) runs the job `profiles.apply(name, ask)`. With `ask`
+  (the top bar, the tray panel, the tray menu through `profiles.request`), when running apps would close nothing changes
+  yet: the engine shows the window and sends `SH.emit('opensheet', { kind: 'profile:gaming' | 'profile:quiet' })`, and
+  the page lists the apps in a mini sheet (`pf-ask`) before anything is closed. The result toast is silent (the control
+  already spoke: `toggle_on` into Gaming or Quiet, `toggle_off` back to Normal), with Undo after turning one on; a partial result is
+  `kind: 'warning'`.
+- Calm StellarHub (`profiles.calm()`, `SH.state.fxPaused`): `SH.effInt()` is `'min'`, the loading sonar is silent,
+  Scheduled Tasks defer their runs and hold non-error notifications, the quiet download of a new version waits (and
+  starts a minute after), Health over time's daily snapshot and the weekly report wait. New background work checks
+  `profiles.calm()` (engine) or `SH.state.fxPaused` (page) the same way. Quiet's Lighter effects: `SH.state.profileLite`.
+- Never closable, whatever the settings file says (the engine checks it, the page is never trusted): Windows' own
+  processes, security software, audio, peripheral and handheld control software, StellarHub, and whatever is in full
+  screen in the foreground. A window that stays up after `WM_CLOSE` is left alone ("may have unsaved work").
+- An isolated test copy (`STELLARHUB_ISOLATED=1`) only pretends (`state().simulated`): it never touches the power mode,
+  Game Mode, notifications or any app.
+- Places: the pill `#pfPill` (`.pf-pill`, before `#modePill`), the popover `.pf-pop` (`role=menu`, rows `.pf-opt`
+  `menuitemradio`; in the controller's and the sounds' dialog lists), `SH.settingsSections.profiles`, two items in the
+  tray menu and one row in the tray panel. In every language the pill's name stays short (Russian: Обычный, Игровой,
+  Тихий).

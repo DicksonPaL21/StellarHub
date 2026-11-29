@@ -21,6 +21,25 @@ colors:
   raise3: "rgba(158,190,240,.13)"
   line: "rgba(170,200,245,.105)"
   line2: "rgba(170,200,245,.2)"
+  # light mode (3.0.0, html[data-mode=light], Deep space; Dusk and Eclipse retune the ground and text tiers in base.css)
+  light-void: "#F3F6FB"
+  light-deep: "#FFFFFF"
+  light-ink: "#0E1626"
+  light-mute: "#475570"
+  light-faint: "#5D6A84"
+  light-accent: "#BE3F2F"
+  light-accent2: "#0E71A7"
+  light-on-accent: "#FFFFFF"
+  light-ok: "#18794E"
+  light-warn: "#8F5C00"
+  light-bad: "#BE2D3A"
+  light-shade: "rgba(20,32,64,.30)"
+  light-scrim: "rgba(24,34,56,.42)"
+  light-raise: "rgba(30,55,100,.045)"
+  light-raise2: "rgba(30,55,100,.08)"
+  light-raise3: "rgba(30,55,100,.12)"
+  light-line: "rgba(25,45,85,.12)"
+  light-line2: "rgba(25,45,85,.22)"
 typography:
   mono:
     fontFamily: "Cascadia Mono, Consolas, monospace"
@@ -134,6 +153,13 @@ Source of truth: `stellarhub/ui/css/base.css` (`:root` tokens) and `docs/UI_CONT
   data, focus and information. Derived: `--acc-soft`, `--acc-line`, `--ice-soft`, `--ice-line`. Users can swap the
   pair; never hard-code the hex in a component.
 - States: `--ok`, `--warn`, `--bad`, only where they carry meaning.
+- Light mode (3.0.0, Settings > Appearance > Mode: Match Windows, Light, Dark): the same tokens with daylight values
+  (`html[data-mode=light]`, one block per theme in `base.css`; Deep space balanced, Dusk softer, Eclipse the most
+  contrast), all at WCAG AA (`tests/test_contrast_tokens.py`). The accents are toned deeper by `SH.tone` (coral
+  `#FF7A66` → about `#BE3F2F`, ice `#9ED6FF` → about `#0E71A7`) so text and lines read on white, with white
+  `--on-accent`; `--brand`/`--brand2` keep the raw pair for the logo planet, the 3D lights and the sky only. Shadows
+  and dims are navy and soft, through `--shade` and `--scrim` (never `rgba(0,0,0,…)`). The sky is daylight: no moving
+  stars, a few faint constellations in the gutters, a pale ice glow and a warm peach wash. The start screen stays dark.
 
 ## Typography
 - Unbounded (500) only from 15 px up: the brand, page and section titles, hero numbers. The zero is swapped for a
@@ -191,6 +217,14 @@ for 12-14 px marks inside filled badges). Seven sizes: `--ic-xs` 12, `--ic-s` 14
 - Hover: every clickable element answers calmly (a raised fill, a lighter edge or ink colour, the pointer cursor); the
   primary ones (dock, buttons, tiles, button rows) also tick with `hover`, the rest with the quieter `hover_soft`.
 - Live indicators: steady dots with a ring; only indeterminate progress sweeps loop.
+- Mini sheet (3.0.0, `SH.minisheet`): the one small dialog of the new features, 560 px of `--deep` glass with `--rim`
+  and `--lift-hi`, header icon, title and one sub line, a body that scrolls, a footer of actions. Health over time,
+  the Weekly report, a profile's confirmation and What's new use it.
+- 3.0.0 surfaces, each in a place that already existed: the System health card opens Health over time (sparklines
+  only, at most one chip on the card, for a real trend); the profile button in the top bar (an icon in Normal, a
+  pill with the name, edged like the admin pill, in Gaming or Quiet; a dot in the compact layout) and its popover;
+  Settings > Profiles; the weekly report's toast, sheet and one row in Home > Recently; a Gaming profile row in the
+  tray panel. No new module, dock icon or Home panel.
 
 ## Empty states
 One component, `SH.emptyState({ art, title, text, action, small })`: a small orbit scene in the app's line style (a planet
@@ -204,7 +238,8 @@ button. Never a bare sentence in a blank panel.
 - JS springs (`SH.EASE.spring/soft/snappy`, `SH.Spring`) carry the orbital character on the dock, the camera, the
   3D view and the indicators, damped to about 0.85 so they settle.
 - Durations scale with `--f` (intensity and speed setting); 83-250 ms for controls, <= 500 ms for layers. At
-  intensity `min` nothing loops; hover moves a child, never the hovered box.
+  intensity `min` nothing loops; hover moves a child, never the hovered box. Calm StellarHub (a profile) is `min`
+  too, and the loading sonar is silent while it is on.
 
 ## Do's and Don'ts
 - Do keep stars in the gutters and glass over the content.

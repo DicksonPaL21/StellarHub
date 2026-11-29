@@ -28,6 +28,7 @@ Live hardware stats, drivers, apps, disk space, cleanup and hardware tests, in o
 ## 📑 Contents
 
 - [What it is](#-what-it-is)
+- [What's new in 3.0](#-whats-new-in-30)
 - [Screenshots](#-screenshots)
 - [Modules](#-modules)
 - [Also included](#-also-included)
@@ -51,6 +52,22 @@ peripheral tester.
 Everything works with **real data from your PC**, everything that changes the system is **reversible** whenever
 possible, and the interface is designed to be a pleasure to use: smooth animations, a configurable starfield and
 no cluttered screens.
+
+## 🌗 What's new in 3.0
+
+StellarHub 3.0.0 **"Orion"** adds four things, each inside a place that was already there (no new module, no new
+dock icon):
+
+- **Light mode**: StellarHub follows Windows' light or dark setting by itself, or you pick one in
+  *Settings > Appearance*. Every screen, chart and the 3D view has a calm daylight look.
+- **Health over time**: tap *System health* on Home to see how your disks, free space, temperatures, startup and
+  battery are doing over the weeks, in plain words. It only speaks up when something is really getting worse, and it
+  stays on your PC.
+- **Gaming profile**: one click in the top bar or the tray for best performance, the apps you chose closed,
+  notifications quiet and StellarHub calm; one more click puts everything back exactly as it was. There's a Quiet
+  profile for battery too.
+- **Weekly report**: once a week, a short summary of what was cleaned, updated and fixed, how your PC's health is
+  trending, and one useful tip. You can turn it off in *Settings > General*.
 
 ## 🖼️ Screenshots
 
@@ -162,7 +179,7 @@ under which conditions and what to do.
 - **Command palette** (`Ctrl K`) to jump to any tool or action by typing.
 - **Optional administrator mode**, and a permanent one if you want it (installed for all users, it opens without the
   Windows prompt; a per-user install or the portable version asks Windows each time).
-- **Settings for almost everything**: theme, colors, interface size, density, corners, starfield, animation
+- **Settings for almost everything**: light or dark mode, theme, colors, interface size, density, corners, starfield, animation
   intensity and speed, shortcuts to Windows tools and more.
 - **Quiet interface sounds**: short, soft sounds for clicks, tabs, dialogs, notifications, scans and updates, never
   more than one per action. Volume and four groups (interface, notifications, tasks, system) in *Settings > Sound*.
@@ -437,6 +454,7 @@ designs/                   the early design explorations
 - [x] Long work followed from anywhere: dock rings, Home, taskbar progress and completion notices (2.0.0)
 - [x] Handheld gaming PCs and small screens: compact scrolling layout, full controller navigation, handheld 3D view (2.1.0)
 - [x] 3D views for tablets, all-in-ones and mini PCs (2.1.0)
+- [x] Light mode, Health over time, Gaming and Quiet profiles, Weekly report (3.0.0)
 - [ ] Code-signed releases (SignPath Foundation)
 
 ## 🤝 Contributing
