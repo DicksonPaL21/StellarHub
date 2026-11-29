@@ -706,8 +706,9 @@ function logActivity(text, o = {}) {
   /* t / sub: the text as it was written (kept for old readers); k / sk: English key + vars, translated when shown */
   const e = { t: text, sub: o.sub || '', ic: o.ic || 'check', go: o.go || '', tab: o.tab || '', at: Date.now() };
   const k = src(text), sk = src(o.sub); if (k) e.k = k; if (sk) e.sk = sk;
-  /* weekly x (WP4): o.x, what the line counts for the weekly report ({k:'freed', b} bytes, {k:'upd'|'drv'|'rm'|'fixed', n});
-     old readers ignore it. 60 entries: about a week of a busy PC */
+  /* weekly x (WP4) */
+  /* o.x: what the line counts for the weekly report ({k:'freed', b} bytes, {k:'upd'|'drv'|'rm'|'fixed', n}); old readers
+     ignore it. 60 entries: about a week of a busy PC */
   if (o.x && typeof o.x === 'object') e.x = { ...o.x };
   list.unshift(e);
   state.settings.activity = undefined; setSetting('activity', list);
