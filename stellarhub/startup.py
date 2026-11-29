@@ -461,12 +461,12 @@ def system_theme_changed(api, seen, settle=0.3):
     return told
 
 
-def _autopilot_alive():
-    return any(t.is_alive() and t.name in _AUTOPILOT_THREADS for t in threading.enumerate())
-
-
 SESSION_END_CANCELLED_AFTER = 60  # s: still running this long after Windows said the session ends, it did not
 _AUTOPILOT_THREADS = ("autopilot", "autopilot-worker")
+
+
+def _autopilot_alive():
+    return any(t.is_alive() and t.name in _AUTOPILOT_THREADS for t in threading.enumerate())
 
 
 def session_ending(api, after=SESSION_END_CANCELLED_AFTER):
