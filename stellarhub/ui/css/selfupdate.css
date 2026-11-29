@@ -53,6 +53,8 @@ html[data-int=min] .su-moon{animation:none}
 .su-link.done::after{transform:scaleX(1)}
 .su-bar{margin-top:22px;height:6px;border-radius:var(--r-xs);background:var(--raise2);overflow:hidden;position:relative}
 .su-bar span{position:absolute;inset:0;background:linear-gradient(90deg,var(--accent2),color-mix(in oklab,var(--accent2) 60%,var(--accent)));transform:scaleX(0);transform-origin:left;transition:transform calc(300ms*var(--f)) linear;border-radius:inherit}
+/* light mode: one hue, deep to light (the toned coral and ice would meet in a muddy middle) */
+html[data-mode=light] .su-bar span{background:linear-gradient(90deg,var(--accent2),color-mix(in oklab,var(--accent2) 60%,var(--brand2)))}
 .su-bar.indet span{width:34%;transform:none;animation:suIndet calc(1.3s*var(--f) + .4s) ease-in-out infinite}
 @keyframes suIndet{from{transform:translateX(-100%)}to{transform:translateX(294%)}}
 html[data-int=min] .su-bar.indet span{animation:none;transform:none;width:100%;opacity:.45}

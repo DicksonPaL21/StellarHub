@@ -284,6 +284,8 @@ html[data-int=min] #v-updater .u-qrow.st-inst .u-qbar>span{animation:none}
 #v-updater .u-range{flex:1;max-width:520px;padding-top:6px}
 #v-updater .u-24{position:relative;height:10px;border-radius:var(--r-s);background:var(--raise2);margin-bottom:26px}
 #v-updater .u-band{position:absolute;left:0;top:0;bottom:0;width:100%;transform-origin:0 50%;border-radius:var(--r-s);background:linear-gradient(90deg,var(--accent),color-mix(in oklab,var(--accent) 60%,var(--accent2)))}
+/* light mode: one hue, deep to light (the toned coral and ice would meet in a muddy middle) */
+html[data-mode=light] #v-updater .u-band{background:linear-gradient(90deg,var(--accent),color-mix(in oklab,var(--accent) 60%,var(--brand)))}
 #v-updater .u-24 i{position:absolute;top:16px;transform:translateX(-50%);font-style:normal;font-size:var(--fs-cap);color:var(--faint)}
 #v-updater .u-24 i:first-of-type{transform:none}
 #v-updater .u-24 i:last-of-type{transform:translateX(-100%)}

@@ -43,6 +43,8 @@
 .vit .vv small{color:var(--faint);font-weight:400;margin-left:3px}
 .vit .bar{grid-column:2 / span 2;height:4px}
 .vit .bar>span{transition:none;background:linear-gradient(90deg,color-mix(in oklab,var(--accent) 70%,var(--accent2)),var(--accent))}
+/* light mode: one hue, deep to light (the toned coral and ice would meet in a muddy middle) */
+html[data-mode=light] .vit .bar>span{background:linear-gradient(90deg,color-mix(in oklab,var(--accent) 70%,var(--brand)),var(--accent))}
 .vit.hot .bar>span{background:var(--warn)}
 
 /* center: components */

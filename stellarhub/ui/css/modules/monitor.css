@@ -107,6 +107,9 @@
 #v-monitor .core:not(.e) span{grid-column:1/-1;text-align:center}
 #v-monitor .core.e .th b{background:linear-gradient(0deg,var(--accent),color-mix(in oklab,var(--accent) 50%,var(--accent2)))}
 #v-monitor .core span{font-size:var(--fs-cap);color:var(--faint)}
+/* light mode: one hue, deep to light (the toned coral and ice would meet in a muddy middle) */
+html[data-mode=light] #v-monitor .threads i b,html[data-mode=light] #v-monitor .th b{background:linear-gradient(0deg,var(--accent2),color-mix(in oklab,var(--accent2) 60%,var(--brand2)))}
+html[data-mode=light] #v-monitor .core.e .th b{background:linear-gradient(0deg,var(--accent),color-mix(in oklab,var(--accent) 60%,var(--brand)))}
 
 /* graphics */
 #v-monitor .gpuhero{display:flex;align-items:center;gap:var(--sp-xl)}

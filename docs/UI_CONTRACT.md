@@ -379,9 +379,15 @@ missing, StellarHub behaves as in 2.x.
   `SH.emit('profile', { active, calm, lite })`; core.js applies it to `SH.state` before any other listener.
 - `SH.emit('weekly', { kind: 'ready', id })`: a new weekly report. `SH.emit('opensheet', { kind })`: the engine opened the
   window from a notification and wants that sheet.
-- Color mode: `SH.resolveMode()`, `SH.applyMode()`, `SH.tone(hex, mode)` live in core.js's marked block (WP1);
-  `html[data-mode]` is set before the first paint by `index.html`'s head script (`index.html?mode=light` previews it).
-  Tokens `--shade`, `--scrim`, `--paper`: use them through `color-mix` instead of `rgba(0,0,0,…)` and dark scrims.
+- Color mode (Light mode): `SH.resolveMode()` (the setting, for Match Windows the engine's `appsLight` from `info()` and
+  `SH.emit('systheme', { light })`, else `prefers-color-scheme`), `SH.applyMode({ quiet, noEngine })` and
+  `SH.tone(hex, mode)` live in core.js's marked block. `html[data-mode]` is set before the first paint by the same head
+  script in `index.html`, `tray.html` and `widget.html` (`?mode=light|dark` forces it: previews, screenshots).
+  `--accent`/`--accent2` are toned deeper in light mode (text and lines read on white, `--on-accent` is white there);
+  `--brand`/`--brand2` keep the raw pair: only for the logo, the 3D lights and the sky. Canvases re-read their colors on
+  `look`. Parts that exist in one mode only: `.lm-only` / `.dm-only`.
+  Tokens `--shade`, `--scrim`, `--paper`: use them through `color-mix` instead of `rgba(0,0,0,…)` and dark scrims
+  (`tests/test_css_literals.py`); `tests/test_contrast_tokens.py` keeps every theme in both modes at AA.
 
 **Mini sheet** (`js/minisheet.js`, `css/minisheet.css`): the one small dialog the features use.
 `SH.minisheet.open({ id, icon, title, sub, head(el), body(el), actions: [{ label, pri, ghost, icon, keep, run(h) }],
