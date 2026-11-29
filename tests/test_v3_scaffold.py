@@ -214,6 +214,15 @@ class Percent(unittest.TestCase):
 class EngineStubs(unittest.TestCase):
     """The frozen contracts: names the UI may call, and safe answers until each package writes the bodies."""
 
+    def setUp(self):
+        # the weekly report keeps its state in a folder of its own here, never the user's (WP4)
+        from stellarhub.engine import weekly
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        p = mock.patch.object(weekly, "_data_dir", return_value=d)
+        p.start()
+        self.addCleanup(p.stop)
+
     def test_exports_and_jobs(self):
         from stellarhub import engine as E
         from stellarhub.engine import health, profiles, weekly
@@ -256,7 +265,8 @@ class EngineStubs(unittest.TestCase):
         with self.assertRaises(ValueError):
             profiles.apply(None, "turbo")
         self.assertIsNone(weekly.latest())
-        self.assertIsNone(weekly.preview())
+        with mock.patch.object(settings, "read", return_value={}):   # an empty week: nothing to say
+            self.assertIsNone(weekly.preview())
         self.assertFalse(weekly.dismiss("2026-W48"))
         with mock.patch.object(settings, "read", return_value={"autopilotNotify": {"weekly": False}}):
             self.assertFalse(weekly.enabled())
