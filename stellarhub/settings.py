@@ -196,7 +196,8 @@ def trusted_autostart(value):
     """The auto-starts the user marked as safe, as saved in the file (which any program of the user's can edit): only
     well-formed entries, at most TRUST_MAX, every text bounded, no duplicates. Each entry names the item (`id`), the
     file it runs (`path`) and that file's SHA-256 or, for a signed file, its Authenticode signer; an entry without
-    them is dropped (it could never match anything)."""
+    them is dropped (it could never match anything). An item that starts a launcher also has `bind` and `via` (see
+    engine/privacy.py, "Mark as safe")."""
     out, seen = [], set()
     if not isinstance(value, list):
         return out
@@ -214,6 +215,13 @@ def trusted_autostart(value):
             e["signer"] = signer
         else:
             continue
+        # what a launcher runs (powershell.exe -File x.ps1): "script" (path and sha256 are the script's) or "inline"
+        # (sha256 is the command's), always with "via", the launchers' fingerprint; anything else is dropped
+        bind, via = x.get("bind"), x.get("via")
+        if bind is not None or via is not None:
+            if bind not in ("script", "inline") or "sha256" not in e or not (isinstance(via, str) and _HEX64.match(via)):
+                continue
+            e["bind"], e["via"] = bind, via
         bad = False
         for k, n in _TRUST_TEXT:
             v = x.get(k, "")
