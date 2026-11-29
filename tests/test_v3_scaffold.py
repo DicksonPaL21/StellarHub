@@ -254,14 +254,17 @@ class EngineStubs(unittest.TestCase):
             self.assertEqual(health.status(), {"enabled": False, "days": 0, "bytes": 0})
         self.assertIsNone(health.feed({"cpu": 12}))
         self.assertIsNone(health.tick())
-        self.assertEqual(profiles.active(), "normal")
-        self.assertFalse(profiles.calm())
-        self.assertEqual(profiles.state()["active"], "normal")
-        self.assertEqual(profiles.candidates(), [])
-        self.assertEqual(profiles.restore(), {"ok": True, "active": "normal", "steps": []})
-        self.assertEqual(profiles.restore(), profiles.restore())     # again and again: nothing to put back
-        self.assertIsNone(profiles.restore_left_over())
-        self.assertEqual(profiles.apply(None, "gaming")["active"], "normal")   # nothing changes before WP3
+        # Profiles with nothing on (an empty data folder; tests/test_profiles.py covers applying them, all mocked)
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        with mock.patch.object(profiles, "_dir", return_value=d), mock.patch.object(profiles, "_cur", None), \
+                mock.patch.object(profiles, "_settle_stale"), mock.patch.object(profiles, "_source", return_value="ac"):
+            self.assertEqual(profiles.active(), "normal")
+            self.assertFalse(profiles.calm())
+            self.assertEqual(profiles.state()["active"], "normal")
+            self.assertEqual(profiles.restore(), {"ok": True, "active": "normal", "steps": []})
+            self.assertEqual(profiles.restore(), profiles.restore())     # again and again: nothing to put back
+            self.assertIsNone(profiles.restore_left_over())
         with self.assertRaises(ValueError):
             profiles.apply(None, "turbo")
         self.assertIsNone(weekly.latest())
@@ -315,12 +318,12 @@ class EngineStubs(unittest.TestCase):
         w._visible = False
         w.widget_close = mock.Mock()
         w._window = mock.Mock()
-        with mock.patch.object(profiles, "restore", side_effect=lambda: order.append("restore")), \
+        with mock.patch.object(profiles, "restore", side_effect=lambda **k: order.append("restore")), \
                 mock.patch.object(autopilot, "stop", side_effect=lambda: order.append("autopilot")):
             self.assertTrue(w.quit(True))
         self.assertEqual(order[:2], ["restore", "sampler"])
         order.clear()
-        with mock.patch.object(profiles, "restore", side_effect=lambda: order.append("restore")), \
+        with mock.patch.object(profiles, "restore", side_effect=lambda **k: order.append("restore")), \
                 mock.patch.object(autopilot, "stop", side_effect=lambda: order.append("autopilot")):
             startup.session_ending(W(), after=60).cancel()
         self.assertEqual(order, ["restore", "autopilot"])

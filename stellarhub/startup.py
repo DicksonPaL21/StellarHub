@@ -48,6 +48,10 @@ def run_command(argv):
         from .engine import selfupdate
         on = argv[argv.index("--update-task") + 1:][:1] == ["on"]
         selfupdate.ensure_task() if on else selfupdate.delete_task()
+    elif "--restore-profile" in argv:  # RunOnce at sign-in: a profile left on puts Windows back, no window (3.0.0)
+        log_to_file()
+        from .engine import profiles
+        profiles.restore_left_over(headless=True)
     else:
         return False
     return True
@@ -475,7 +479,7 @@ def session_ending(api, after=SESSION_END_CANCELLED_AFTER):
     api._quitting = True
     try:  # a profile that is on puts everything back before Windows ends the session (3.0.0)
         from .engine import profiles
-        profiles.restore()
+        profiles.restore(reopen=False)   # (the apps it closed are not opened again while Windows signs out)
     except Exception as e:
         print("[session] profile:", e)
     gen = api._session_end_gen = getattr(api, "_session_end_gen", 0) + 1
