@@ -36,6 +36,7 @@ class Api(SettingsApi, MainWindowApi, WidgetApi, TrayPanelApi, EngineApi):
         self._lock = threading.Lock()
         self._senders = {}          # window -> Sender
         self._widget_pos_timer = None
+        self._light = False         # light mode (3.0.0): what the interface resolved last (set_color_mode)
 
     def _attach(self, window):
         self._window = window
@@ -45,8 +46,9 @@ class Api(SettingsApi, MainWindowApi, WidgetApi, TrayPanelApi, EngineApi):
         # adminTask: "Always open as administrator" opens without the Windows prompt (an all-users install's task);
         # False: Windows asks at each start (per-user, portable or source copies: elevation.uses_admin_task)
         from .. import elevation
+        # appsLight: Windows' apps theme for Match Windows (light mode, 3.0.0); None when it can't be read
         return {"version": VERSION, "codename": CODENAME, "admin": config.is_admin(), "portable": config.PORTABLE,
-                "adminTask": elevation.uses_admin_task()}
+                "adminTask": elevation.uses_admin_task(), "appsLight": winmgr.apps_light()}
 
     _reveal_pending = False
 

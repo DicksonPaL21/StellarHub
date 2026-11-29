@@ -28,7 +28,8 @@ class TrayPanelApi:
         import webview
         self._panel = webview.create_window(
             "StellarHub", url=str(Path(config.UI_DIR) / "tray.html"), js_api=self, width=self.PANEL_W, height=self.PANEL_H,
-            frameless=True, easy_drag=False, on_top=True, resizable=False, hidden=True, focus=True, background_color=config.BG)
+            frameless=True, easy_drag=False, on_top=True, resizable=False, hidden=True, focus=True,
+            background_color=config.bg(winmgr.is_light()))
         pw = self._panel
 
         def loaded():

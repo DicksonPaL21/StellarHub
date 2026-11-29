@@ -423,6 +423,47 @@ SESSION_END_CANCELLED_AFTER = 60  # s: still running this long after Windows sai
 _AUTOPILOT_THREADS = ("autopilot", "autopilot-worker")
 
 
+def watch_system_theme(api):
+    """Match Windows (light mode, 3.0.0): when Windows switches between light and dark, every window hears it at once
+    (SH.emit('systheme', {light}); core.js applies it unless the user chose Light or Dark), with the window shown or
+    hidden in the tray, without a reload. The same .NET SystemEvents as SessionEnding above; the event comes for many
+    preferences, so only a real change of the apps theme is told."""
+    from . import winmgr
+    try:
+        import clr  # noqa: F401
+        clr.AddReference("System")
+        from Microsoft.Win32 import SystemEvents, UserPreferenceChangedEventHandler
+        seen = {"light": winmgr.apps_light()}
+
+        def changed(sender, args):  # on SystemEvents' own thread: never wait here
+            threading.Thread(target=system_theme_changed, args=(api, seen), daemon=True, name="systheme").start()
+        SystemEvents.UserPreferenceChanged += UserPreferenceChangedEventHandler(changed)
+        api._theme_handler = changed  # keep a reference so it is not collected
+    except Exception as e:
+        print("theme watch:", e)
+
+
+def system_theme_changed(api, seen, settle=0.3):
+    """Reads Windows' apps theme; a change goes to every window. pywebview's own handler for the same event sets the
+    window's dark-mode attribute from the Windows theme: a moment later the frame is put back to StellarHub's mode (so
+    a Dark chosen in Settings stays dark on a light Windows)."""
+    from . import winmgr
+    light = winmgr.apps_light()
+    if light is None:
+        return False
+    told = light != seen.get("light")
+    if told:
+        seen["light"] = light
+        print(f"[theme] Windows switched to {'light' if light else 'dark'}", flush=True)
+        api._emit_all("systheme", {"light": light})
+    time.sleep(settle)
+    try:
+        api.set_color_mode(winmgr.mode_light())
+    except Exception as e:
+        print("theme:", e)
+    return told
+
+
 def _autopilot_alive():
     return any(t.is_alive() and t.name in _AUTOPILOT_THREADS for t in threading.enumerate())
 

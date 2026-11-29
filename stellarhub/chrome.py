@@ -13,6 +13,7 @@ HT = {"move": 2, "w": 10, "e": 11, "n": 12, "nw": 13, "ne": 14, "s": 15, "sw": 1
 DWMWA_WINDOW_CORNER_PREFERENCE, DWMWA_BORDER_COLOR = 33, 34
 ROUND, NO_ROUND = 2, 1
 BORDER = 0x00382A1E  # #1E2A38 in BGR: a subtle edge around the window
+BORDER_LIGHT = 0x00E8DCD5  # #D5DCE8 in BGR: the same edge in light mode (3.0.0)
 BORDER_NONE = 0xFFFFFFFE
 
 
@@ -31,6 +32,17 @@ class Chrome:
         self.normal = None  # (x, y, w, h) before maximizing
         self.on_state = on_state or (lambda maxed: None)
         self._guard = False
+        self.light = False  # light mode (3.0.0): a light edge; set_light() follows SH.applyMode
+
+    @property
+    def border(self):
+        return BORDER_LIGHT if self.light else BORDER
+
+    def set_light(self, light):
+        """Light or dark edge (Api.set_color_mode). None while maximized: there is no edge then."""
+        self.light = bool(light)
+        if getattr(self, "_done", False) and not self.max:
+            self._ui(lambda: _dwm(self.hwnd, DWMWA_BORDER_COLOR, self.border))
 
     # ---------- utilities ----------
     @property
@@ -57,7 +69,7 @@ class Chrome:
 
         def go():
             _dwm(self.hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ROUND)
-            _dwm(self.hwnd, DWMWA_BORDER_COLOR, BORDER)
+            _dwm(self.hwnd, DWMWA_BORDER_COLOR, self.border)
             from System import EventHandler
             self.form.Resize += EventHandler(self._on_resize)
             if start_max:
@@ -111,7 +123,7 @@ class Chrome:
             self._guard = False
         self.max = False
         _dwm(self.hwnd, DWMWA_WINDOW_CORNER_PREFERENCE, ROUND)
-        _dwm(self.hwnd, DWMWA_BORDER_COLOR, BORDER)
+        _dwm(self.hwnd, DWMWA_BORDER_COLOR, self.border)
         self.on_state(False)
 
     # ---------- actions called by the UI ----------

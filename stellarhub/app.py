@@ -95,10 +95,11 @@ def main():
     _phase("chrome imported")
 
     (win_w, win_h), win_min = winmgr.main_window_sizes()
+    api._light = winmgr._light[0] = winmgr.mode_light()  # light mode (3.0.0): the windows open in it, nothing flashes
     window = webview.create_window(
         title, url=str(Path(config.UI_DIR) / "index.html"), js_api=api,
         width=win_w, height=win_h, min_size=win_min, frameless=True, easy_drag=False, shadow=True,
-        background_color=BG, text_select=False, hidden=launch.hidden,
+        background_color=config.bg(api._light), text_select=False, hidden=launch.hidden,
         x=-32000 if launch.splash else None, y=-32000 if launch.splash else None,
     )
     api._attach(window)
@@ -112,6 +113,7 @@ def main():
         api._js(f"window.SH && SH.emit('win', {{max: {'true' if maxed else 'false'}}})")
 
     api._chrome = Chrome(window, on_state)
+    api._chrome.light = api._light
     # with the start screen up, the window is placed and maximized when it is revealed (Api._reveal)
     window.events.shown += lambda: (None if api._reveal_pending else api._chrome.setup(start_max=True), winmgr.grant_media(window))
     window.events.closing += api._on_closing
@@ -168,6 +170,7 @@ def main():
     # last before the window: it needs .NET (pythonnet), which the prefetch thread is still loading. Here the work above
     # (tray, engine, telemetry, UI cache) overlaps with that load instead of queueing after it (~0.2 s off the start)
     startup.let_windows_shut_down(api)
+    startup.watch_system_theme(api)  # Match Windows (light mode): Windows switching light/dark reaches every window
     startup.set_browser_args()  # sounds may play without a click (the start sound)
     _phase("window created, starting webview")
     webview.start(gui="edgechromium", debug=launch.debug, http_server=True, http_port=startup.ui_port(),

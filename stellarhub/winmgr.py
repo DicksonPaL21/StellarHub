@@ -289,6 +289,67 @@ def on_screen(x, y):
         return True
 
 
+# ---------- light mode (3.0.0) ----------
+PERSONALIZE = r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"
+EDGE_DARK, EDGE_LIGHT = 0x00473A2C, 0x00E8DCD5  # #2C3A47 and #D5DCE8 in BGR: the edge Windows draws around a window
+_light = [False]  # the mode the interface resolved last (Api.set_color_mode): windows created later start in it
+
+
+def apps_light():
+    """Windows' apps theme (Settings > Personalization > Colors > app mode): True light, False dark, None unknown."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, PERSONALIZE) as k:
+            return winreg.QueryValueEx(k, "AppsUseLightTheme")[0] != 0
+    except Exception:
+        return None
+
+
+def mode_light(s=None):
+    """Whether StellarHub is in light mode: the colorMode setting, for Match Windows the apps theme (dark if unknown)."""
+    from . import settings
+    m = settings.color_mode(settings.get() if s is None else s)
+    return m == "light" or (m == "system" and apps_light() is True)
+
+
+def is_light():
+    return _light[0]
+
+
+def apply_color_mode(window, light, edge=True):
+    """A window in light or dark mode: Windows' dark-mode attribute (20, which also styles its frame and menus), the edge
+    Windows draws (34; the main window's own is chrome.py's) and the color behind the page while it paints or resizes."""
+    _light[0] = bool(light)
+    try:
+        form = window.native
+        hwnd = form.Handle.ToInt32()
+    except Exception:
+        return False
+    try:
+        dwm = ctypes.windll.dwmapi
+        dark = ctypes.c_int(0 if light else 1)
+        dwm.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(dark), 4)
+        if edge:
+            border = ctypes.c_int(EDGE_LIGHT if light else EDGE_DARK)
+            dwm.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border), 4)
+    except Exception:
+        pass
+    try:
+        from System import Action
+        from System.Drawing import ColorTranslator
+
+        def paint():
+            c = ColorTranslator.FromHtml(config.bg(light))
+            form.BackColor = c
+            wv = getattr(form, "webview", None)
+            if wv is not None:
+                wv.DefaultBackgroundColor = c
+        form.BeginInvoke(Action(paint))
+    except Exception:
+        pass
+    return True
+
+
 def round_corners(window):
     """Windows 11 rounded corners for frameless windows, with a subtle edge drawn by Windows
     (the widget UI draws no border of its own, so there is no double frame at the corners)."""
@@ -297,8 +358,10 @@ def round_corners(window):
         dwm = ctypes.windll.dwmapi
         pref = ctypes.c_int(2)  # DWMWCP_ROUND
         dwm.DwmSetWindowAttribute(hwnd, 33, ctypes.byref(pref), 4)
-        border = ctypes.c_int(0x00473A2C)  # #2C3A47 in BGR
+        border = ctypes.c_int(EDGE_LIGHT if _light[0] else EDGE_DARK)
         dwm.DwmSetWindowAttribute(hwnd, 34, ctypes.byref(border), 4)
+        dark = ctypes.c_int(0 if _light[0] else 1)
+        dwm.DwmSetWindowAttribute(hwnd, 20, ctypes.byref(dark), 4)
     except Exception:
         pass
 

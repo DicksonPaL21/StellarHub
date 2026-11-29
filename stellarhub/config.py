@@ -11,6 +11,7 @@ from . import paths
 
 APP_ID = "StellarHub.App"
 BG = "#060A14"
+BG_LIGHT = "#F3F6FB"  # light mode's --void (3.0.0)
 FROZEN = bool(getattr(sys, "frozen", False))  # running as the installed StellarHub.exe
 PORTABLE = paths.PORTABLE                     # the portable version keeps everything in a Data folder next to the program
 # STELLARHUB_ISOLATED=1: a test copy that runs next to the user's (own lock, ports and browser profile)
@@ -28,6 +29,11 @@ SETTINGS = str(Path(DATA_DIR) / "settings.json")
 WEB_DIR = str(Path(paths.local_dir()) / "webview")
 if ISOLATED:
     WEB_DIR = str(Path(tempfile.gettempdir()) / f"stellarhub_isolated_{os.getpid()}")
+
+
+def bg(light=False):
+    """The color a window shows before its page paints (and while it resizes): the mode's --void."""
+    return BG_LIGHT if light else BG
 
 
 def is_admin():
