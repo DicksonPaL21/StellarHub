@@ -207,7 +207,7 @@ document.addEventListener('pointerover', e => {
    its middle hides it). It starts once one has been there for 400 ms (a quick load stays silent), goes on while
    indicators come and go without a gap (a re-render, the radar giving way to the list's skeletons), and fades when
    none is left: the work ended or failed, the user went to another module or tab, scrolled it away, covered it, or
-   the window was hidden. Not on the start screen (it covers everything). One loop however many indicators. Left out on
+   the window was hidden. Not on the start screen (it covers everything), nor while a profile keeps StellarHub calm. One loop however many indicators. Left out on
    purpose: spinners inside buttons and the progress bars of installs, cleanups, backups and tests (they have their
    own progress and sounds), the benchmark (it measures the PC) and the small skeletons of a single value. */
 const LOADING = [
@@ -227,7 +227,7 @@ function loading() {
 }
 let loadSince = 0;
 function loadCheck() {
-  const st = state.settings, can = SH.booted && st.sounds !== false && st.soundTasks !== false && +st.soundVolume > 0 && !document.hidden;
+  const st = state.settings, can = SH.booted && st.sounds !== false && st.soundTasks !== false && +st.soundVolume > 0 && !document.hidden && !state.fxPaused;
   const now = performance.now(), on = can && loading();
   if (!on) { if (loadSince || sound.looping) sound.loop(false); loadSince = 0; }  /* gone: fade, and the next one may start it */
   else if (!loadSince) { loadSince = now; sound.preload(['loading']); }

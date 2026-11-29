@@ -607,6 +607,10 @@ class Snapshot(Base):
         health._min = None
         with mock.patch.object(health, "_gaming", return_value=True):
             self.assertFalse(health._snap_due(self.now + 301))  # in the Gaming profile
+        from stellarhub.engine import profiles
+        for name, calm, waits in (("gaming", False, True), ("quiet", True, True), ("quiet", False, False), ("normal", False, False)):
+            with mock.patch.object(profiles, "active", return_value=name), mock.patch.object(profiles, "calm", return_value=calm):
+                self.assertEqual(health._snap_due(self.now + 301), not waits, (name, calm))
         x = {"dsk": disk(10), "vol": {"C:": [500.0, 200.0]}, "err": {"span": 24, "sys": 1}, "_boot": 777,
              "boot": [{"at": 777, "s": 20.5, "src": "explorer"}]}
         health.take_snapshot(self.now + 301, x)

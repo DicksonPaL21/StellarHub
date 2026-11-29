@@ -820,6 +820,12 @@ class Wiring(unittest.TestCase):
           SH.state.view = 'drivers'; LOADERS = [loader()]; await tick(900); r.nextScan = SH.sound.looping;
           LOADERS = []; await tick(300);
           SH.state.settings.soundTasks = false; LOADERS = [loader()]; await tick(900); r.tasksOff = SH.sound.looping;
+          SH.state.settings.soundTasks = true; LOADERS = []; await tick(300);
+          /* a profile with Calm StellarHub: the sonar stops and does not start again until it ends */
+          LOADERS = [loader()]; await tick(900); r.calmBefore = SH.sound.looping;
+          SH.emit('profile', { active: 'gaming', calm: true }); await tick(30); r.calmStops = SH.sound.looping;
+          await tick(900); r.calmStays = SH.sound.looping;
+          SH.emit('profile', { active: 'normal' }); await tick(900); r.calmEnds = SH.sound.looping;
           out(r);
         """)
         self.assertEqual(out["early"], 0)                    # not before 400 ms
@@ -846,6 +852,7 @@ class Wiring(unittest.TestCase):
         self.assertFalse(out["bEnd"])
         self.assertTrue(out["nextScan"])
         self.assertFalse(out["tasksOff"])
+        self.assertEqual([out["calmBefore"], out["calmStops"], out["calmStays"], out["calmEnds"]], [True, False, False, True])
 
     def test_a_switch_says_on_or_off_even_when_its_handler_shows_a_toast(self):
         """Scheduled Tasks' routine switch shows "turned on/off" toasts: the plain toast's sound used to come first and

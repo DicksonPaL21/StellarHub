@@ -1160,7 +1160,7 @@ function loopDuck() {
 function sndLoop(on) {
   if (!on) { loopStop(); return false; }
   const st = state.settings;
-  if (st.sounds === false || st.soundTasks === false || !(+st.soundVolume > 0) || pageHidden()) { loopStop(); return false; }
+  if (st.sounds === false || st.soundTasks === false || !(+st.soundVolume > 0) || pageHidden() || state.fxPaused) { loopStop(); return false; }
   snd.loopAsk = performance.now();
   if (loopOn()) return true;
   const ctx = sndCtx(); if (!ctx) return false;
@@ -1171,6 +1171,7 @@ function sndLoop(on) {
 }
 /* hidden (the tray, minimized), or its group turned off: it stops at once */
 on('window', d => { if (!(d && d.shown)) loopStop(); });
+on('profile', () => { if (state.fxPaused) loopStop(); });   /* Calm StellarHub (a profile): nothing loops, the sonar either */
 document.addEventListener('visibilitychange', () => { if (document.hidden) loopStop(); });
 on('setting', ({ key, val }) => { if ((key === 'sounds' || key === 'soundTasks') && val === false) loopStop(); if (key === 'soundVolume' && !(+val > 0)) loopStop(); });
 /* count_tick for a counter that changed on screen (the gap is checked first: the on-screen test is the costly part) */

@@ -454,9 +454,10 @@ def _cpu_now():
 
 
 def _gaming():
+    """The daily snapshot waits in the Gaming profile, and in any profile with Calm StellarHub on."""
     try:
         from . import profiles
-        return profiles.active() == "gaming"
+        return profiles.active() == "gaming" or bool(profiles.calm())
     except Exception:
         return False
 

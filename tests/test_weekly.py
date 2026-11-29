@@ -229,6 +229,15 @@ class Due(Base):
             self.assertIsNotNone(self.tick(SUNDAY))                  # gaming without Calm: it may speak
         self.assertEqual(len(self.state()["reports"]), 1)
 
+    def test_any_profile_with_calm_on_waits(self):
+        """Calm StellarHub is a switch of both profiles: Quiet with it on waits as Gaming does."""
+        self.started(MONTH_AGO)
+        from stellarhub.engine import profiles
+        with mock.patch.object(profiles, "active", return_value="quiet"), mock.patch.object(profiles, "calm", return_value=True):
+            self.assertIsNone(self.tick(SUNDAY))
+        with mock.patch.object(profiles, "active", return_value="quiet"), mock.patch.object(profiles, "calm", return_value=False):
+            self.assertIsNotNone(self.tick(SUNDAY))
+
     def test_quiet_hours_are_read_from_scheduled_tasks_settings(self):
         self.started(MONTH_AGO)
         self.s["autopilotNotify"] = {"quiet": True, "qFrom": "18:00", "qTo": "23:59"}
@@ -629,10 +638,24 @@ class Interface(unittest.TestCase):
         self.assertFalse(out["a"]["open"])
         self.assertTrue(out["a"]["claim"])                     # the view makes the sound
         self.assertEqual(out["b"], [["settings", {"section": "backups"}]])
-        self.assertEqual((out["s"]["health"], out["s"]["level"]), ("Health: one thing to look at. C: is filling up.", "warn"))
+        # the tip carries the alert's own words: the health line keeps to its first sentence (not said twice)
+        self.assertEqual((out["s"]["health"], out["s"]["level"]), ("Health: one thing to look at.", "warn"))
         self.assertEqual(out["s"]["tip"], "At this pace, C: fills up in about 12 days.")
         self.assertIn("health", out["heard"])                  # asks Health over time for its sheet
         self.assertEqual(out["c"], [["monitor", {"tab": "health"}]])   # nobody answered: Live Monitor's health
+
+    def test_the_health_line_is_health_headlines_whole_line(self):
+        """health.headline(7) gives the whole line in .text; a steady week is re-said in the language of the moment."""
+        out = run_node(r"""
+          latest = { ...REPORT, health: { level: 'warn', text: 'Health: one thing to look at. C: is filling up.' }, tip: { k: 'junk', v: 2.6 } };
+          SH.emit('opensheet', { kind: 'weekly' }); await tick(5); const a = sheet().health;
+          SH.minisheet.close(); await tick(5);
+          latest = { ...REPORT, id: '2026-W50', health: { level: 'ok', text: 'Salud: estable.' } };
+          SH.emit('opensheet', { kind: 'weekly' }); await tick(5);
+          out({ a, b: sheet().health });
+        """)
+        self.assertEqual(out["a"], "Health: one thing to look at. C: is filling up.")
+        self.assertEqual(out["b"], "Health: steady.")
 
     def test_a_quiet_week_and_the_settings_row(self):
         out = run_node(r"""

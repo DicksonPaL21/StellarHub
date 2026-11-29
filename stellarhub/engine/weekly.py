@@ -130,8 +130,8 @@ def slot(now, day=6, tz=None):
 
 
 def _calm_moment(s):
-    """The user is at the PC and free: input in the last 10 minutes, no quiet hours, nothing in full screen, not gaming
-    with Calm StellarHub."""
+    """The user is at the PC and free: input in the last 10 minutes, no quiet hours, nothing in full screen, no profile
+    with Calm StellarHub on."""
     from . import autopilot
     try:
         if autopilot.idle_seconds() >= ACTIVE_S:
@@ -145,7 +145,7 @@ def _calm_moment(s):
         return False
     try:
         from . import profiles
-        if profiles.active() == "gaming" and profiles.calm():
+        if profiles.calm():        # a profile with Calm StellarHub on (Gaming by default; Quiet if the user chose it)
             return False
     except Exception:  # noqa: BLE001  Profiles missing or broken: no profile
         pass
