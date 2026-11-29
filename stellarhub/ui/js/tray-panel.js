@@ -123,6 +123,7 @@ addEventListener('keydown', e => { if (e.key === 'Escape') SH.call('panel_hide')
 function applyLook() {
   const st = state.settings, root = document.documentElement;
   if (st.theme) root.dataset.theme = st.theme;
+  SH.applyMode({ noEngine: true });  /* light or dark and the toned accents, as in the main window (core.js) */
   if (st.intensity) root.style.setProperty('--f', SH.FACT[st.intensity] / (st.animSpeed || 1));
 }
 SH.lookChanged = async () => { await SH.loadSettings(); applyLook(); };
@@ -134,4 +135,3 @@ SH.lookChanged = async () => { await SH.loadSettings(); applyLook(); };
   const st = state.settings; if (st.sounds !== false && +st.soundVolume > 0) SH.sound.preload(['hover', 'hover_soft', 'click']);
 })();
 })();
-  SH.applyMode({ noEngine: true });  /* light or dark and the toned accents, as in the main window (core.js) */
