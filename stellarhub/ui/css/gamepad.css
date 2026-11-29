@@ -16,7 +16,7 @@ html.pad-mode #padRing.on.has:not(.gone){opacity:1}
 html.pad-mode #padRing.on.has .pr-fr b{animation-play-state:running}
 #padRing .pr-in::after{content:"";position:absolute;inset:-5px;border-radius:calc(var(--rr) + 5px);
   background:color-mix(in oklab,var(--accent2) 7%,transparent);
-  box-shadow:0 0 0 1px color-mix(in oklab,var(--accent2) 45%,transparent),0 0 0 3px color-mix(in oklab,var(--void) 70%,transparent),0 12px 28px -12px rgba(0,0,0,.8)}
+  box-shadow:0 0 0 1px color-mix(in oklab,var(--accent2) 45%,transparent),0 0 0 3px color-mix(in oklab,var(--void) 70%,transparent),0 12px 28px -12px color-mix(in srgb,var(--shade) 80%,transparent)}
 #padRing i{position:absolute;inset:-5px;border-radius:calc(var(--rr) + 5px);border:2px solid var(--accent);opacity:0}
 @keyframes padSpin{from{transform:translate(-50%,-50%) rotate(0)}to{transform:translate(-50%,-50%) rotate(360deg)}}
 html[data-int=min] #padRing .pr-fr b{animation:none}
@@ -32,7 +32,7 @@ html.pad-hints{--dockspace:138px}
 #padHints{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);z-index:120;display:none;align-items:center;gap:16px;
   max-width:calc(100vw - 32px);padding:4px 18px;border-radius:var(--r-pill);pointer-events:none;white-space:nowrap;
   background:color-mix(in oklab,var(--deep) 86%,transparent);border:1px solid var(--line2);backdrop-filter:blur(12px);
-  box-shadow:0 14px 40px -16px rgba(0,0,0,.7)}
+  box-shadow:0 14px 40px -16px color-mix(in srgb,var(--shade) 70%,transparent)}
 html.pad-mode #padHints.on{display:flex}
 #padHints .ph{display:flex;align-items:center;gap:5px;font-size:var(--fs-sm);color:var(--mute)}
 #padHints .ph b{font-weight:500}
@@ -56,5 +56,5 @@ html.pad-mode #padPanel.on{opacity:1}
 /* the name of an icon-only target (its tooltip), under the ring */
 #padTip{position:fixed;left:0;top:0;z-index:301;pointer-events:none;opacity:0;padding:5px 10px;border-radius:var(--r-s);white-space:nowrap;
   font-size:var(--fs-sm);color:var(--ink);background:color-mix(in oklab,var(--deep) 94%,transparent);border:1px solid var(--line2);
-  box-shadow:0 10px 24px -12px rgba(0,0,0,.8);transition:opacity calc(140ms*var(--f))}
+  box-shadow:0 10px 24px -12px color-mix(in srgb,var(--shade) 80%,transparent);transition:opacity calc(140ms*var(--f))}
 html.pad-mode #padTip.on:not(.gone){opacity:1}

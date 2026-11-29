@@ -528,7 +528,7 @@ tickers.add(dt => {
   const c = $('#mcWave', mic.el); const w = c.clientWidth, h = c.clientHeight; const d = Math.min(2, devicePixelRatio || 1); if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
   const x = c.getContext('2d'); x.setTransform(d, 0, 0, d, 0, 0); x.clearRect(0, 0, w, h);
   const col = getComputedStyle(SH.ROOT).getPropertyValue('--accent2').trim() || '#9ED6FF';
-  x.strokeStyle = 'rgba(170,200,245,.12)'; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
+  x.strokeStyle = SH.ROOT.dataset.mode === 'light' ? getComputedStyle(SH.ROOT).getPropertyValue('--line').trim() : 'rgba(170,200,245,.12)'; x.beginPath(); x.moveTo(0, h / 2); x.lineTo(w, h / 2); x.stroke();
   x.strokeStyle = col; x.lineWidth = 2; x.beginPath(); const step = mic.buf.length / w;
   for (let i = 0; i < w; i++) { const v = mic.buf[Math.floor(i * step)] || 0; const y = h / 2 - v * h * .45 * 2.2; i ? x.lineTo(i, y) : x.moveTo(i, y); } x.stroke();
 });

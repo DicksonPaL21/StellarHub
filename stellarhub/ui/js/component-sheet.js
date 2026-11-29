@@ -126,7 +126,7 @@ function drawChart(t) {
   const data = T.hist[k.key].slice(-86); const mx = typeof k.max === 'function' ? k.max() : k.max; const max = mx || Math.max(1, ...data) * 1.15;
   const frac = state.settings.intensity === 'min' ? 0 : Math.min(1, (t - lastTick) / ((+state.settings.teleRate || 1000))); const step = r.width / (data.length - 3);
   const col = getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim() || '#9ED6FF';
-  ctx.strokeStyle = 'rgba(170,200,245,.07)'; for (let i = 1; i < 4; i++) { const y = Math.round(r.height * i / 4) + .5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(r.width, y); ctx.stroke(); }
+  ctx.strokeStyle = document.documentElement.dataset.mode === 'light' ? getComputedStyle(document.documentElement).getPropertyValue('--line').trim() : 'rgba(170,200,245,.07)'; for (let i = 1; i < 4; i++) { const y = Math.round(r.height * i / 4) + .5; ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(r.width, y); ctx.stroke(); }
   ctx.beginPath(); data.forEach((val, i) => { const px = (i - 1 - frac) * step, py = r.height - 3 - Math.min(1, val / max) * (r.height - 10); i ? ctx.lineTo(px, py) : ctx.moveTo(px, py); });
   ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.lineJoin = 'round'; ctx.stroke();
   ctx.lineTo(r.width + step, r.height); ctx.lineTo(-step, r.height); ctx.closePath();

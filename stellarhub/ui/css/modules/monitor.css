@@ -128,7 +128,7 @@
 #v-monitor .stick i{flex:1;height:14px;border-radius:var(--r-xs);background:color-mix(in oklab,var(--ink) 18%,var(--deep))}
 #v-monitor .stick.empty{background:none;border:1.5px dashed var(--line2)}
 #v-monitor .stick.empty::after{display:none}
-#v-monitor .slot.on .stick{border-color:color-mix(in oklab,var(--accent2) 60%,transparent);box-shadow:0 8px 16px -10px rgba(0,0,0,.8)}
+#v-monitor .slot.on .stick{border-color:color-mix(in oklab,var(--accent2) 60%,transparent);box-shadow:0 8px 16px -10px color-mix(in srgb,var(--shade) 80%,transparent)}
 html[data-int=min] #v-monitor .slot.on .stick{animation:none}
 
 /* disks */
@@ -214,8 +214,8 @@ html[data-int=min] #v-monitor .batt .bolt{animation:none}
 /* confirmation dialog */
 #v-monitor .mdlg{position:absolute;inset:0;z-index:50;visibility:hidden;display:grid;place-items:center}
 #v-monitor .mdlg.on{visibility:visible}
-#v-monitor .mdlg .scrim{position:absolute;inset:0;background:rgba(3,5,11,.55)}
-#v-monitor .mdlg .box{position:relative;width:min(400px,90%);padding:22px;border-radius:var(--r-l);background:var(--deep);border:1px solid var(--line2);box-shadow:0 40px 100px -30px rgba(0,0,0,.9)}
+#v-monitor .mdlg .scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--scrim) 55%,transparent)}
+#v-monitor .mdlg .box{position:relative;width:min(400px,90%);padding:22px;border-radius:var(--r-l);background:var(--deep);border:1px solid var(--line2);box-shadow:0 40px 100px -30px color-mix(in srgb,var(--shade) 90%,transparent)}
 #v-monitor .mdlg .bi{width:40px;height:40px;border-radius:var(--r-m);display:grid;place-items:center;color:var(--bad);background:color-mix(in oklab,var(--bad) 14%,transparent);margin-bottom:14px}
 #v-monitor .mdlg h3{font:500 var(--fs-h3) var(--display);letter-spacing:-.015em;margin-bottom:8px}
 #v-monitor .mdlg p{color:var(--mute);font-size:var(--fs-body);margin-bottom:18px}

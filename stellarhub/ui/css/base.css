@@ -16,6 +16,8 @@
   /* shadow colour, the dim behind dialogs, white paper (3.0.0): use them through color-mix, e.g.
      color-mix(in srgb,var(--shade) 70%,transparent) instead of rgba(0,0,0,.7), so light mode can soften them */
   --shade:#000; --scrim:#03050B; --paper:#FFFFFF;
+  /* the raw accents, never toned (SH.applyMode sets them): the logo planet, the 3D lights, the sky */
+  --brand:#FF7A66; --brand2:#9ED6FF;
   --f:1;
   --display:'UnbZero','Unbounded','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif; --text:'Onest','Microsoft YaHei UI','Microsoft YaHei',system-ui,sans-serif;
   --r-l:22px; --r-m:14px; --r-s:9px; --r-xs:5px; --r-pill:999px;
@@ -43,31 +45,48 @@
 :root:lang(ja){--display:'UnbZero','Unbounded','Yu Gothic UI','Meiryo UI',system-ui,sans-serif; --text:'Onest','Yu Gothic UI','Meiryo UI',system-ui,sans-serif}
 html[data-theme=dusk]{
   --void:#111A2F; --deep:#18233D; --raise:rgba(185,208,250,.06); --raise2:rgba(185,208,250,.11); --raise3:rgba(185,208,250,.16);
-  --line:rgba(190,212,250,.14); --line2:rgba(190,212,250,.26); --ink:#EEF2F9; --mute:#A6B2C8; --faint:#8794AF;
+  --line:rgba(190,212,250,.14); --line2:rgba(190,212,250,.26); --ink:#EEF2F9; --mute:#A6B2C8; --faint:#8A97B2; /* faint 4.6:1 on a raised row (was 4.46) */
 }
 html[data-theme=eclipse]{
   --void:#000000; --deep:#090C12; --raise:rgba(158,190,240,.04); --raise2:rgba(158,190,240,.075); --raise3:rgba(158,190,240,.11);
   --line:rgba(170,200,245,.09); --line2:rgba(170,200,245,.18);
 }
 /* ---------- light mode (WP1) ----------
-   Provisional values (spec 1.4), so every 3.0.0 package can preview light mode from day one with index.html?mode=light.
-   html[data-mode] is set before the first paint by index.html's head script; nothing sets "light" yet without ?mode=,
-   so StellarHub stays dark as in 2.x. WP1 owns this block and refines it. */
+   html[data-mode=light|dark] is set before the first paint by the head script of index.html, tray.html and widget.html
+   (the last mode, else prefers-color-scheme) and then by SH.applyMode() (core.js). The same tokens, a daylight set:
+   Deep space balanced, Dusk softer with less glare, Eclipse the most contrast. Text tiers keep their promises (ink, mute
+   ~7:1, faint >= 4.5:1 on a raise), states >= 4.5:1 on the glass; tests/test_contrast_tokens.py checks all six sets.
+   The accents are toned deeper by SH.tone() (core.js) and white text sits on them; --brand/--brand2 keep the raw pair
+   for the logo planet, the 3D lights and the sky. Shadows and dims are navy, not black, and much softer. */
 html[data-mode=light]{
+  color-scheme:light; --scheme:light;
   --void:#F3F6FB; --deep:#FFFFFF;
   --raise:rgba(30,55,100,.045); --raise2:rgba(30,55,100,.08); --raise3:rgba(30,55,100,.12);
   --line:rgba(25,45,85,.12); --line2:rgba(25,45,85,.22);
   --ink:#0E1626; --mute:#475570; --faint:#5D6A84;
+  --on-accent:#FFFFFF;
   --ok:#18794E; --warn:#8F5C00; --bad:#BE2D3A;
-  --shade:rgba(20,32,64,.30); --scrim:rgba(24,34,56,.55);
+  --shade:rgba(20,32,64,.30); --scrim:rgba(24,34,56,.42);
   --rim:inset 0 1px 0 rgba(255,255,255,.9);
   --lift:0 18px 40px -26px rgba(20,32,64,.28),0 2px 6px -3px rgba(20,32,64,.12);
   --lift-hi:0 36px 80px -34px rgba(20,32,64,.35),0 10px 24px -14px rgba(20,32,64,.18);
-  --sheen:linear-gradient(180deg,color-mix(in oklab,var(--accent2) 4%,transparent),transparent 150px);
+  --sheen:linear-gradient(180deg,color-mix(in oklab,var(--brand2) 7%,transparent),transparent 150px);
 }
-html[data-mode=light][data-theme=dusk]{ --void:#E9EDF4; --deep:#F7F9FC; --ink:#1A2233; --mute:#4A566E; --faint:#5A6680; }
+html[data-mode=light][data-theme=dusk]{ --void:#E9EDF4; --deep:#F7F9FC; --raise:rgba(30,55,100,.05); --raise2:rgba(30,55,100,.085); --raise3:rgba(30,55,100,.125);
+  --ink:#1A2233; --mute:#4A566E; --faint:#56627C;
+  --lift:0 16px 36px -26px rgba(20,32,64,.22),0 2px 6px -3px rgba(20,32,64,.1); }
 html[data-mode=light][data-theme=eclipse]{ --void:#FFFFFF; --deep:#FFFFFF; --line:rgba(10,20,40,.16); --line2:rgba(10,20,40,.28);
   --ink:#05080F; --mute:#3A4660; --faint:#4E5A72; }
+/* the daylight sky (spec 1.7): a pale ice glow top right and a warm peach bottom left, in the raw brand pair */
+html[data-mode=light] .atmo{background:
+    radial-gradient(900px 520px at 6% 112%, color-mix(in oklab,var(--brand) 9%,transparent), transparent 70%),
+    radial-gradient(820px 520px at 96% -12%, color-mix(in oklab,var(--brand2) 16%,transparent), transparent 70%),
+    radial-gradient(1400px 340px at 50% 118%, color-mix(in oklab,var(--brand2) 7%,transparent), transparent 72%)}
+/* parts of a view that only make sense in one mode (Settings > Background, Appearance's hints) */
+html[data-mode=light] .dm-only,html:not([data-mode=light]) .lm-only{display:none!important}
+.set .lbl i.alt{font-style:normal}
+/* switching modes cross-fades the whole window (SH.applyMode, document.startViewTransition) */
+::view-transition-old(root),::view-transition-new(root){animation-duration:calc(250ms*var(--f));animation-timing-function:ease}
 /* ---------- end of light mode (WP1) ---------- */
 html[data-density=compact]{--r-l:18px;--r-m:12px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -148,7 +167,7 @@ body.frameless:not(.win-max) .rz{display:block}
 #gearBtn svg{transition:transform calc(600ms*var(--f)) cubic-bezier(.2,.9,.25,1)}
 #gearBtn:hover svg{transform:rotate(60deg)}
 .note{position:absolute;top:46px;right:44px;width:min(300px,calc(100vw - 40px));padding:15px 15px 13px;border-radius:var(--r-m);background:var(--sheen),var(--deep);border:1px solid var(--line2);
-  box-shadow:var(--rim),0 18px 50px -18px rgba(0,0,0,.7);opacity:0;pointer-events:none;transform-origin:85% 0;z-index:5}
+  box-shadow:var(--rim),0 18px 50px -18px color-mix(in srgb,var(--shade) 70%,transparent);opacity:0;pointer-events:none;transform-origin:85% 0;z-index:5}
 .note.on{pointer-events:auto}
 .note p{color:var(--mute);font-size:12.5px;margin-bottom:12px}
 .note p b{color:var(--ink);font-weight:500}
@@ -178,7 +197,7 @@ body.frameless:not(.win-max) .rz{display:block}
 .seg button.on{color:var(--ink)}
 .seg .ind{position:absolute;top:3px;bottom:3px;left:3px;border-radius:var(--r-s);background:var(--sheen),var(--raise3);border:1px solid var(--line2);box-shadow:var(--rim);will-change:transform}
 .toggle{width:42px;height:24px;flex:none;border-radius:var(--r-pill);background:var(--raise2);border:1px solid var(--line2);position:relative;transition:background-color calc(220ms*var(--f))}
-.toggle i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--mute);box-shadow:0 2px 5px -1px rgba(0,0,0,.5);transition:transform calc(300ms*var(--f)) var(--e-snap),background-color calc(200ms*var(--f)),width calc(160ms*var(--f))}
+.toggle i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:var(--mute);box-shadow:0 2px 5px -1px color-mix(in srgb,var(--shade) 50%,transparent);transition:transform calc(300ms*var(--f)) var(--e-snap),background-color calc(200ms*var(--f)),width calc(160ms*var(--f))}
 .toggle:active i{width:22px}
 /* hover: the switch's edge and thumb light up a little (off), the coral track deepens (on) */
 .toggle{transition:background-color calc(220ms*var(--f)),border-color calc(160ms*var(--f))}
@@ -210,7 +229,7 @@ body.frameless:not(.win-max) .rz{display:block}
 .lang small{font-size:var(--fs-cap);line-height:1.3;color:var(--faint)} /* may wrap: translations run longer */
 .lang>svg{width:var(--ic-m);height:var(--ic-m);color:var(--accent);opacity:0;transform:scale(.5);transition:opacity calc(160ms*var(--f)),transform calc(240ms*var(--f)) var(--e-snap)}
 .lang.on>svg{opacity:1;transform:none}
-.flag{flex:none;width:27px;height:18px;border-radius:var(--r-xs);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 2px 6px rgba(0,0,0,.35);display:grid;place-items:center}
+.flag{flex:none;width:27px;height:18px;border-radius:var(--r-xs);overflow:hidden;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 2px 6px color-mix(in srgb,var(--shade) 35%,transparent);display:grid;place-items:center}
 .flag svg{width:100%;height:100%;display:block}
 .flag.auto{background:var(--raise2);color:var(--accent2)}
 .flag.auto svg{width:var(--ic-s);height:var(--ic-s)}
@@ -224,7 +243,7 @@ body.frameless:not(.win-max) .rz{display:block}
 .csel-chev{width:14px;height:14px;color:var(--faint);flex:none;transition:transform calc(260ms*var(--f)) var(--e-snap)}
 .csel.open .csel-chev{transform:rotate(180deg)}
 .csel-pop{position:fixed;z-index:1000;padding:5px;border-radius:var(--r-m);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;
-  background:color-mix(in oklab,var(--deep) 94%,var(--accent2) 6%);border:1px solid var(--line2);box-shadow:var(--rim),0 22px 60px -14px rgba(0,0,0,.75),0 4px 10px -4px rgba(0,0,0,.4)}
+  background:color-mix(in oklab,var(--deep) 94%,var(--accent2) 6%);border:1px solid var(--line2);box-shadow:var(--rim),0 22px 60px -14px color-mix(in srgb,var(--shade) 75%,transparent),0 4px 10px -4px color-mix(in srgb,var(--shade) 40%,transparent)}
 .csel-o{display:flex;align-items:center;gap:var(--sp-md);width:100%;min-height:32px;padding:0 10px;border-radius:var(--r-s);color:var(--mute);font-size:var(--fs-sm);text-align:left;white-space:nowrap;
   transition:background-color calc(120ms*var(--f)),color calc(120ms*var(--f))}
 .csel-o span{flex:1}
@@ -249,9 +268,9 @@ body.frameless:not(.win-max) .rz{display:block}
 .pan{border-radius:var(--r-l);background:var(--raise);border:1px solid var(--line);padding:16px 18px;position:relative;min-height:0;
   box-shadow:var(--rim),var(--lift)}
 .pan .pan{box-shadow:var(--rim)}
-.subnav,.search,.mode{box-shadow:0 14px 30px -18px rgba(0,0,0,.7)}
-.btn.pri{box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 10px 20px -12px rgba(0,0,0,.8),0 2px 6px -3px rgba(0,0,0,.5)}
-.btn.sec{box-shadow:var(--rim),0 10px 22px -14px rgba(0,0,0,.7)}
+.subnav,.search,.mode{box-shadow:0 14px 30px -18px color-mix(in srgb,var(--shade) 70%,transparent)}
+.btn.pri{box-shadow:inset 0 1px 0 rgba(255,255,255,.24),0 10px 20px -12px color-mix(in srgb,var(--shade) 80%,transparent),0 2px 6px -3px color-mix(in srgb,var(--shade) 50%,transparent)}
+.btn.sec{box-shadow:var(--rim),0 10px 22px -14px color-mix(in srgb,var(--shade) 70%,transparent)}
 .mhead h1 .chip{vertical-align:middle;margin-left:12px;font:500 var(--fs-cap) var(--text);letter-spacing:0;position:relative;top:-3px}
 .pan>h4,.pan-h{font-size:var(--fs-sm);font-weight:600;letter-spacing:.005em;color:color-mix(in oklab,var(--ink) 86%,var(--mute));display:flex;align-items:center;gap:var(--sp-sm);margin-bottom:12px}
 .pan>h4 em,.pan-h em{font-style:normal;font-weight:400;letter-spacing:0;margin-left:auto;color:var(--faint);font-size:var(--fs-cap)}
@@ -341,7 +360,7 @@ html[data-int=min] .sk::after{animation:none}
 .subnav button.on{color:var(--ink)}
 .subnav button .bd{min-width:18px;height:18px;padding:0 5px;border-radius:var(--r-s);font-size:var(--fs-cap);display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font-weight:700}
 .subnav button .bd[hidden]{display:none}
-.subnav .ind{position:absolute;left:0;top:4px;height:34px;border-radius:var(--r-s);background:var(--sheen),var(--raise3);border:1px solid var(--line2);box-shadow:var(--rim),0 6px 14px -8px rgba(0,0,0,.7);will-change:transform,width;pointer-events:none}
+.subnav .ind{position:absolute;left:0;top:4px;height:34px;border-radius:var(--r-s);background:var(--sheen),var(--raise3);border:1px solid var(--line2);box-shadow:var(--rim),0 6px 14px -8px color-mix(in srgb,var(--shade) 70%,transparent);will-change:transform,width;pointer-events:none}
 .tabs{position:relative;flex:1;min-height:0}
 .tab{position:absolute;inset:0 -10px;overflow:auto;visibility:hidden;padding:2px 2px 14px 2px;scrollbar-gutter:stable both-edges}
 .tab.fill{padding-bottom:8px}
@@ -363,7 +382,7 @@ html[data-int=min] .sk::after{animation:none}
 /* the pill is drawn by ::before so it can grow with the magnified icons (--dkw wider, --dkh taller, set by shell.js) without
    laying the buttons out again: only this one empty box changes size */
 .dock::before{content:"";position:absolute;inset:calc(-1px - var(--dkh)*1px) calc(-1px - var(--dkw)*.5px) -1px;z-index:-1;border-radius:inherit;
-  background:var(--sheen),color-mix(in oklab,var(--deep) 93%,transparent);border:1px solid var(--line);box-shadow:var(--rim),0 24px 50px -22px rgba(0,0,0,.85),0 4px 12px -6px rgba(0,0,0,.5)}
+  background:var(--sheen),color-mix(in oklab,var(--deep) 93%,transparent);border:1px solid var(--line);box-shadow:var(--rim),0 24px 50px -22px color-mix(in srgb,var(--shade) 85%,transparent),0 4px 12px -6px color-mix(in srgb,var(--shade) 50%,transparent)}
 .dk{position:relative;isolation:isolate;width:52px;height:52px;flex:none;display:grid;place-items:center;border-radius:var(--r-m);color:var(--mute);
   --dv:1;--dx:0;--dkr:var(--r-m);translate:calc(var(--dx)*1px) 0;transition:color calc(200ms*var(--f))}
 /* the magnification (shell.js sets --dv, the size factor, and --dx, the shift from the neighbours growing) is transform-only:
@@ -411,7 +430,7 @@ html[data-int=min] .dk.ind .dka>svg{animation:none!important}
 /* ---------- layers: palette, settings, toasts ---------- */
 .overlay{position:fixed;inset:0;z-index:60;visibility:hidden}
 .overlay.on{visibility:visible}
-.scrim{position:absolute;inset:0;background:rgba(3,5,11,.55);opacity:0}
+.scrim{position:absolute;inset:0;background:color-mix(in srgb,var(--scrim) 55%,transparent);opacity:0}
 .pal{position:absolute;left:50%;top:84px;width:min(640px,92vw);margin-left:calc(min(640px,92vw)/-2);border-radius:var(--r-l);background:var(--sheen),var(--deep);border:1px solid var(--line2);
   box-shadow:var(--rim),var(--lift-hi);overflow:hidden;opacity:0;transform-origin:50% 0}
 .pal .in{display:flex;align-items:center;gap:var(--sp-md);padding:0 18px;height:58px;border-bottom:1px solid var(--line);color:var(--mute)}
@@ -488,7 +507,7 @@ html[data-int=min] .pal .pa.ind svg{animation:none}
 .rng{-webkit-appearance:none;appearance:none;width:100%;height:22px;background:transparent;cursor:pointer;--p:50%}
 .rng::-webkit-slider-runnable-track{height:6px;border-radius:var(--r-s);background:linear-gradient(90deg,var(--accent) 0 var(--p),var(--raise3) var(--p) 100%)}
 .rng::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;margin-top:-6px;border-radius:50%;background:var(--ink);border:3px solid var(--accent);
-  box-shadow:0 0 0 4px var(--acc-soft),0 4px 12px -4px rgba(0,0,0,.7);transition:transform calc(160ms*var(--f)) var(--e-snap)}
+  box-shadow:0 0 0 4px var(--acc-soft),0 4px 12px -4px color-mix(in srgb,var(--shade) 70%,transparent);transition:transform calc(160ms*var(--f)) var(--e-snap)}
 .rng:hover::-webkit-slider-thumb{transform:scale(1.15)}
 .rng:active::-webkit-slider-thumb{transform:scale(.92)}
 .cpick{display:flex;gap:var(--sp-sm)}
@@ -535,7 +554,7 @@ html[data-quick=off] .h-quick{display:none}
 html[data-toasts=above]{--dockspace:154px}
 html[data-toasts=above].pad-hints{--dockspace:182px}
 .swatch.custom{background:conic-gradient(from 200deg,var(--s),var(--s2),var(--s));display:grid;place-items:center}
-.swatch.custom span{width:18px;height:18px;border-radius:50%;background:rgba(6,10,20,.55);display:grid;place-items:center;color:#fff}
+.swatch.custom span{width:18px;height:18px;border-radius:50%;background:rgba(6,10,20,.55) /* a badge on the colored swatch: the same in both modes */;display:grid;place-items:center;color:#fff}
 .swatch.custom svg{width:var(--ic-xs);height:var(--ic-xs);stroke-width:var(--ic-w-bold)}
 .cpick-row{display:flex;align-items:center;gap:var(--sp-sm);margin-top:12px;font-size:var(--fs-sm);color:var(--mute)}
 .cpick-row input{width:34px;height:34px;border-radius:50%;border:1px solid var(--line2);background:none;padding:0;cursor:pointer;overflow:hidden}
@@ -587,7 +606,7 @@ html[data-corners=soft] :is(.row,.vit,.pend,.nx,.tool,.dk,.pal .it,.pal .hl,.cs-
 /* toasts: the same dark glass as everything else, a small planet as the signifier */
 .toast{pointer-events:auto;display:flex;align-items:center;gap:var(--sp-md);min-height:44px;padding:8px 10px 8px 14px;border-radius:var(--r-m);
   background:var(--sheen),color-mix(in oklab,var(--deep) 94%,var(--accent2));border:1px solid var(--line2);color:var(--ink);font-weight:500;font-size:var(--fs-body);
-  box-shadow:var(--rim),0 22px 48px -20px rgba(0,0,0,.9),0 4px 12px -6px rgba(0,0,0,.5)}
+  box-shadow:var(--rim),0 22px 48px -20px color-mix(in srgb,var(--shade) 90%,transparent),0 4px 12px -6px color-mix(in srgb,var(--shade) 50%,transparent)}
 .toast::before{content:"";flex:none;width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--deep),0 0 0 3px color-mix(in oklab,var(--accent2) 65%,transparent)}
 .toast>span{padding:4px 0}
 .toast .btn{flex:none;height:28px;background:var(--acc-soft);color:var(--accent);border:1px solid var(--acc-line)}
@@ -641,26 +660,26 @@ html :is(#v-monitor .mdlg,#v-drivers .dq-o,#v-hangar .hg-dlg,#v-updater .u-confi
    lists, short shadows, no endless skeleton sweep. */
 html[data-lite="1"] .cs-scrim,html[data-lite="1"] .su-ov,html[data-lite="1"] #v-hangar .hg-dlg,html[data-lite="1"] #v-updater .u-confirm,
 html[data-lite="1"] #v-tester .kb-cover{-webkit-backdrop-filter:none;backdrop-filter:none}
-html[data-lite="1"] .cs-scrim{background:rgba(3,5,11,.74)}
+html[data-lite="1"] .cs-scrim{background:color-mix(in srgb,var(--scrim) 74%,transparent)}
 html[data-lite="1"] .su-ov{background:color-mix(in oklab,var(--void) 80%,transparent)}
-html[data-lite="1"] #v-hangar .hg-dlg,html[data-lite="1"] #v-updater .u-confirm{background:rgba(3,6,14,.72)}
+html[data-lite="1"] #v-hangar .hg-dlg,html[data-lite="1"] #v-updater .u-confirm{background:color-mix(in srgb,var(--scrim) 72%,transparent)}
 html[data-lite="1"] #v-tester .kb-cover{background:color-mix(in oklab,var(--deep) 94%,transparent)}
 html[data-lite="1"] .sf{-webkit-mask-image:none;mask-image:none}
 html[data-lite="1"] .sk::after{animation:none}
-html[data-lite="1"] .pan{box-shadow:0 8px 18px -12px rgba(0,0,0,.7)}
+html[data-lite="1"] .pan{box-shadow:0 8px 18px -12px color-mix(in srgb,var(--shade) 70%,transparent)}
 html[data-lite="1"] .pan .pan{box-shadow:none}
-html[data-lite="1"] .subnav,html[data-lite="1"] .search,html[data-lite="1"] .mode,html[data-lite="1"] .btn.pri,html[data-lite="1"] .btn.sec{box-shadow:0 4px 10px -6px rgba(0,0,0,.6)}
-html[data-lite="1"] .dock::before{box-shadow:0 8px 20px -10px rgba(0,0,0,.7)}
-html[data-lite="1"] .sheet,html[data-lite="1"] .pal{box-shadow:0 16px 40px -18px rgba(0,0,0,.85)}
+html[data-lite="1"] .subnav,html[data-lite="1"] .search,html[data-lite="1"] .mode,html[data-lite="1"] .btn.pri,html[data-lite="1"] .btn.sec{box-shadow:0 4px 10px -6px color-mix(in srgb,var(--shade) 60%,transparent)}
+html[data-lite="1"] .dock::before{box-shadow:0 8px 20px -10px color-mix(in srgb,var(--shade) 70%,transparent)}
+html[data-lite="1"] .sheet,html[data-lite="1"] .pal{box-shadow:0 16px 40px -18px color-mix(in srgb,var(--shade) 85%,transparent)}
 
 /* the version, bottom left of every view (support screenshots): small and quiet, never in the way */
 .ver-tag{position:fixed;left:18px;bottom:14px;z-index:30;display:flex;align-items:center;gap:8px;pointer-events:none}
-.ver-t{font:500 10.5px/1 var(--text);letter-spacing:.06em;color:var(--faint);opacity:.75;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+.ver-t{font:500 10.5px/1 var(--text);letter-spacing:.06em;color:var(--faint);opacity:.75;font-variant-numeric:tabular-nums;text-shadow:0 1px 2px color-mix(in srgb,var(--shade) 60%,transparent)}
 .ver-t:empty{display:none}
 /* report a bug: a small icon to the left of the version; only it takes the pointer (the version text never does) */
 .bug-btn{pointer-events:auto;display:grid;place-items:center;width:22px;height:22px;margin:-4px -2px -4px -4px;border-radius:var(--r-xs);color:var(--faint);opacity:.75;
   transition:color calc(167ms*var(--f)),opacity calc(167ms*var(--f)),background-color calc(167ms*var(--f))}
-.bug-btn svg.i{width:var(--ic-s);height:var(--ic-s);filter:drop-shadow(0 1px 2px rgba(0,0,0,.6))}
+.bug-btn svg.i{width:var(--ic-s);height:var(--ic-s);filter:drop-shadow(0 1px 2px color-mix(in srgb,var(--shade) 60%,transparent))}
 .bug-btn:hover,.bug-btn[aria-expanded=true]{color:var(--ink);opacity:1;background:var(--raise2)}
 .bug-btn:focus-visible{color:var(--ink);opacity:1;outline-offset:1px;border-radius:var(--r-xs)}
 .bug-pop{position:fixed;left:14px;bottom:44px;z-index:75;width:min(320px,calc(100vw - 28px));padding:16px 18px 14px;
@@ -675,7 +694,7 @@ html[data-lite="1"] .bug-pop{backdrop-filter:none;background:var(--deep)}
 .ar{position:relative;width:min(470px,100%);padding:26px 26px 20px;border-radius:var(--r-l);
   background:radial-gradient(400px 190px at 100% 0%,color-mix(in oklab,var(--accent2) 11%,transparent),transparent 70%),
              radial-gradient(340px 170px at 0% 100%,color-mix(in oklab,var(--accent) 8%,transparent),transparent 70%),var(--deep);
-  box-shadow:0 30px 80px -20px rgba(0,0,0,.6),0 0 0 1px var(--line2)}
+  box-shadow:0 30px 80px -20px color-mix(in srgb,var(--shade) 60%,transparent),0 0 0 1px var(--line2)}
 .ar-ic{width:48px;height:48px;border-radius:var(--r-m);display:grid;place-items:center;margin-bottom:16px;color:var(--accent2);background:color-mix(in oklab,var(--accent2) 14%,transparent)}
 .ar-ic svg{width:var(--ic-2xl);height:var(--ic-2xl)}
 .ar h3{font:500 var(--fs-h2)/1.2 var(--display);letter-spacing:-.02em;color:var(--ink);margin-bottom:10px}

@@ -248,7 +248,7 @@ function kbCanvases(keys) {
   return { glowC, legC };
 }
 function screenBG(W, H, k = 1) {
-  const c = mk(W * k, H * k), g = c.getContext('2d'); g.scale(k, k); const a = css('--accent'), b = css('--accent2');
+  const c = mk(W * k, H * k), g = c.getContext('2d'); g.scale(k, k); const a = css('--brand'), b = css('--brand2');
   const gr = g.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#050b1a'); gr.addColorStop(.55, '#0a1430'); gr.addColorStop(1, '#161131'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
   glow(g, W * .9, H * 1.05, W * .62, rgba(a, .34)); glow(g, W * .06, -H * .05, W * .5, rgba(b, .2));
   let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
@@ -273,15 +273,41 @@ function screenBG(W, H, k = 1) {
    anisotropic filtering so its text stays sharp both close up and at an angle */
 function liveScreenTex(R0, aniso) {
   const k = pixelRatio() > 1 ? 2 : 1, W = 1024, H = 640, c = mk(W * k, H * k);
-  R0.scr = { c, g: c.getContext('2d'), k, W, H, bg: screenBG(W, H, k), a: css('--accent'), b: css('--accent2') };
+  R0.scr = { c, g: c.getContext('2d'), k, W, H, bg: screenBG(W, H, k), a: css('--brand'), b: css('--brand2') };
   const tex = canvasTex(c, true, Math.max(1, aniso || 1)); tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; R0.screenTex = tex;
   return tex;
 }
+/* Light mode (3.0.0): the same scene in daylight. The device stays what it is (its textures, its own screen); only the
+   room changes: a bright studio, a white key light, softer accent rims, a pale sky/ground fill and a light navy contact
+   shadow instead of a black one. Re-read on every 'look' (refreshLook), so a switch with the 3D view open follows. */
+const dayLight = () => document.documentElement.dataset.mode === 'light';
+const LOOK3D = {
+  dark: { exposure: 1.1, key: 1.5, rim: 1.6, sky: 0x9ed6ff, ground: 0x05070c, hemi: .4, sh: ['rgba(0,0,0,.62)', 'rgba(0,0,0,.7)'],
+    room: ['#0a1122', 1], back: ['#5d74a6', .9], bounce: ['#2a3550', .8], floor: ['#4a5d88', 1.3] },
+  light: { exposure: 1.0, key: 1.35, rim: 1.1, sky: 0xffffff, ground: 0xd6dde8, hemi: .55, sh: ['rgba(20,32,64,.22)', 'rgba(20,32,64,.28)'],
+    room: ['#c3ccda', .62], back: ['#9fb0cc', .9], bounce: ['#c9d2e0', .85], floor: ['#aebbd2', 1] },
+};
+const look3d = () => LOOK3D[dayLight() ? 'light' : 'dark'];
 function shadowCanvas() {
-  const c = mk(512, 512), g = c.getContext('2d');
-  g.filter = 'blur(26px)'; g.fillStyle = 'rgba(0,0,0,.62)'; g.beginPath(); g.roundRect(256 - 180, 256 - 170, 360, 340, 40); g.fill();
-  g.filter = 'blur(7px)'; g.fillStyle = 'rgba(0,0,0,.7)'; g.beginPath(); g.roundRect(256 - 166, 256 - 152, 332, 304, 22); g.fill();
+  const c = mk(512, 512), g = c.getContext('2d'), L = look3d();
+  g.filter = 'blur(26px)'; g.fillStyle = L.sh[0]; g.beginPath(); g.roundRect(256 - 180, 256 - 170, 360, 340, 40); g.fill();
+  g.filter = 'blur(7px)'; g.fillStyle = L.sh[1]; g.beginPath(); g.roundRect(256 - 166, 256 - 152, 332, 304, 22); g.fill();
   return c;
+}
+const shadowTex = () => { const t = canvasTex(shadowCanvas(), false); t.userData.sh = true; return t; };
+/* the lights and exposure of the mode; with `swap`, the contact shadows are redrawn too (the mode changed) */
+function lightLook(R0, swap) {
+  const L = look3d(), l = R0.lights;
+  R0.renderer.toneMappingExposure = L.exposure;
+  if (l.key) l.key.intensity = L.key;
+  l.rimA.intensity = l.rimB.intensity = L.rim;
+  if (l.hemi) { l.hemi.color.setHex(L.sky); l.hemi.groundColor.setHex(L.ground); l.hemi.intensity = L.hemi; }
+  const mode = dayLight() ? 'light' : 'dark';
+  if (swap && R0.mode3d && R0.mode3d !== mode) {
+    const t = shadowTex();
+    R0.scene.traverse(o => { const m = o.material; if (m && m.map && m.map.userData && m.map.userData.sh) { m.map = t; m.needsUpdate = true; } });
+  }
+  R0.mode3d = mode;
 }
 function haloCanvas() {
   const c = mk(128, 128), g = c.getContext('2d');
@@ -354,15 +380,16 @@ function drawScreen() {
 function setEnv(R0) {
   const s = new THREE.Scene(), trash = [];
   const m = (col, k, side = THREE.FrontSide) => { const mm = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side }); trash.push(mm); return mm; };
-  const room = new THREE.Mesh(new THREE.BoxGeometry(14, 9, 14), m('#0a1122', 1, THREE.BackSide)); room.position.y = 2.5; s.add(room); trash.push(room.geometry);
+  const L = look3d();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(14, 9, 14), m(L.room[0], L.room[1], THREE.BackSide)); room.position.y = 2.5; s.add(room); trash.push(room.geometry);
   const panel = (w, h, p, col, k) => { const g = new THREE.PlaneGeometry(w, h); trash.push(g); const me = new THREE.Mesh(g, m(col, k, THREE.DoubleSide)); me.position.set(...p); me.lookAt(0, .5, 0); s.add(me); };
   panel(6, 2.4, [0, 6.6, 2], '#ffffff', 3.2);          // key soft box above
   panel(2.2, 1.2, [4.5, 3.5, 4.5], '#ffffff', 2.2);    // front-right
-  panel(1.2, 1.7, [-6.8, .35, -1.5], css('--accent'), 2.6);  // coral strip, low on the left: catches edges, not the deck
-  panel(1.2, 1.7, [6.8, .35, -1.5], css('--accent2'), 2.6);  // ice strip, low on the right
-  panel(9, 2.2, [0, -1.2, -6.5], '#5d74a6', .9);       // soft low panel behind: lights the back of the lid
-  panel(9, 1.4, [0, -1.4, 6.5], '#2a3550', .8);        // faint floor bounce in front
-  panel(12, 7, [0, -4.4, -3], '#4a5d88', 1.3);         // broad floor glow behind: the lid back reflects it
+  panel(1.2, 1.7, [-6.8, .35, -1.5], css('--brand'), 2.6);  // coral strip, low on the left: catches edges, not the deck
+  panel(1.2, 1.7, [6.8, .35, -1.5], css('--brand2'), 2.6);  // ice strip, low on the right
+  panel(9, 2.2, [0, -1.2, -6.5], ...L.back);       // soft low panel behind: lights the back of the lid
+  panel(9, 1.4, [0, -1.4, 6.5], ...L.bounce);      // faint floor bounce in front
+  panel(12, 7, [0, -4.4, -3], ...L.floor);         // broad floor glow behind: the lid back reflects it
   const rt = R0.pmrem.fromScene(s, .035);
   trash.forEach(x => x.dispose());
   if (R0.envRT) R0.envRT.dispose(); R0.envRT = rt; R0.scene.environment = rt.texture;
@@ -380,7 +407,7 @@ function build(canvas) {
   const pmrem = new THREE.PMREMGenerator(renderer);
   const R0 = { renderer, scene, camera, pmrem, tex: R0tex, dpr, dpr0: dpr, acc: 0, fa: 0, fn: 0, t0: performance.now(), scrT: 1, scrNew: true, scrMin: -1, scr: null };
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const accent = new THREE.Color(css('--accent')), accent2 = new THREE.Color(css('--accent2'));
+  const accent = new THREE.Color(css('--brand')), accent2 = new THREE.Color(css('--brand2'));
   setEnv(R0);
 
   const keys = keyLayout();
@@ -417,13 +444,13 @@ function build(canvas) {
   const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(3.5, 6.5, 4.5); scene.add(key);
   const rimA = new THREE.DirectionalLight(accent, 1.6); rimA.position.set(-5.5, .25, -4.5); scene.add(rimA);
   const rimB = new THREE.DirectionalLight(accent2, 1.6); rimB.position.set(5.5, .25, -5); scene.add(rimB);
-  scene.add(new THREE.HemisphereLight(0x9ed6ff, 0x05070c, .4));
-  R0.lights = { rimA, rimB };
+  const hemi = new THREE.HemisphereLight(0x9ed6ff, 0x05070c, .4); scene.add(hemi);
+  R0.lights = { rimA, rimB, key, hemi }; lightLook(R0);
 
   const laptop = new THREE.Group(); scene.add(laptop); R0.laptop = laptop;
 
   // soft contact shadow on the "floor" (does not float with the laptop) + a faint one behind for the lid
-  const shTex = canvasTex(shadowCanvas(), false);
+  const shTex = shadowTex();
   const ground = new THREE.Group(); ground.position.y = -.016; scene.add(ground); R0.ground = ground;
   const shMat = new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: .9, toneMapped: false });
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(BW * 1.42, BD * 1.5), shMat); shadow.rotation.x = -Math.PI / 2; ground.add(shadow); R0.shadow = shadow;
@@ -613,13 +640,13 @@ function build(canvas) {
 }
 function refreshLook() {
   if (!R) return;
-  const a = new THREE.Color(css('--accent')), b = new THREE.Color(css('--accent2'));
+  const a = new THREE.Color(css('--brand')), b = new THREE.Color(css('--brand2'));
   R.lights.rimA.color.copy(a); R.lights.rimB.color.copy(b); R.outline.material.color.copy(b);
   R.kbUni.uA.value.copy(a); R.kbUni.uB.value.copy(b); R.kbMats.forEach(m => { m.uniforms.uA.value.copy(a); m.uniforms.uB.value.copy(b); });
   Object.values(halo).forEach(h => h.mats.forEach(m => m.color.copy(a)));
-  R.scr.bg = screenBG(R.scr.W, R.scr.H, R.scr.k); R.scr.a = css('--accent'); R.scr.b = css('--accent2'); R.scrNew = true;
+  R.scr.bg = screenBG(R.scr.W, R.scr.H, R.scr.k); R.scr.a = css('--brand'); R.scr.b = css('--brand2'); R.scrNew = true;
   if (R.onLook) R.onLook(a, b);
-  setEnv(R); dirty = true;
+  lightLook(R, true); setEnv(R); dirty = true;
 }
 
 /* ---------- camera and interaction ---------- */
@@ -809,7 +836,7 @@ function buildTower(canvas) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 100), pmrem = new THREE.PMREMGenerator(renderer);
   const R0 = { renderer, scene, camera, pmrem, tex: R0tex, dpr, dpr0: dpr, acc: 0, fa: 0, fn: 0, t0: performance.now(), scrT: 1, scrNew: true, scrMin: -1, scr: null, tower: true };
   const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const accent = new THREE.Color(css('--accent')), accent2 = new THREE.Color(css('--accent2'));
+  const accent = new THREE.Color(css('--brand')), accent2 = new THREE.Color(css('--brand2'));
   setEnv(R0);
   const std = o => new THREE.MeshStandardMaterial(o);
   const basic = c => new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
@@ -831,12 +858,12 @@ function buildTower(canvas) {
   const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(-3.5, 6.5, 6.5); scene.add(key);
   const rimA = new THREE.DirectionalLight(accent, 1.6); rimA.position.set(5.5, .25, -4.5); scene.add(rimA);
   const rimB = new THREE.DirectionalLight(accent2, 1.6); rimB.position.set(-5.5, .25, -5); scene.add(rimB);
-  scene.add(new THREE.HemisphereLight(0x9ed6ff, 0x05070c, .4));
-  R0.lights = { rimA, rimB };
+  const hemi = new THREE.HemisphereLight(0x9ed6ff, 0x05070c, .4); scene.add(hemi);
+  R0.lights = { rimA, rimB, key, hemi }; lightLook(R0);
 
   const rig = new THREE.Group(); scene.add(rig); R0.laptop = rig;               // everything that floats together
   const ground = new THREE.Group(); ground.position.y = -.016; scene.add(ground); R0.ground = ground;
-  const shTex = canvasTex(shadowCanvas(), false);
+  const shTex = shadowTex();
   const shMat = new THREE.MeshBasicMaterial({ map: shTex, transparent: true, depthWrite: false, opacity: .9, toneMapped: false });
   const shadow = new THREE.Mesh(new THREE.PlaneGeometry(12.5, 7), shMat); shadow.rotation.x = -Math.PI / 2; shadow.position.x = 1.9; ground.add(shadow); R0.shadow = shadow;
   R0.lidSh = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }));
@@ -942,13 +969,13 @@ function sceneBase(canvas, extra = {}) {
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, .1, 100), pmrem = new THREE.PMREMGenerator(renderer);
   const R0 = { renderer, scene, camera, pmrem, tex: R0tex, dpr, dpr0: dpr, acc: 0, fa: 0, fn: 0, t0: performance.now(), scrT: 1, scrNew: true, scrMin: -1, scr: null, ...extra };
   R0.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  const accent = R0.accent = new THREE.Color(css('--accent')), accent2 = R0.accent2 = new THREE.Color(css('--accent2'));
+  const accent = R0.accent = new THREE.Color(css('--brand')), accent2 = R0.accent2 = new THREE.Color(css('--brand2'));
   setEnv(R0);
   const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(3.5, 6.5, 4.5); scene.add(key);
   const rimA = new THREE.DirectionalLight(accent, 1.6); rimA.position.set(-5.5, .25, -4.5); scene.add(rimA);
   const rimB = new THREE.DirectionalLight(accent2, 1.6); rimB.position.set(5.5, .25, -5); scene.add(rimB);
-  scene.add(new THREE.HemisphereLight(0x9ed6ff, 0x05070c, .4));
-  R0.lights = { rimA, rimB };
+  const hemi = new THREE.HemisphereLight(0x9ed6ff, 0x05070c, .4); scene.add(hemi);
+  R0.lights = { rimA, rimB, key, hemi }; lightLook(R0);
   const rig = new THREE.Group(); scene.add(rig); R0.laptop = rig;   // everything that floats together
   const ground = new THREE.Group(); ground.position.y = -.016; scene.add(ground); R0.ground = ground;
   R0.lidSh = new THREE.Mesh(new THREE.PlaneGeometry(.01, .01), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0 }));
@@ -961,7 +988,7 @@ function sceneBase(canvas, extra = {}) {
   return R0;
 }
 function groundShadow(R0, w, d, x = 0, z = 0, opacity = .9) {
-  const m = new THREE.MeshBasicMaterial({ map: canvasTex(shadowCanvas(), false), transparent: true, depthWrite: false, opacity, toneMapped: false });
+  const m = new THREE.MeshBasicMaterial({ map: shadowTex(), transparent: true, depthWrite: false, opacity, toneMapped: false });
   const s = new THREE.Mesh(new THREE.PlaneGeometry(w, d), m); s.rotation.x = -Math.PI / 2; s.position.set(x, 0, z); R0.ground.add(s); R0.shadow = s;
   return s;
 }

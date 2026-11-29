@@ -76,7 +76,7 @@ html[data-int=min] #v-benchmark .bm-run svg{animation:none}
 #v-benchmark .bm-lv span{font-size:var(--fs-body);color:var(--mute)}
 #v-benchmark .bm-spark{position:absolute;left:0;right:0;bottom:0;width:100%;height:62%}
 #v-benchmark .bm-stage.gl .bm-spark{opacity:0}
-#v-benchmark .bm-stage.gl .bm-lv{text-shadow:0 2px 18px rgba(0,0,0,.7)}
+#v-benchmark .bm-stage.gl .bm-lv{text-shadow:0 2px 18px color-mix(in srgb,var(--shade) 70%,transparent)}
 #v-benchmark .bm-gl{position:absolute;inset:0;width:100%;height:100%;display:block}
 #v-benchmark .bm-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:var(--sp-sm)}
 #v-benchmark .bm-st{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:var(--sp-sm);padding:10px 12px 12px;border-radius:var(--r-m);background:var(--raise);border:1px solid var(--line);
@@ -144,7 +144,7 @@ html[data-int=min] #v-benchmark .bm-run svg{animation:none}
 #v-benchmark .bm-skb{flex:1;min-height:120px;border-radius:var(--r-m)}
 #v-benchmark .bm-idle{margin:auto;max-width:520px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:var(--sp-sm);padding:20px}
 #v-benchmark .bm-ii{width:58px;height:58px;border-radius:var(--r-l);display:grid;place-items:center;color:var(--accent);margin-bottom:6px;
-  background:radial-gradient(circle at 30% 25%,color-mix(in oklab,var(--accent) 22%,transparent),var(--raise2));border:1px solid color-mix(in oklab,var(--accent) 25%,var(--line));box-shadow:inset 0 1px 0 color-mix(in oklab,var(--ink) 7%,transparent),0 14px 30px -16px rgba(0,0,0,.85)}
+  background:radial-gradient(circle at 30% 25%,color-mix(in oklab,var(--accent) 22%,transparent),var(--raise2));border:1px solid color-mix(in oklab,var(--accent) 25%,var(--line));box-shadow:inset 0 1px 0 color-mix(in oklab,var(--ink) 7%,transparent),0 14px 30px -16px color-mix(in srgb,var(--shade) 85%,transparent)}
 #v-benchmark .bm-ii svg{width:var(--ic-2xl);height:var(--ic-2xl)}
 #v-benchmark .bm-idle b{font:500 var(--fs-h3) var(--display);letter-spacing:-.02em}
 #v-benchmark .bm-idle p{color:var(--mute);font-size:var(--fs-sm);line-height:1.5;margin-bottom:6px}

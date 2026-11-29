@@ -3,7 +3,7 @@
 .su-box{width:min(560px,100%);max-height:min(640px,calc(100vh - 48px));display:flex;flex-direction:column;padding:0;overflow:hidden;
   background:radial-gradient(420px 200px at 100% 0%,color-mix(in oklab,var(--accent2) 10%,transparent),transparent 70%),
              radial-gradient(360px 180px at 0% 100%,color-mix(in oklab,var(--accent) 8%,transparent),transparent 70%),var(--deep);
-  box-shadow:0 30px 80px -20px rgba(0,0,0,.6),0 0 0 1px var(--line2)}
+  box-shadow:0 30px 80px -20px color-mix(in srgb,var(--shade) 60%,transparent),0 0 0 1px var(--line2)}
 .su-hd{display:flex;align-items:center;gap:var(--sp-md);padding:22px 22px 16px;position:relative}
 .su-orb{width:64px;height:64px;flex:none;border-radius:var(--r-l);display:grid;place-items:center;background:var(--raise);position:relative}
 .su-logo{width:40px;height:40px;overflow:visible}

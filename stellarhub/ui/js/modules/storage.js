@@ -323,14 +323,26 @@ const VPR = () => ({ x: MARGIN, y: MARGIN, w: Math.max(0, TM.vp.w - MARGIN * 2),
 const mapR = (r, s, d) => ({ x: d.x + (r.x - s.x) * d.w / s.w, y: d.y + (r.y - s.y) * d.h / s.h, w: r.w * d.w / s.w, h: r.h * d.h / s.h });
 function relayout() { if (!TM.cur || !TM.vp.w) return; const L = layout(TM.cur, VPR()); TM.leaves = L.leaves; TM.rects = L.rects; TM.tops = L.tops; TM.dirty = true; }
 let hatch = null;
+/* the map's own colors besides the file types: label plates, their text, the hover and selection outlines, the free
+   space hatch and the scan veil. Dark as always; light mode reads them from the tokens (filled in on 'look', below). */
+const TMC = { plate: 'rgba(6,10,20,.82)', text: '#E8EDF6', sub: '#9EABC3', sel: '#fff', hatch: '#151C2B', hatchLine: 'rgba(158,190,240,.09)', freeEdge: 'rgba(158,190,240,.18)', freeChip: '#3A4660', veil: 'rgba(6,10,20,.6)', veil0: 'rgba(6,10,20,0)' };
+const TMC_DARK = { ...TMC };
+function mapColors() {
+  const cs = getComputedStyle(document.documentElement), v = n => cs.getPropertyValue(n).trim();
+  if (document.documentElement.dataset.mode !== 'light') { Object.assign(TMC, TMC_DARK); return; }
+  const rgb = h => { const m = /^#([0-9a-f]{6})$/i.exec(h); return m ? [0, 2, 4].map(i => parseInt(m[1].slice(i, i + 2), 16)).join(',') : '243,246,251'; };
+  const vd = rgb(v('--void'));
+  Object.assign(TMC, { plate: `rgba(${rgb(v('--deep'))},.92)`, text: v('--ink') || '#0E1626', sub: v('--mute') || '#475570', sel: v('--ink') || '#0E1626',
+    hatch: '#E3E8F0', hatchLine: 'rgba(30,55,100,.12)', freeEdge: 'rgba(30,55,100,.22)', freeChip: '#C3CCDB', veil: `rgba(${vd},.6)`, veil0: `rgba(${vd},0)` });
+}
 function fillLeaf(ctx, n, x, y, w, h, a) {
   if (w <= .2 || h <= .2 || a <= .01) return;
   const t = typeOf(n); const hi = TM.hiLock || TM.hiType;
   ctx.globalAlpha = a * (hi && t !== hi ? .12 : 1);
   if (n.free) {
-    if (!hatch) { const c = document.createElement('canvas'); c.width = c.height = 10; const g = c.getContext('2d'); g.fillStyle = '#151C2B'; g.fillRect(0, 0, 10, 10); g.strokeStyle = 'rgba(158,190,240,.09)'; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-2, 12); g.lineTo(12, -2); g.stroke(); hatch = ctx.createPattern(c, 'repeat'); }
+    if (!hatch) { const c = document.createElement('canvas'); c.width = c.height = 10; const g = c.getContext('2d'); g.fillStyle = TMC.hatch; g.fillRect(0, 0, 10, 10); g.strokeStyle = TMC.hatchLine; g.lineWidth = 1.2; g.beginPath(); g.moveTo(-2, 12); g.lineTo(12, -2); g.stroke(); hatch = ctx.createPattern(c, 'repeat'); }
     ctx.fillStyle = hatch; ctx.fillRect(x + .5, y + .5, w - 1, h - 1);
-    ctx.strokeStyle = 'rgba(158,190,240,.18)'; ctx.lineWidth = 1; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); return;
+    ctx.strokeStyle = TMC.freeEdge; ctx.lineWidth = 1; ctx.strokeRect(x + 1, y + 1, w - 2, h - 2); return;
   }
   const si = n.dir ? 4 : (n.group ? 2 : Math.abs(n.id) % 3);
   if (w > 7 && h > 7) {
@@ -385,22 +397,22 @@ function draw(now) {
       const w1 = ctx.measureText(label).width, w2 = ctx.measureText(sz).width;
       const maxW = t.r.w - 16; if (maxW < 40) continue;
       const tw = Math.min(maxW, w1 + w2 + 26);
-      ctx.globalAlpha = la * .78; ctx.fillStyle = 'rgba(6,10,20,.82)';
+      ctx.globalAlpha = la * .78; ctx.fillStyle = TMC.plate;
       roundRect(ctx, t.r.x + 6, t.r.y + 6, tw, 22, 7); ctx.fill();
-      ctx.globalAlpha = la; ctx.fillStyle = '#E8EDF6';
+      ctx.globalAlpha = la; ctx.fillStyle = TMC.text;
       let lab = label;
       if (w1 + 16 > tw) { while (lab.length > 2 && ctx.measureText(lab + '…').width + 16 > tw) lab = lab.slice(0, -1); lab += '…'; }
-      ctx.fillText(lab, t.r.x + 14, t.r.y + 17); ctx.fillStyle = '#9EABC3'; if (w1 + w2 + 26 <= maxW) ctx.fillText(sz, t.r.x + 22 + w1, t.r.y + 17);
+      ctx.fillText(lab, t.r.x + 14, t.r.y + 17); ctx.fillStyle = TMC.sub; if (w1 + w2 + 26 <= maxW) ctx.fillText(sz, t.r.x + 22 + w1, t.r.y + 17);
     }
   }
   ctx.globalAlpha = 1;
   if (TM.hoverTop) { const r = TM.rects.get(TM.hoverTop.id); if (r) { ctx.strokeStyle = getAcc2(); ctx.lineWidth = 2; ctx.strokeRect(r.x + 1, r.y + 1, r.w - 2, r.h - 2); } }
   const hl = TM.hover && TM.rects.get(TM.hover.id);
-  if (hl && TM.hover !== TM.hoverTop) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(hl.x + .75, hl.y + .75, Math.max(1, hl.w - 1.5), Math.max(1, hl.h - 1.5)); }
-  if (TM.sel && TM.sel !== TM.hover) { const r = TM.rects.get(TM.sel.id); if (r) { ctx.setLineDash([4, 3]); ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + .75, r.y + .75, Math.max(1, r.w - 1.5), Math.max(1, r.h - 1.5)); ctx.setLineDash([]); } }
+  if (hl && TM.hover !== TM.hoverTop) { ctx.strokeStyle = TMC.sel; ctx.lineWidth = 1.5; ctx.strokeRect(hl.x + .75, hl.y + .75, Math.max(1, hl.w - 1.5), Math.max(1, hl.h - 1.5)); }
+  if (TM.sel && TM.sel !== TM.hover) { const r = TM.rects.get(TM.sel.id); if (r) { ctx.setLineDash([4, 3]); ctx.strokeStyle = TMC.sel; ctx.lineWidth = 1.5; ctx.strokeRect(r.x + .75, r.y + .75, Math.max(1, r.w - 1.5), Math.max(1, r.h - 1.5)); ctx.setLineDash([]); } }
 }
 let acc2 = '#9ED6FF'; const getAcc2 = () => acc2;
-SH.on('look', () => { acc2 = getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim() || '#9ED6FF'; TM.dirty = true; });
+SH.on('look', () => { acc2 = getComputedStyle(document.documentElement).getPropertyValue('--accent2').trim() || '#9ED6FF'; mapColors(); hatch = null; TM.baseL = null; TM.dirty = true; });
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 tickers.add((dt, now) => {
   if (state.view !== ID || curTab !== 'map' || !TM.ctx) return;
@@ -630,7 +642,7 @@ function hoverAt(x, y, moved) {
   if (hit && hit !== TM.tickHit && moved && performance.now() - (TM.wheelAt || -1e9) > 250) { TM.tickHit = hit; SH.sound('map_hover'); }
   if (hit && hit.free) {
     const dk = API.disk();
-    tip.innerHTML = `<b>${T('Free space')}</b><span class="faint">${T("What's still unused on the drive")}</span><span><i style="background:#3A4660"></i>${T('{size}, {pct} of the drive', { size: fmtB(hit.size), pct: pct(hit.size / dk.total) })}</span>`;
+    tip.innerHTML = `<b>${T('Free space')}</b><span class="faint">${T("What's still unused on the drive")}</span><span><i style="background:${TMC.freeChip}"></i>${T('{size}, {pct} of the drive', { size: fmtB(hit.size), pct: pct(hit.size / dk.total) })}</span>`;
   } else if (hit) {
     const t = typeOf(hit);
     tip.innerHTML = `<b>${esc(hit.name)}</b><span class="faint">${wp(pathOf(hit.parent || hit))}</span><span><i style="background:${T_(t).c}"></i>${T('{size}, {pct} of {name}', { size: fmtB(hit.size), pct: pct(hit.size / TM.cur.size), name: esc(TM.cur === TM.root ? targetName() : TM.cur.name) })}</span>`;
@@ -809,7 +821,7 @@ async function runScan(user) {
     dial.classList.add('fin');
     anim(dial, [{ transform: 'scale(1)', opacity: 1 }, { transform: 'scale(.5)', opacity: 0 }], { d: 520, delay: 220, e: EASE.io });
     const finish = () => { if (TM.scanning || sc.classList.contains('done')) return; sc.classList.add('done'); [dial, ...rest, sc].forEach(x => x.getAnimations().forEach(a => a.cancel())); };
-    anim(sc, [{ backgroundColor: 'rgba(6,10,20,.6)' }, { backgroundColor: 'rgba(6,10,20,0)' }], { d: 700, delay: 260 }).finished.then(finish).catch(() => {});
+    anim(sc, [{ backgroundColor: TMC.veil }, { backgroundColor: TMC.veil0 }], { d: 700, delay: 260 }).finished.then(finish).catch(() => {});
     setTimeout(finish, 1400); /* in case the window is hidden and the animations don't advance */
   }
   setTimeout(() => { if (!lay) { TM.A = null; TM.labelA.t = 1; TM.dirty = true; } /* the side panels in their own frames, so none of them makes the reveal skip */ renderCrumbs(true); requestAnimationFrame(() => { renderInfo(); requestAnimationFrame(() => { renderLegend(); prefetch(TM.cur); }); }); }, 340 * SH.motion());

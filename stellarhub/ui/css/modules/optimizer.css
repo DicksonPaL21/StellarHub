@@ -105,7 +105,7 @@ html[data-int=min] #v-optimizer .phase .bar.indet>span{animation:none;width:100%
 #v-optimizer .cl-list{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-md);align-items:start;padding:0 4px 18px 0}
 #v-optimizer .cl-col{display:flex;flex-direction:column;gap:var(--sp-md);min-width:0}
 #v-optimizer .cl-g{border-radius:var(--r-l);background:var(--raise);border:1px solid var(--line);padding:10px 8px;
-  box-shadow:0 22px 44px -30px rgba(0,0,0,.75)}
+  box-shadow:0 22px 44px -30px color-mix(in srgb,var(--shade) 75%,transparent)}
 #v-optimizer .cl-gh{display:flex;align-items:center;gap:var(--sp-md);font-size:var(--fs-sm);color:var(--mute);padding:4px 10px 8px}
 #v-optimizer .cl-gh em{margin-left:auto;font-style:normal;color:var(--faint)}
 #v-optimizer .cl-it{position:relative;border-radius:var(--r-m);transition:background-color calc(150ms*var(--f))}
@@ -443,7 +443,7 @@ html[data-int=min] #v-optimizer .opt-spin{animation-duration:2.4s}
 #v-optimizer .opt-skl{height:10px;margin:8px 4px 12px}
 #v-optimizer .opt-spin.sm{width:14px;height:14px;border-width:2px;flex:none}
 #v-optimizer .opt-upd{position:absolute;right:16px;bottom:12px;z-index:6;display:flex;align-items:center;gap:var(--sp-sm);padding:6px 12px;border-radius:var(--r-pill);
-  background:var(--raise2);border:1px solid var(--line);font-size:var(--fs-sm);color:var(--mute);pointer-events:none;box-shadow:0 10px 24px -14px rgba(0,0,0,.7)}
+  background:var(--raise2);border:1px solid var(--line);font-size:var(--fs-sm);color:var(--mute);pointer-events:none;box-shadow:0 10px 24px -14px color-mix(in srgb,var(--shade) 70%,transparent)}
 #v-optimizer .btn .opt-spin.sm{margin-right:2px}
 /* a button at work (busyBtn) stays readable: it's locked, not unavailable */
 #v-optimizer .btn[disabled]:has(> .opt-spin){opacity:.8;cursor:progress}
