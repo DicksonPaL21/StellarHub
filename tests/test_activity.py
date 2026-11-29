@@ -35,6 +35,7 @@ globalThis.chrome = { webview: {} };
 const api = new Proxy({}, { get: (_, name) => name === 'then' ? undefined : (...a) => { calls.push([name, ...a]); return name === 'engine_job' ? { ok: true, id: 'j' + calls.length } : true; } });
 globalThis.pywebview = { api };
 globalThis.SH = { t: (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => k in v ? v[k] : m) : s };
+SH.tc = (ctx, s, v) => SH.t(s, v);   /* i18n.js's word in a context (the toast's View) */
 """
 LOAD = r"""
 eval(require('fs').readFileSync(process.env.CORE_JS, 'utf8'));
