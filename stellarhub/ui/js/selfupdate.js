@@ -33,7 +33,7 @@ function notesHTML(md) {
 }
 
 /* ---------- the dialog ---------- */
-const orb = `<svg viewBox="0 0 24 24" fill="none" class="su-logo"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--accent2)" stroke-opacity=".55" stroke-width="1.3"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--accent)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--accent2)" stroke-width="1.3"/><circle class="su-moon" cx="19.6" cy="4.4" r="1.5" style="fill:var(--accent2)"/></svg>`;
+const orb = `<svg viewBox="0 0 24 24" fill="none" class="su-logo"><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.3"/><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.3"/><circle class="su-moon" cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>`;
 const mb = n => n ? (n / 1048576 >= 10 ? Math.round(n / 1048576) : SH.fmt1(n / 1048576)) + ' MB' : '';
 const day = d => { const v = Date.parse(d); return isNaN(v) ? '' : new Date(v).toLocaleDateString(SH.i18n.locale, { day: 'numeric', month: 'long', year: 'numeric' }); };
 

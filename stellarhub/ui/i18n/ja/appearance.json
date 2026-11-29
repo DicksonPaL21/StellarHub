@@ -1,1 +1,15 @@
-{}
+{
+  "Mode": "モード",
+  "Match Windows": "Windows に合わせる",
+  "Light": "ライト",
+  "Dark": "ダーク",
+  "Match Windows follows the light or dark setting in Windows, and changes with it.": "「Windows に合わせる」では、Windows のライトまたはダークの設定に従い、変更にも追従します。",
+  "In light mode, Dusk is softer and Eclipse has the most contrast.": "ライト モードでは、夕暮れはより穏やかに、日食は最もコントラストが高くなります。",
+  "In light mode, colors are drawn a little deeper so text stays easy to read.": "ライト モードでは、文字が読みやすいように色が少し濃く表示されます。",
+  "Constellations": "星座",
+  "A few faint star lines in the margins.": "余白にかすかな星座の線をいくつか描きます。",
+  "Light mode uses a calm daylight sky. The moving stars come back in dark mode.": "ライト モードでは穏やかな昼の空を表示します。動く星はダーク モードで戻ります。",
+  "Switch to light mode": "ライト モードに切り替える",
+  "Switch to dark mode": "ダーク モードに切り替える",
+  "Match the light or dark setting of Windows": "Windows のライトまたはダークの設定に合わせる"
+}

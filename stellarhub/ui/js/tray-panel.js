@@ -122,8 +122,6 @@ addEventListener('keydown', e => { if (e.key === 'Escape') SH.call('panel_hide')
    SH.lookChanged on a theme/accent/animation change) and every time it is shown. A language change reloads it. */
 function applyLook() {
   const st = state.settings, root = document.documentElement;
-  if (st.accent) root.style.setProperty('--accent', st.accent);
-  if (st.accent2) root.style.setProperty('--accent2', st.accent2);
   if (st.theme) root.dataset.theme = st.theme;
   if (st.intensity) root.style.setProperty('--f', SH.FACT[st.intensity] / (st.animSpeed || 1));
 }
@@ -136,3 +134,4 @@ SH.lookChanged = async () => { await SH.loadSettings(); applyLook(); };
   const st = state.settings; if (st.sounds !== false && +st.soundVolume > 0) SH.sound.preload(['hover', 'hover_soft', 'click']);
 })();
 })();
+  SH.applyMode({ noEngine: true });  /* light or dark and the toned accents, as in the main window (core.js) */

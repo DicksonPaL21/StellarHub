@@ -1,1 +1,15 @@
-{}
+{
+  "Mode": "模式",
+  "Match Windows": "跟随 Windows",
+  "Light": "浅色",
+  "Dark": "深色",
+  "Match Windows follows the light or dark setting in Windows, and changes with it.": "跟随 Windows 会使用 Windows 的浅色或深色设置，并随之切换。",
+  "In light mode, Dusk is softer and Eclipse has the most contrast.": "在浅色模式下，黄昏更柔和，日食的对比度最高。",
+  "In light mode, colors are drawn a little deeper so text stays easy to read.": "在浅色模式下，颜色会略微加深，让文字保持清晰易读。",
+  "Constellations": "星座",
+  "A few faint star lines in the margins.": "边缘处几条淡淡的星座连线。",
+  "Light mode uses a calm daylight sky. The moving stars come back in dark mode.": "浅色模式使用宁静的白天天空。切换回深色模式后，移动的星星会重新出现。",
+  "Switch to light mode": "切换到浅色模式",
+  "Switch to dark mode": "切换到深色模式",
+  "Match the light or dark setting of Windows": "跟随 Windows 的浅色或深色设置"
+}

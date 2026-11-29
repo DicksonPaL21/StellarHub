@@ -3,6 +3,17 @@
 <head>
 <meta charset="utf-8">
 <title>StellarHub widget</title>
+<script>
+/* light or dark before the first paint (3.0.0), so nothing flashes: ?mode=light|dark (previews, screenshots), else the
+   setting cached by SH.applyMode (localStorage 'sh.cmode'): Light or Dark as chosen, Match Windows by the page's own
+   prefers-color-scheme (WebView2 follows Windows' apps theme), else the last resolved mode ('sh.mode'). A high-contrast
+   Windows theme keeps the dark tokens. core.js (SH.applyMode) takes over once the settings are read. */
+(function () { var d = document.documentElement, q = '', c = '', m = '', sys = '', hc = false;
+  try { q = new URLSearchParams(location.search).get('mode') || ''; } catch (e) {}
+  try { c = localStorage.getItem('sh.cmode') || ''; m = localStorage.getItem('sh.mode') || ''; } catch (e) {}
+  try { sys = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; hc = matchMedia('(forced-colors: active)').matches; } catch (e) {}
+  d.dataset.mode = q === 'light' || q === 'dark' ? q : hc ? 'dark' : c === 'light' || c === 'dark' ? c : c === 'system' ? (sys || m || 'dark') : (m || sys || 'dark'); })();
+</script>
 <link rel="stylesheet" href="css/base.css">
 <style>
   html,body{background:var(--void)}
@@ -101,7 +112,7 @@
 <div class="wrz" data-edge="nw"></div><div class="wrz" data-edge="ne"></div><div class="wrz" data-edge="sw"></div><div class="wrz" data-edge="se"></div>
 <div class="w pywebview-drag-region" id="w">
   <div class="hd pywebview-drag-region">
-    <svg class="logo" viewBox="0 0 24 24" fill="none"><defs><radialGradient id="wgShade" cx="10" cy="10.2" r="7.8" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-opacity="0"/><stop offset="1" stop-opacity=".32"/></radialGradient><mask id="wgGap"><rect width="24" height="24" fill="#fff"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" fill="none" stroke="#000" stroke-width="2.5"/></mask></defs><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--accent2)" stroke-opacity=".55" stroke-width="1.6"/><g mask="url(#wgGap)"><circle cx="12" cy="12.6" r="5.2" style="fill:var(--accent)"/><circle cx="12" cy="12.6" r="5.2" fill="url(#wgShade)"/></g><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--accent2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--accent2)"/></svg>
+    <svg class="logo" viewBox="0 0 24 24" fill="none"><defs><radialGradient id="wgShade" cx="10" cy="10.2" r="7.8" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-opacity="0"/><stop offset="1" stop-opacity=".32"/></radialGradient><mask id="wgGap"><rect width="24" height="24" fill="#fff"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" fill="none" stroke="#000" stroke-width="2.5"/></mask></defs><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><g mask="url(#wgGap)"><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><circle cx="12" cy="12.6" r="5.2" fill="url(#wgShade)"/></g><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>
     <span>StellarHub</span><span class="sp pywebview-drag-region"></span>
     <button id="sizeBtn" title="Small version" data-t-attr="title"><svg class="i" viewBox="0 0 24 24"><path d="M4 14h6v6M20 10h-6V4M14 10l6-6M10 14l-6 6"/></svg></button>
     <button id="openMain" title="Open StellarHub" data-t-attr="title"><svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9"/><path d="M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></button>

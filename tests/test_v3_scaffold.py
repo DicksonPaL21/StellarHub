@@ -169,14 +169,13 @@ class InterfaceSettings(unittest.TestCase):
         core = read("js", "core.js")
         block = re.search(r"/\* ---------- color mode \(WP1\) ----------(.*?)/\* ---------- end of color mode \(WP1\) ---------- \*/", core, re.S)
         self.assertIsNotNone(block)
-        for fn in ("function resolveMode()", "function applyMode()", "function tone("):
+        for fn in ("function resolveMode()", "function applyMode(", "function tone("):
             self.assertIn(fn, block.group(1))
         self.assertRegex(core, r"\n  resolveMode, applyMode, tone,\n")
-        self.assertIn("/* weekly x (WP4) */", core)
-        out = run_core("out([SH.resolveMode(), SH.tone('#FF7A66', 'light'), typeof SH.applyMode()]);")
-        self.assertEqual(out, ["dark", "#FF7A66", "undefined"])   # dark until WP1, as in 2.x
+        out = run_core("out([SH.resolveMode(), SH.tone('#FF7A66', 'light'), SH.tone('#FF7A66', 'dark'), typeof SH.applyMode()]);")
+        self.assertEqual(out, ["dark", "#BE3F2F", "#FF7A66", "string"])   # WP1 landed: tests/test_color_mode.py has the rest
         from stellarhub.api import Api
-        self.assertTrue(Api().set_color_mode(True))                # the engine side of applyMode(), a no-op until WP1
+        self.assertTrue(Api().set_color_mode(True))                # no window yet: nothing to paint, still fine
 
 
 @unittest.skipUnless(shutil.which("node"), "needs Node.js")

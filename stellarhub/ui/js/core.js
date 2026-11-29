@@ -234,14 +234,91 @@ function setSetting(key, val) {
 }
 
 /* ---------- color mode (WP1) ----------
-   Light mode (3.0.0). The contract is frozen here; WP1 writes the bodies inside this block only.
-   resolveMode() -> 'light' | 'dark': the setting colorMode, for 'system' Windows' apps theme. applyMode(): sets
-   html[data-mode], the toned accents, --on-accent, --brand/--brand2, saves localStorage 'sh.mode', emits 'look', tells the
-   engine (set_color_mode). tone(hex, mode): the accent drawn deep enough to read in light mode (unchanged in dark).
-   Until then StellarHub stays dark, as in 2.x (index.html's head script honours ?mode= for previews only). */
-function resolveMode() { return ROOT.dataset.mode === 'light' ? 'light' : 'dark'; }
-function applyMode() {}
-function tone(hex) { return hex; }
+   Light mode (3.0.0). resolveMode() -> 'light' | 'dark': the setting colorMode first; for 'system' (Match Windows)
+   Windows' apps theme as the engine read it (state.appsLight: info() at the start, then SH.emit('systheme', { light })
+   from startup.watch_system_theme), else the page's own prefers-color-scheme (WebView2 follows the same setting live).
+   ?mode=light|dark forces it (sample mode, screenshots); a high-contrast Windows theme (forced-colors) keeps the dark
+   tokens and lets Windows force its colors. applyMode(): html[data-mode], the toned accents (--accent, --accent2), the raw
+   ones (--brand, --brand2: the logo planet, the 3D lights, the sky), localStorage 'sh.mode' / 'sh.cmode' for the head
+   scripts' first paint, 'look' (unless o.quiet: applyLook emits it itself) and set_color_mode for the window frame.
+   --on-accent comes from base.css (white on the deeper accents in light mode). tone(hex, mode): in light mode the
+   color drawn deeper in OKLCH (same hue, as colorful for its lightness, chroma lowered only to stay in sRGB) until it
+   reads on white (>= 4.8:1) and on the darkest light ground, Dusk's #E9EDF4 (>= 4.5:1); a color that already does is
+   left as it is. Dark: unchanged. */
+const MODE_Q = (() => { try { const m = new URLSearchParams(location.search).get('mode'); return m === 'light' || m === 'dark' ? m : ''; } catch { return ''; } })();
+const mq = q => { try { return matchMedia(q); } catch { return null; } };
+const lightMQ = mq('(prefers-color-scheme: light)'), forcedMQ = mq('(forced-colors: active)');
+function resolveMode() {
+  if (MODE_Q) return MODE_Q;
+  if (forcedMQ && forcedMQ.matches) return 'dark';
+  const c = state.settings.colorMode;
+  if (c === 'light' || c === 'dark') return c;
+  if (typeof state.appsLight === 'boolean') return state.appsLight ? 'light' : 'dark';
+  return lightMQ && lightMQ.matches ? 'light' : 'dark';
+}
+const srgbLin = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4;
+const linSrgb = v => v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055;
+const hexRgb = hex => {
+  const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || '').trim()); if (!m) return null;
+  const h = m[1].length === 3 ? m[1].replace(/./g, '$&$&') : m[1];
+  return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+};
+const rgbHex = c => '#' + c.map(v => Math.round(Math.min(1, Math.max(0, v)) * 255).toString(16).padStart(2, '0')).join('').toUpperCase();
+const lumOf = c => { const [r, g, b] = c.map(srgbLin); return .2126 * r + .7152 * g + .0722 * b; };
+function oklch(c) {
+  const [r, g, b] = c.map(srgbLin);
+  const l = Math.cbrt(.4122214708 * r + .5363325363 * g + .0514459929 * b), m = Math.cbrt(.2119034982 * r + .6806995451 * g + .1073969566 * b), s = Math.cbrt(.0883024619 * r + .2817188376 * g + .6299787005 * b);
+  const L = .2104542553 * l + .7936177850 * m - .0040720468 * s, A = 1.9779984951 * l - 2.4285922050 * m + .4505937099 * s, B = .0259040371 * l + .7827717662 * m - .8086757660 * s;
+  return [L, Math.hypot(A, B), Math.atan2(B, A)];
+}
+function fromOklch(L, C, h) {
+  const A = C * Math.cos(h), B = C * Math.sin(h);
+  const l = (L + .3963377774 * A + .2158037573 * B) ** 3, m = (L - .1055613458 * A - .0638541728 * B) ** 3, s = (L - .0894841775 * A - 1.2914855480 * B) ** 3;
+  return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.7076147010 * s];
+}
+const LIGHT_GROUND = lumOf(hexRgb('#E9EDF4'));  /* the darkest ground of the three light themes (Dusk) */
+const reads = c => { const y = lumOf(c); return 1.05 / (y + .05) >= 4.8 && (LIGHT_GROUND + .05) / (y + .05) >= 4.5; };
+const toneCache = new Map();
+function tone(hex, mode) {
+  if (mode !== 'light') return hex;
+  const c = hexRgb(hex); if (!c) return hex;
+  if (reads(c)) return hex;
+  const key = rgbHex(c); if (toneCache.has(key)) return toneCache.get(key);
+  const [L0, C0, h] = oklch(c); let out = '#000000';
+  for (let L = L0; L > 0; L -= .004) {
+    let C = Math.max(C0, Math.min(.165, C0 * (L0 / L) ** .75)), lin = fromOklch(L, C, h);  /* as colorful for its new lightness, never neon */
+    while (C > 1e-4 && lin.some(v => v < -1e-4 || v > 1 + 1e-4)) { C *= .96; lin = fromOklch(L, C, h); }
+    const rgb = lin.map(v => linSrgb(Math.min(1, Math.max(0, v)))), hx = rgbHex(rgb);
+    if (reads(hexRgb(hx))) { out = hx; break; }
+  }
+  if (toneCache.size > 64) toneCache.clear();
+  toneCache.set(key, out); return out;
+}
+let toldLight = null;
+function applyMode(o = {}) {
+  const mode = resolveMode(), st = state.settings, was = ROOT.dataset.mode;
+  const a = st.accent || DEFAULTS.accent, b = st.accent2 || DEFAULTS.accent2;
+  const set = () => {
+    ROOT.dataset.mode = mode;
+    ROOT.style.setProperty('--brand', a); ROOT.style.setProperty('--brand2', b);
+    ROOT.style.setProperty('--accent', tone(a, mode)); ROOT.style.setProperty('--accent2', tone(b, mode));
+  };
+  /* a real switch (not the first paint) cross-fades the whole window in 250 ms x --f; at intensity min it is instant */
+  const fade = was && was !== mode && o.fade !== false && SH.booted && effInt() !== 'min' && typeof document.startViewTransition === 'function' && !document.hidden;
+  if (fade) { try { document.startViewTransition(() => { set(); emit('look'); }); } catch { set(); } } else set();
+  try { localStorage.setItem('sh.mode', mode); localStorage.setItem('sh.cmode', st.colorMode || 'system'); } catch {}
+  if (!o.quiet && !fade) emit('look');
+  const light = mode === 'light';
+  if (light !== toldLight && !o.noEngine) { toldLight = light; call('set_color_mode', light); }
+  return mode;
+}
+/* Windows switching between light and dark (Match Windows): the engine's event, and the page's own media query, which
+   says the same thing (whichever comes first; applyMode is idempotent). Nothing else: no toast, no sound. */
+const followSystem = () => { if ((state.settings.colorMode || 'system') === 'system' && !MODE_Q) applyMode(); };
+on('systheme', d => { if (d && typeof d.light === 'boolean') { state.appsLight = d.light; followSystem(); } });
+if (lightMQ && lightMQ.addEventListener) lightMQ.addEventListener('change', () => { if (typeof state.appsLight === 'boolean') state.appsLight = lightMQ.matches; followSystem(); });
+if (forcedMQ && forcedMQ.addEventListener) forcedMQ.addEventListener('change', followSystem);
+call('info').then(i => { if (i && typeof i.appsLight === 'boolean' && i.appsLight !== state.appsLight) { state.appsLight = i.appsLight; followSystem(); } });
 /* ---------- end of color mode (WP1) ---------- */
 
 /* ---------- springs ---------- */

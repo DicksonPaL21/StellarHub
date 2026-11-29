@@ -1,1 +1,15 @@
-{}
+{
+  "Mode": "Режим",
+  "Match Windows": "Как в Windows",
+  "Light": "Светлый",
+  "Dark": "Тёмный",
+  "Match Windows follows the light or dark setting in Windows, and changes with it.": "«Как в Windows» следует светлому или тёмному режиму Windows и меняется вместе с ним.",
+  "In light mode, Dusk is softer and Eclipse has the most contrast.": "В светлом режиме «Сумерки» мягче, а у «Затмения» самый высокий контраст.",
+  "In light mode, colors are drawn a little deeper so text stays easy to read.": "В светлом режиме цвета чуть темнее, чтобы текст легко читался.",
+  "Constellations": "Созвездия",
+  "A few faint star lines in the margins.": "Несколько едва заметных линий созвездий по краям.",
+  "Light mode uses a calm daylight sky. The moving stars come back in dark mode.": "В светлом режиме спокойное дневное небо. Движущиеся звёзды вернутся в тёмном режиме.",
+  "Switch to light mode": "Включить светлый режим",
+  "Switch to dark mode": "Включить тёмный режим",
+  "Match the light or dark setting of Windows": "Светлый или тёмный режим, как в Windows"
+}

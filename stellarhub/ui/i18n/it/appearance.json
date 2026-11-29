@@ -1,1 +1,15 @@
-{}
+{
+  "Mode": "Modalità",
+  "Match Windows": "Come Windows",
+  "Light": "Chiara",
+  "Dark": "Scura",
+  "Match Windows follows the light or dark setting in Windows, and changes with it.": "Come Windows segue l’impostazione chiara o scura di Windows e cambia insieme a essa.",
+  "In light mode, Dusk is softer and Eclipse has the most contrast.": "In modalità chiara, Crepuscolo è più morbido ed Eclissi ha il contrasto più alto.",
+  "In light mode, colors are drawn a little deeper so text stays easy to read.": "In modalità chiara, i colori sono un po’ più scuri, così il testo resta facile da leggere.",
+  "Constellations": "Costellazioni",
+  "A few faint star lines in the margins.": "Qualche tenue linea di stelle ai margini.",
+  "Light mode uses a calm daylight sky. The moving stars come back in dark mode.": "La modalità chiara usa un cielo diurno tranquillo. Le stelle in movimento tornano in modalità scura.",
+  "Switch to light mode": "Passa alla modalità chiara",
+  "Switch to dark mode": "Passa alla modalità scura",
+  "Match the light or dark setting of Windows": "Segui l’impostazione chiara o scura di Windows"
+}

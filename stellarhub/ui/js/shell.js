@@ -5,7 +5,10 @@ const { $, $$, ROOT, state, Spring, EASE, anim, assemble, tickers, ic, MODS, mod
 const S = () => state.settings;
 
 /* ================= stars ================= */
-/* WP1: light mode draws a daylight sky here instead (faint constellations in the gutters, drawn once; spec 1.7) */
+/* Light mode (3.0.0) draws a daylight sky instead (drawDaylight below): no moving stars, no twinkle, no shooting stars,
+   no warp streaks; with Stardust on, a few faint constellations in the gutters, drawn once. */
+SH.icons.add({ sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/>',
+  moon: '<path d="M19.5 14.6A8 8 0 0 1 9.4 4.5a8 8 0 1 0 10.1 10.1Z"/>' });
 const cv = $('#stars'), cx = cv.getContext('2d'); let SW = 0, SH_ = 0, DPR = 1;
 let stars = [];
 const star = () => ({ x: Math.random(), y: Math.random(), z: .15 + Math.random() * .85, r: Math.random() * 1.1 + .25, p: Math.random() * 6.28, tw: .4 + Math.random() * 1.4 });
@@ -42,6 +45,7 @@ function drawStars(dt, t) {
   if (!Number.isFinite(warp.v)) warp.set(0);
   mouse.x.step(dt); mouse.y.step(dt); warp.step(dt); starAlpha.t = S().stars ? 1 : 0; starAlpha.step(dt);
   if (starAlpha.v < .01) { if (!starCleared) { cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, SW, SH_); starCleared = true; } return; }
+  if (ROOT.dataset.mode === 'light') { drawDaylight(); return; }
   /* The stars drift less than 10 px per second and twinkle slowly: redrawing the whole canvas every frame buys
      nothing. They are redrawn at 25 fps (10 fps on battery) unless something quick happens (camera flight, mouse
      depth, a shooting star), and a still canvas costs the compositor nothing. */
@@ -92,6 +96,39 @@ function drawStars(dt, t) {
     cx.globalAlpha = (k & 15) / 15; cx.fillStyle = k >= 16 ? '#e6f2ff' : '#a9bddc'; const a = bk[k];
     for (let i = 0; i < a.length; i += 3) { const x = a[i], y = a[i + 1], r = a[i + 2];
       if (r < 1.05) cx.fillRect(x - r, y - r, r * 2, r * 2); else { cx.beginPath(); cx.arc(x, y, r, 0, 6.283); cx.fill(); } }
+  }
+  cx.globalAlpha = 1;
+}
+/* The daylight sky: 7 small figures of 4-6 dots joined by 0.75 px lines, in --ink at 7-9 %, only in the side gutters
+   (the panels own the middle). Drawn when something changed (size, look, the setting fading in or out) and when mouse
+   depth moves them, by 4 px at most; otherwise this returns at once and the canvas stays as it is: nothing per frame. */
+let figs = null, dayKey = '', dayInk = '#0E1626';
+SH.on('look', () => { dayInk = getComputedStyle(ROOT).getPropertyValue('--ink').trim() || '#0E1626'; });
+function makeFigs() {
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  figs = Array.from({ length: 7 }, (_, i) => {
+    const n = 4 + Math.floor(rnd() * 3), pts = [];
+    let x = 0, y = 0;
+    for (let k = 0; k < n; k++) { pts.push([x, y, .9 + rnd() * .9]); x += 10 + rnd() * 22; y += (rnd() - .5) * 34; }
+    return { side: i % 2, fy: (i + .6) / 7.4, gx: rnd(), z: .4 + rnd() * .6, pts };
+  });
+}
+function drawDaylight() {
+  if (!figs) makeFigs();
+  const st = S(), par = st.parallax && SH.effInt() !== 'min' && !state.lite ? 1 : 0;
+  const ox = mouse.x.v * 4 * par, oy = mouse.y.v * 3 * par;
+  const key = `${SW}x${SH_}|${ox.toFixed(1)}|${oy.toFixed(1)}|${starAlpha.v.toFixed(2)}|${dayInk}`;
+  if (!starDirty && key === dayKey) return;
+  starDirty = false; starCleared = false; dayKey = key;
+  cx.setTransform(DPR, 0, 0, DPR, 0, 0); cx.clearRect(0, 0, SW, SH_);
+  const gut = Math.max(36, Math.min(170, SW * .085)), top = 76, bot = Math.max(top + 1, SH_ - 40);
+  cx.fillStyle = cx.strokeStyle = dayInk; cx.lineWidth = .75; cx.lineCap = 'round';
+  for (const f of figs) {
+    const span = f.pts[f.pts.length - 1][0], room = Math.max(0, gut - 12 - span);
+    const bx = (f.side ? SW - gut : 0) + 6 + room * f.gx, by = top + (bot - top) * f.fy, dx = ox * f.z, dy = oy * f.z;
+    const P = f.pts.map(([x, y]) => [bx + Math.min(x, gut - 12) - dx, by + y - dy]);
+    cx.globalAlpha = .07 * starAlpha.v; cx.beginPath(); P.forEach(([x, y], k) => k ? cx.lineTo(x, y) : cx.moveTo(x, y)); cx.stroke();
+    cx.globalAlpha = .09 * starAlpha.v; P.forEach(([x, y], k) => { cx.beginPath(); cx.arc(x, y, f.pts[k][2], 0, 6.283); cx.fill(); });
   }
   cx.globalAlpha = 1;
 }
@@ -396,7 +433,10 @@ const BUILTIN = [
   { t: SH.t('Change the sound volume'), go: 'settings', section: 'sound', ic: 'speaker' },
   { t: SH.t('Change the Home view'), go: 'settings', section: 'home', ic: 'layers' },
   { t: SH.t('Check for StellarHub updates'), go: 'settings', section: 'updates', ic: 'download' },
-  /* WP1: the 3 color mode actions (Switch to light mode, Switch to dark mode, Match Windows) go here */
+  /* light mode (3.0.0): each shows only while it would change something */
+  { t: SH.t('Switch to light mode'), ic: 'sun', run: () => setColorMode('light'), when: () => S().colorMode !== 'light' },
+  { t: SH.t('Switch to dark mode'), ic: 'moon', run: () => setColorMode('dark'), when: () => S().colorMode !== 'dark' },
+  { t: SH.t('Match the light or dark setting of Windows'), ic: 'windows', run: () => setColorMode('system'), when: () => (S().colorMode || 'system') !== 'system' },
 ];
 /* g is the group id (compared below); its name is translated when shown */
 const GROUP = { Modules: SH.t('Modules'), Sections: SH.t('Sections'), Actions: SH.t('Actions') };
@@ -510,25 +550,30 @@ function sectionHTML(id) {
   if (SH.settingsSections[id]) return SH.settingsSections[id].html();
   const st = S(), t = SH.t;
   switch (id) {
-    /* WP1: the new first row "Mode" (colorMode: Match Windows, Light, Dark), the light-mode hint under Theme and the note
-       under Colors go in this case */
+    /* light mode (3.0.0): the first row is the mode; the hint under Theme and the note under Colors show in light mode only
+       (.lm-only, base.css), so they follow a Windows switch with the sheet open */
     case 'look': return `<h3>${t('Appearance')}</h3><p>${t('How StellarHub looks.')}</p>
-      <div class="set"><div class="lbl">${t('Theme')}</div>${seg('theme', [['deep', t('Deep space')], ['dusk', t('Dusk')], ['eclipse', t('Eclipse')]])}</div>
-      <div class="set"><div class="lbl">${t('Colors')}</div><div class="sw-row" id="swatches">${ACCENTS.map(([a, b, n]) => `<button class="swatch${st.accent === a && st.accent2 === b ? ' on' : ''}" style="--s:${a};--s2:${b}" data-a="${a}" data-b="${b}" aria-label="${n}" title="${n}"></button>`).join('')}
+      <div class="set"><div class="lbl"><div>${t('Mode')}<span>${t('Match Windows follows the light or dark setting in Windows, and changes with it.')}</span></div></div>${seg('colorMode', [['system', t('Match Windows')], ['light', t('Light')], ['dark', t('Dark')]])}</div>
+      <div class="set"><div class="lbl"><div>${t('Theme')}<span class="lm-only">${t('In light mode, Dusk is softer and Eclipse has the most contrast.')}</span></div></div>${seg('theme', [['deep', t('Deep space')], ['dusk', t('Dusk')], ['eclipse', t('Eclipse')]])}</div>
+      <div class="set"><div class="lbl"><div>${t('Colors')}<span class="lm-only">${t('In light mode, colors are drawn a little deeper so text stays easy to read.')}</span></div></div><div class="sw-row" id="swatches">${ACCENTS.map(([a, b, n]) => `<button class="swatch${st.accent === a && st.accent2 === b ? ' on' : ''}" style="--s:${a};--s2:${b}" data-a="${a}" data-b="${b}" aria-label="${n}" title="${n}"></button>`).join('')}
         <button class="swatch custom${ACCENTS.some(([a, b]) => st.accent === a && st.accent2 === b) ? '' : ' on'}" id="swCustom" style="--s:${st.accent};--s2:${st.accent2}" aria-label="${t('Custom colors')}" title="${t('Custom colors')}"><span>${ic('plus')}</span></button></div>
         <div class="cpick-row" id="cpickRow"${ACCENTS.some(([a, b]) => st.accent === a && st.accent2 === b) ? ' hidden' : ''}><span>${t('Primary')}</span><input type="color" data-color="accent" value="${st.accent}" aria-label="${t('Primary color')}"><span>${t('Secondary')}</span><input type="color" data-color="accent2" value="${st.accent2}" aria-label="${t('Secondary color')}"></div></div>
       <div class="set"><div class="lbl"><div>${t('Interface size')}<span>${t('Automatic picks the one that best fits your screen ({pct}%).', { pct: Math.round(autoZoom * 100) })}</span><span class="zn" id="zoomNote">${zoomNote()}</span></div><button class="btn sm sec" data-act="autozoom">${ic('sparkle')}${t('Automatic')}</button></div>${seg('zoom', ZOOMS)}</div>
       <div class="set"><div class="lbl">${t('Density')}</div>${seg('density', [['comfortable', t('Comfortable')], ['compact', t('Compact')]])}</div>
       <div class="set"><div class="lbl">${t('Corners')}</div>${seg('corners', [['soft', t('Very round')], ['mid', t('Round')], ['sharp', t('Square')]])}</div>
       ${rng('panelAlpha', t('Solid panels'), t('Raise it so the stars show less behind the panels.'), 1, 2, .05, RNG_FMT.panelAlpha)}`;
-    /* WP1: in light mode Stardust reads "Constellations", the star rows are hidden and one note line says why */
+    /* light mode (3.0.0): Stardust reads "Constellations", the star rows are hidden and one note line says why (.lm-only
+       and .dm-only, base.css: they follow the mode as it changes) */
     case 'background': return `<h3>${t('Background')}</h3><p>${t('The space behind everything.')}</p>
-      ${tog('stars', t('Stardust'), t('The animated background.'))}
+      <p class="set-note lm-only">${t('Light mode uses a calm daylight sky. The moving stars come back in dark mode.')}</p>
+      <div class="set inline"><div class="lbl"><div><i class="alt dm-only">${t('Stardust')}</i><i class="alt lm-only">${t('Constellations')}</i><span class="dm-only">${t('The animated background.')}</span><span class="lm-only">${t('A few faint star lines in the margins.')}</span></div></div><button class="toggle${st.stars ? ' on' : ''}" data-key="stars" aria-label="${t('Stardust')}"><i></i></button></div>
+      <div class="dm-only">
       ${rng('starCount', t('Number of stars'), '', 0, 900, 10, RNG_FMT.starCount)}
       ${rng('starSpeed', t('Drift speed'), t('How fast they move.'), 0, 4, .1, RNG_FMT.starSpeed)}
       ${rng('starBright', t('Brightness'), '', .2, 2, .05, RNG_FMT.starBright)}
       ${tog('twinkle', t('Twinkle'), t('The stars twinkle softly.'))}
       ${tog('shooting', t('Shooting stars'), t('Every now and then one goes by.'))}
+      </div>
       ${rng('nebula', t('Nebula'), t('The colored glow in the corners.'), 0, 2, .05, RNG_FMT.nebula)}`;
     case 'motion': return `<h3>${t('Animation')}</h3><p>${t('How much the interface moves.')}</p>
       <div class="set"><div class="lbl">${t('Intensity')}</div>${seg('intensity', [['max', t('Maximum')], ['normal', t('Normal')], ['min', t('Minimum')]])}<div class="hint" id="intHint">${INT_HINT[st.intensity]}</div></div>
@@ -594,7 +639,7 @@ function sectionHTML(id) {
       <div class="upd-state" id="updState"></div>
       ${tog('autoUpdate', t('Check for updates automatically'), t('When the app opens and every few hours. Big versions (like 2.0.0) are announced with a window, and small fixes (like 1.2.3) wait here.'))}
       ${tog('autoUpdateFeatures', t('Install new features automatically'), t('Versions with new features (like 1.2.0) download in the background and install the next time you open StellarHub. Turn it off to choose each time.'))}`;
-    case 'about': return `<div class="about-h"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" style="fill:var(--accent)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)" style="stroke:var(--accent2)" stroke-width="1.4"/><circle cx="20.2" cy="8.3" r="1.5" style="fill:var(--accent2)"/></svg>
+    case 'about': return `<div class="about-h"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" style="fill:var(--brand)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(-24 12 12)" style="stroke:var(--brand2)" stroke-width="1.4"/><circle cx="20.2" cy="8.3" r="1.5" style="fill:var(--brand2)"/></svg>
         <div><h3>StellarHub</h3><p>${t('Version {v}. The control center for your PC.', { v: state.version + (state.portable ? ' ' + t('(portable)') : '') })}</p></div></div>
       <div class="set inline"><div class="lbl"><div>${t('Created by')}<span>${t('Esteban Arosemena and Claude')}</span></div></div></div>
       <div class="set inline"><div class="lbl"><div>${t('Source code')}<span>${t('Free software under the GNU GPLv3 license.')} github.com/estebanarosemena/StellarHub</span></div></div><button class="btn sec" data-act="github">${ic('external')}${t('Open in GitHub')}</button></div>
@@ -725,13 +770,18 @@ async function setLanguage(code, btn) {
   try { sessionStorage.setItem('sh.reopenSettings', 'language'); } catch {}
   anim(document.body, [{ opacity: 1 }, { opacity: 0 }], { d: 220 }).finished.then(() => location.reload(), () => location.reload());
 }
+/* the palette's three color mode actions: saved like the Appearance row (which follows, if the sheet is open) */
+function setColorMode(v) {
+  applySetting('colorMode', v);
+  const s = $('.seg[data-key="colorMode"]', sheet); if (s) { $$('button', s).forEach(x => x.classList.toggle('on', x.dataset.v === v)); placeSeg(s); }
+}
 function applySetting(key, val) {
   if (key === 'zoom' || key === 'theme' || key === 'density' || key === 'language' || key === 'intensity') { SH.setSetting(key, val); }
   else SH.setSetting(key, val);
   if (key === 'intensity') { applyLook(); const h = $('#intHint'); if (h) { h.textContent = INT_HINT[val]; anim(h, [{ opacity: 0, transform: 'translate3d(0,4px,0)' }, { opacity: 1, transform: 'none' }], { d: 260 }); } }
   if (['theme', 'density', 'corners', 'twinkle', 'shooting', 'quickActions', 'countUp'].includes(key)) applyLook();
   if (key === 'zoom') applyZoom();
-  /* WP1: colorMode -> SH.applyMode() */
+  if (key === 'colorMode') SH.applyMode();
   if (key === 'startWithWindows') SH.call('set_autostart', !!val).then(r => { if (r === false) toast(SH.t('Windows did not allow changing automatic startup.')); });
   if (key === 'teleRate' && SH.tele.setRate) SH.tele.setRate(+val);
   if (key === 'registryCleaner' && val) toast(SH.t('The Registry tab is now in Super Optimizer. Every fix is backed up; you can restore it from Settings > Backups and restore.'));
@@ -802,7 +852,7 @@ function applyLook() {
   ROOT.style.setProperty('--f', SH.FACT[SH.effInt()] / (st.animSpeed || 1)); ROOT.style.setProperty('--accent', st.accent); ROOT.style.setProperty('--accent2', st.accent2);
   ROOT.style.setProperty('--pa', st.panelAlpha); ROOT.style.setProperty('--neb', st.nebula); ROOT.dataset.neb = st.nebula > 1 ? 'hi' : 'lo';
   if (stars.length !== st.starCount) makeStars(st.starCount);
-  /* WP1: SH.applyMode() (mode, toned accents, --brand) before 'look' */
+  SH.applyMode({ quiet: true });  /* light or dark, the toned accents and --brand (core.js), before 'look' */
   SH.emit('look');
 }
 function applyAll() { applyLook(); applyZoom(); syncAllTabs(); SH.power && SH.power.set(SH.power.forced); }

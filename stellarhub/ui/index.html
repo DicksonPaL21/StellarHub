@@ -6,10 +6,15 @@
 <title>StellarHub</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='12' cy='12' r='3.2' fill='%23FF7A66'/%3E%3Cellipse cx='12' cy='12' rx='10' ry='4' transform='rotate(-24 12 12)' fill='none' stroke='%239ED6FF' stroke-width='1.4'/%3E%3C/svg%3E">
 <script>
-/* light or dark before the first paint (3.0.0), so nothing flashes. WP1: the real choice goes in here (the last resolved
-   mode, localStorage 'sh.mode', else matchMedia). Until then only ?mode=light|dark (previews, screenshots) changes it. */
-(function () { var m = ''; try { m = new URLSearchParams(location.search).get('mode') || ''; } catch (e) {}
-  document.documentElement.dataset.mode = m === 'light' ? 'light' : 'dark'; })();
+/* light or dark before the first paint (3.0.0), so nothing flashes: ?mode=light|dark (previews, screenshots), else the
+   setting cached by SH.applyMode (localStorage 'sh.cmode'): Light or Dark as chosen, Match Windows by the page's own
+   prefers-color-scheme (WebView2 follows Windows' apps theme), else the last resolved mode ('sh.mode'). A high-contrast
+   Windows theme keeps the dark tokens. core.js (SH.applyMode) takes over once the settings are read. */
+(function () { var d = document.documentElement, q = '', c = '', m = '', sys = '', hc = false;
+  try { q = new URLSearchParams(location.search).get('mode') || ''; } catch (e) {}
+  try { c = localStorage.getItem('sh.cmode') || ''; m = localStorage.getItem('sh.mode') || ''; } catch (e) {}
+  try { sys = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; hc = matchMedia('(forced-colors: active)').matches; } catch (e) {}
+  d.dataset.mode = q === 'light' || q === 'dark' ? q : hc ? 'dark' : c === 'light' || c === 'dark' ? c : c === 'system' ? (sys || m || 'dark') : (m || sys || 'dark'); })();
 </script>
 <style>
 /* loading screen: on the very first paint, before the stylesheets and scripts, gone once the app is ready (shell.js) */
@@ -27,6 +32,11 @@
 @keyframes btBreath{50%{transform:scale(1.06)}}
 @keyframes btBar{from{left:-38%}to{left:100%}}
 @media (prefers-reduced-motion:reduce){#boot .moon,#boot .planet{animation:none}#boot .bar i{animation:none;left:0;width:100%;opacity:.5}}
+/* light mode: the same planet on the daylight ground */
+html[data-mode=light] #boot{background:radial-gradient(600px 360px at 50% 46%,rgba(158,214,255,.22),transparent 70%),#F3F6FB;color:#0E1626}
+html[data-mode=light] #boot svg{filter:drop-shadow(0 6px 16px rgba(191,63,43,.22))}
+html[data-mode=light] #boot .bar{background:rgba(14,22,38,.09)}
+html[data-mode=light] #boot .msg{color:rgba(14,22,38,.62)}
 </style>
 <link rel="preload" href="fonts/onest-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/unbounded-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -66,7 +76,7 @@
 
 <header class="top">
   <div class="brand" id="brand" title="Go Home">
-    <svg viewBox="0 0 24 24" fill="none"><defs><radialGradient id="brandShade" cx="10" cy="10.2" r="7.8" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-opacity="0"/><stop offset="1" stop-opacity=".32"/></radialGradient><mask id="brandGap"><rect width="24" height="24" fill="#fff"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" fill="none" stroke="#000" stroke-width="2.5"/></mask></defs><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--accent2)" stroke-opacity=".55" stroke-width="1.6"/><g mask="url(#brandGap)"><circle cx="12" cy="12.6" r="5.2" style="fill:var(--accent)"/><circle cx="12" cy="12.6" r="5.2" fill="url(#brandShade)"/></g><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--accent2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--accent2)"/></svg>
+    <svg viewBox="0 0 24 24" fill="none"><defs><radialGradient id="brandShade" cx="10" cy="10.2" r="7.8" gradientUnits="userSpaceOnUse"><stop offset=".35" stop-opacity="0"/><stop offset="1" stop-opacity=".32"/></radialGradient><mask id="brandGap"><rect width="24" height="24" fill="#fff"/><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" fill="none" stroke="#000" stroke-width="2.5"/></mask></defs><path d="M1.8 12.6A10.2 3 0 0 1 22.2 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-opacity=".55" stroke-width="1.6"/><g mask="url(#brandGap)"><circle cx="12" cy="12.6" r="5.2" style="fill:var(--brand)"/><circle cx="12" cy="12.6" r="5.2" fill="url(#brandShade)"/></g><path d="M22.2 12.6A10.2 3 0 0 1 1.8 12.6" transform="rotate(-20 12 12.6)" style="stroke:var(--brand2)" stroke-width="1.6"/><circle cx="19.6" cy="4.4" r="1.5" style="fill:var(--brand2)"/></svg>
     StellarHub
   </div>
   <button class="search" id="searchBtn" aria-label="Search" data-t-attr="aria-label">
