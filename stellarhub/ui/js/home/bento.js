@@ -206,7 +206,9 @@ function mount(el, ctx) {
   tiles.forEach(t => {
     t.b.addEventListener('pointermove', e => {
       if (SH.effInt() === 'min') return;
-      const r = t.b.getBoundingClientRect(); const nx = (e.clientX - r.left) / r.width * 2 - 1, ny = (e.clientY - r.top) / r.height * 2 - 1;
+      /* clamped: a tile being stretched (js/glassfx.js) keeps the pointer captured, so it may be past the edge */
+      const r = t.b.getBoundingClientRect(), cl = v => Math.max(-1, Math.min(1, v));
+      const nx = cl((e.clientX - r.left) / r.width * 2 - 1), ny = cl((e.clientY - r.top) / r.height * 2 - 1);
       const big = r.width > 260 ? .6 : 1;
       t.rx.t = -ny * 7 * big; t.ry.t = nx * 9 * big; t.lift.t = 1;
       t.b.style.setProperty('--mx', ((nx + 1) * 50).toFixed(1) + '%'); t.b.style.setProperty('--my', ((ny + 1) * 50).toFixed(1) + '%');
@@ -215,7 +217,8 @@ function mount(el, ctx) {
     t.b.addEventListener('pointerleave', () => { t.b.classList.remove('hot'); t.rx.t = 0; t.ry.t = 0; t.lift.t = 0; if (t.b.dataset.comp === 'gpu') gfan.boost.t = 0; });
     t.b.addEventListener('click', () => ctx.openComponent(t.b.dataset.comp, t.b));
     t.b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ctx.openComponent(t.b.dataset.comp); } });
-    t.b.addEventListener('pointerdown', () => anim(t.b, [{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: .4 }, { transform: 'scale(1)' }], { d: 320, e: EASE.out }));
+    /* with Liquid glass on (js/glassfx.js) the press is its own */
+    t.b.addEventListener('pointerdown', e => !(SH.glassfx && SH.glassfx.took(e)) && anim(t.b, [{ transform: 'scale(1)' }, { transform: 'scale(.97)', offset: .4 }, { transform: 'scale(1)' }], { d: 320, e: EASE.out }));
   });
   offs.push(SH.tele.on(read)); read();
   barEl = {};

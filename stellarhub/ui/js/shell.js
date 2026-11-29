@@ -497,6 +497,8 @@ $('#palRes').addEventListener('pointermove', e => { const b = e.target.closest('
 /* the item's own sound follows (the view it opens, the settings sheet...): the click on it stays silent */
 function runItem(it) { if (!it) return; SH.sound.claim(); closePal(true); setTimeout(() => { if (it.run) it.run(); else go(it.go, { tab: it.tab, section: it.section }); }, 90 * motion()); }
 SH.openPalette = openPal;
+/* the palette's items and a dock icon's status line, for the dock peek (js/glassfx.js) */
+SH.paletteItems = paletteItems; SH.dockStatus = dockStatus;
 
 /* ================= settings ================= */
 const ACCENTS = [['#FF7A66', '#9ED6FF', SH.t('Coral and ice')], ['#9ED6FF', '#FF9E7A', SH.t('Ice and coral')], ['#F4C26B', '#8FD3E8', SH.t('Amber')], ['#7FE0B4', '#FFB08A', SH.t('Mint')], ['#FF8FB1', '#A6E3FF', SH.t('Pink')], ['#C9D4E8', '#FF7A66', SH.t('Silver')]];
@@ -581,6 +583,7 @@ function sectionHTML(id) {
       ${tog('camera', t('Camera flights'), t('The zoom that flies through the scene when you switch modules.'))}
       ${tog('parallax', t('Mouse depth'), t('The layers shift slightly as you move the mouse.'))}
       ${tog('countUp', t('Counting numbers'), t('Figures count up to their value when they appear.'))}
+      ${tog('liquidGlass', t('Liquid glass'), t('Buttons and tiles give a little under your finger or mouse. Hold a dock icon or a Home tile for a quick look, or drag a tile to stretch its glass.')) /* js/glassfx.js */}
       <div class="set"><div class="lbl"><div>${t('Lighter effects')}<span>${t('Simpler effects and a calmer starfield, so it stays smooth and uses less of the graphics chip. On battery, live data is also slower. Automatic turns it on when the PC runs on battery or has only integrated graphics.')}</span></div></div>${seg('lightMode', [['auto', t('Automatic')], ['always', t('Always')], ['never', t('Never')]])}</div>`;
     case 'sound': return `<h3>${t('Sound')}</h3><p>${t('Short, quiet sounds that confirm what you do.')}</p>
       ${tog('sounds', t('Sounds'), t('Turn every sound on or off.'))}

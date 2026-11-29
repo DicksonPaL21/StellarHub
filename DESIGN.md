@@ -240,6 +240,11 @@ button. Never a bare sentence in a blank panel.
 - Durations scale with `--f` (intensity and speed setting); 83-250 ms for controls, <= 500 ms for layers. At
   intensity `min` nothing loops; hover moves a child, never the hovered box. Calm StellarHub (a profile) is `min`
   too, and the loading sonar is silent while it is on.
+- Liquid glass (an experiment, Settings > Animation, on by default): what you press sinks a few pixels and lights up
+  from inside (an ice caustic under the pointer, a brighter rim), and comes back on a gentle spring; a long press on a
+  dock icon peeks at the module, on a Home tile lifts it into its sheet; a Home tile pulled stretches like glass
+  (at most ~16 px) and wobbles back, damped to about 0.3: the one deliberate overshoot. Off at intensity `min`, with
+  reduced motion and in Calm StellarHub; no light and no wobble with Lighter effects.
 
 ## Do's and Don'ts
 - Do keep stars in the gutters and glass over the content.

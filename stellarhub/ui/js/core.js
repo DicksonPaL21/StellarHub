@@ -33,6 +33,9 @@ const DEFAULTS = {
      the day Scheduled Tasks' picker sets (autopilotNotify.weeklyDay); see loadSettings for the migration. The profiles'
      own options are the "profiles" object (SHAPE below; the engine checks every field, settings.py profiles_config). */
   colorMode: 'system', healthHistory: true, weeklyReport: true,
+  /* Liquid glass (3.0.0, an experiment, js/glassfx.js): presses that give, a long press on the dock or a Home tile, Home
+     tiles that stretch when pulled. Settings > Animation. */
+  liquidGlass: true,
 };
 /* fxPaused: the Gaming profile's "Calm StellarHub" (effInt() is 'min': nothing loops); profileLite: the Quiet profile's
    Lighter effects (telemetry.js); profile: 'normal' | 'gaming' | 'quiet'. The engine is the truth: SH.emit('profile',

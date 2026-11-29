@@ -1,0 +1,59 @@
+/* StellarHub · Liquid glass (3.0.0, an experiment: js/glassfx.js, setting liquidGlass). html[data-gfx=off|lite|full].
+   Everything here is either on the press in progress (.gfx-p, .gfx-pull, the .gfx-lens it adds) or the dock peek; with
+   the feature off nothing matches. Colours are tokens only; the light is ice (--accent2) and paper, both modes. */
+:root{--gfx-spec:color-mix(in oklab,var(--paper) 15%,transparent);--gfx-glow:color-mix(in oklab,var(--accent2) 14%,transparent);
+  --gfx-rim:color-mix(in oklab,var(--accent2) 30%,transparent);--gfx-edge:var(--accent2);--gfx-edge-k:26%}
+html[data-mode=light]{--gfx-spec:color-mix(in oklab,var(--paper) 85%,transparent);--gfx-glow:color-mix(in oklab,var(--accent2) 11%,transparent);
+  --gfx-rim:color-mix(in oklab,var(--accent2) 34%,transparent);--gfx-edge:color-mix(in oklab,var(--accent2) 18%,var(--paper));--gfx-edge-k:70%}
+
+/* touch: a Home tile is pulled in any direction in the fit-to-window layout; the compact layout scrolls, so there a
+   vertical swipe stays a scroll (only a sideways pull stretches). The dock is never a scroll. */
+html:is([data-gfx=full],[data-gfx=lite]) :is(.hv-bento .bt,.pan.healthp){touch-action:pan-y}
+html:is([data-gfx=full],[data-gfx=lite]):not([data-layout=scroll]) .hv-bento .bt{touch-action:none}
+html:is([data-gfx=full],[data-gfx=lite]) .dock .dk{touch-action:none;-webkit-touch-callout:none}
+
+/* the press stands in for the controls' own :active scale (glassfx.js sinks them by the individual scale property) */
+.gfx-p:is(.search,.wc,.mode,.iconbtn,.btn,.lang,.tool,.vit,.pend,.pf-pill):active{transform:none}
+.gfx-rel{position:relative}
+.gfx-pull{cursor:grabbing}
+
+/* the light under the pointer: a small specular, a wider ice glow, the rim brightened, and while pulled, the edge toward
+   the pull (--ga, degrees; --gs, 0 to 1) catching more light. Only opacity is transitioned. */
+.gfx-lens{position:absolute;inset:0;border-radius:inherit;pointer-events:none;opacity:0;--gx:50%;--gy:50%;--gs:0;--ga:180;
+  background:radial-gradient(calc(22px + var(--gs)*34px) circle at var(--gx) var(--gy),var(--gfx-spec),transparent 100%),
+    radial-gradient(circle at var(--gx) var(--gy),var(--gfx-glow),transparent 68%),
+    linear-gradient(calc(var(--ga)*1deg),transparent 52%,color-mix(in oklab,var(--gfx-edge) calc(var(--gs)*var(--gfx-edge-k)),transparent));
+  box-shadow:inset 0 0 0 1px var(--gfx-rim),inset 0 1px 0 var(--gfx-spec);
+  transition:opacity calc(260ms*var(--f)) var(--e-out)}
+.gfx-lens.on{opacity:1;transition-duration:calc(90ms*var(--f))}
+/* the dock's backdrop is scaled by the magnification (base.css .dk::before): the light follows it, under the icon */
+.dk>.gfx-lens{z-index:-1;transform-origin:50% 100%;transform:scale(var(--dv));border-radius:calc(var(--dkr)/var(--dv))}
+/* a round icon button keeps its circle */
+.iconbtn>.gfx-lens,.wc>.gfx-lens{border-radius:inherit}
+html[data-lite="1"] .gfx-lens{display:none}
+@media (prefers-reduced-motion:reduce){.gfx-lens{display:none}}
+
+/* ---------- the dock peek (a long press on a dock icon) ---------- */
+.gfx-peek{position:fixed;left:0;bottom:120px;z-index:46;padding:6px;border-radius:var(--r-m);background:var(--sheen),var(--deep);
+  border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi);visibility:hidden;pointer-events:none}
+.gfx-peek.on{visibility:visible;pointer-events:auto}
+.gfx-peek button{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border-radius:var(--r-s);color:var(--mute);
+  transition:background-color calc(140ms*var(--f)),color calc(140ms*var(--f))}
+.gfx-peek button:hover,.gfx-peek button:focus-visible,.gfx-peek button.hot{background:var(--raise2);color:var(--ink)}
+.gfx-ph{padding:8px 10px}
+.gfx-pi{flex:none;width:34px;height:34px;border-radius:var(--r-s);display:grid;place-items:center;background:var(--ice-soft);color:var(--accent2)}
+.gfx-pi svg{width:var(--ic-l);height:var(--ic-l)}
+.gfx-pt{display:flex;flex-direction:column;min-width:0;gap:1px}
+.gfx-pt b{font-weight:600;font-size:var(--fs-body);color:var(--ink);line-height:1.3}
+.gfx-pt small{font-size:var(--fs-sm);color:var(--mute);line-height:1.35;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.gfx-pt small.gfx-st.run{color:var(--accent2)}
+.gfx-pt small.gfx-st.ok{color:var(--ok)}
+.gfx-pt small.gfx-st.err{color:var(--warn)}
+.gfx-pl{display:flex;flex-direction:column;gap:1px;margin-top:4px;padding-top:5px;border-top:1px solid var(--line)}
+.gfx-it{padding:7px 10px;font-size:var(--fs-sm)}
+.gfx-it>span:last-child{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gfx-ii{flex:none;display:grid;place-items:center;width:var(--ic-m);height:var(--ic-m)}
+.gfx-ii svg{width:var(--ic-m);height:var(--ic-m)}
+/* the icon's tooltip steps aside while its peek is up */
+.dk.gfx-peeking .tip{opacity:0!important}
+html[data-lite="1"] .gfx-peek{box-shadow:0 10px 24px -12px color-mix(in srgb,var(--shade) 70%,transparent)}

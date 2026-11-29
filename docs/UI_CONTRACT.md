@@ -93,6 +93,22 @@ Tokens: `--void --deep --raise --raise2 --raise3 --line --line2 --ink --mute --f
 - `SH.Spring(v, k, c)` with `.t` (target), `.step(dt)`, `.set(v)`. Interruptible by nature.
 - Only `transform`, `opacity`, `filter`, `clip-path`, `stroke-dashoffset`. Quick ones: 83/167/250 ms; large ones ≤ 500 ms. Never `ease-in` on entry.
 - Respect the intensity (`max`, `normal`, `min`): at `min`, nothing loops. Read it with `SH.effInt()`, never `SH.state.settings.intensity` (see "Lighter effects on battery"); `SH.motion()` already applies it.
+- Liquid glass (3.0.0, an experiment: `js/glassfx.js` + `css/glassfx.css`, setting `liquidGlass`, Settings > Animation,
+  on by default). For the mouse, touch and pen only. A press on a control (dock icons, buttons, tabs, Home tiles, rows
+  that act) sinks it a few pixels through the individual `scale` property (never `transform`, so it adds to whatever
+  the control animates) and lights it from inside (`.gfx-lens`, a child it adds for the press and removes after);
+  released, it comes back on a gentle spring. A long press (450 ms, still) on a dock icon shows a peek (`.gfx-peek`:
+  the module's status and up to four of its palette actions and sections, `SH.paletteItems`/`SH.dockStatus`); on a Home
+  Mosaic tile it lifts and opens its component sheet. Dragging a Mosaic tile (or the System health card) past the
+  threshold stretches its glass toward the pointer (rubber band, at most ~16 px; `translate`/`scale`), and it wobbles
+  back when let go (the one damped overshoot, on purpose). The click after a long press or a stretch is swallowed
+  once; a plain click is untouched. Off with the setting, reduced motion, intensity `min`, Calm StellarHub and
+  controller mode (`html[data-gfx=off|lite|full]`); Lighter effects drop the light and the wobble. Nothing runs while
+  idle: only `pointerdown`, `click` and `contextmenu` listeners stay; a frame is asked for only while a stretch moves.
+  Never on inputs, sliders, switches, canvases (the 3D view, charts), the storage map, the window's edges or anything
+  marked `[data-nogfx]` (use it on a new surface that drags). A Mosaic tile's own press (bento.js) steps aside when
+  `SH.glassfx.took(e)`. Touch keeps the compact layout scrolling (`touch-action: pan-y` there: only a sideways pull
+  stretches). Tests: `tests/test_glassfx.py`.
 
 ## Sounds
 
