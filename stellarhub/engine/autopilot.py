@@ -1368,9 +1368,53 @@ def _toast_set(v):
             winreg.SetValueEx(k, "ToastEnabled", 0, winreg.REG_DWORD, int(v))
 
 
+def _owners(m):
+    o = m.get("owners") if isinstance(m, dict) else None
+    return [x for x in o if isinstance(x, str)] if isinstance(o, list) else []
+
+
+def notify_hold(owner):
+    """Another part of StellarHub (3.0.0: a profile, owner "profile") keeps Windows notifications off until it lets go
+    (notify_release). It shares mute.json with the "Mute notifications" action: the value from before the first of
+    them is the one that comes back, once the last one is done. Raises OSError if ToastEnabled can't be written."""
+    with _lock:
+        m = _load(_mute_file(), None)
+        if isinstance(m, dict) and "prev" in m:
+            m["owners"] = sorted(set(_owners(m)) | {str(owner)})
+        else:
+            m = {"prev": _toast_get(), "until": 0, "owners": [str(owner)]}
+        _save(_mute_file(), m)
+        _toast_set(0)
+    return True
+
+
+def notify_release(owner):
+    """The hold of `owner` ends. When nothing else holds the notifications (no other owner, no timed mute still
+    running) they go back to the value from before, unless the user turned them on meanwhile (theirs wins). True when
+    this put them back."""
+    f = _mute_file()
+    with _lock:
+        m = _load(f, None)
+        if not isinstance(m, dict) or str(owner) not in _owners(m):
+            return False
+        m["owners"] = [x for x in _owners(m) if x != str(owner)]
+        if m["owners"] or time.time() < float(m.get("until") or 0) - 1:
+            _save(f, m)            # someone else still holds them: they stay off
+            return False
+        prev = m.get("prev")
+        if _toast_get() == 0:      # still what was set: put it back
+            _toast_set(prev if prev in (0, 1) else None)
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    return True
+
+
 def restore_mute(force=False):
     """Puts ToastEnabled back as it was before the mute, once its time is up (or now, with force). Runs when the timer
-    fires, when the app starts and on every check. True if something was restored."""
+    fires, when the app starts and on every check. True if something was restored. While another part of StellarHub
+    holds the notifications (notify_hold: a profile), they stay off when the time is up; its release puts them back."""
     f = _mute_file()
     if not os.path.exists(f):
         return False
@@ -1383,6 +1427,11 @@ def restore_mute(force=False):
                 pass
             return False
         if not force and time.time() < float(m.get("until") or 0) - 1:
+            return False
+        if _owners(m):
+            if m.get("until"):
+                m["until"] = 0     # the timed mute is over; the hold goes on
+                _save(f, m)
             return False
         prev = m.get("prev")
         try:
@@ -1405,7 +1454,10 @@ def _mute(minutes):
         old = _load(_mute_file(), None)
         prev = old["prev"] if isinstance(old, dict) and "prev" in old else _toast_get()   # a mute already running: keep its value
         try:
-            _save(_mute_file(), {"prev": prev, "until": time.time() + minutes * 60})
+            m = {"prev": prev, "until": time.time() + minutes * 60}
+            if _owners(old):
+                m["owners"] = _owners(old)     # a profile holding them too (notify_hold)
+            _save(_mute_file(), m)
             _toast_set(0)
         except OSError as e:
             return "bad", _m("couldn’t mute notifications ({error})", error=str(e)), 0, 0
@@ -1442,6 +1494,8 @@ def _maybe_notify(r, st, res, force=False):
     if nt.get("batterySaver", True) and battery_saver() and st not in ("bad", "decide"):
         want = False
     if not want or _quiet_now(nt) or (nt.get("noGame", True) and fullscreen_state()):
+        return
+    if st != "bad" and _profile_calm():   # a profile with "Calm StellarHub" on: only errors speak (3.0.0)
         return
     if rn.get("toast", True) is False and rn.get("tray", True) is False:
         return
@@ -1647,6 +1701,15 @@ def _worker(stop=None):
         done.wait(timeout=24 * 3600)
 
 
+def _profile_calm():
+    """A profile (Gaming) with "Calm StellarHub" is on: runs wait as in full screen, and only errors notify (3.0.0)."""
+    try:
+        from . import profiles
+        return bool(profiles.calm())
+    except Exception:  # noqa: BLE001
+        return False
+
+
 def _tick():
     # The whole check holds the lock: it reads state.json, changes it and saves it at the end, and run() (on a job
     # thread) records each run's "last" time and "try again tomorrow" in the same file. A run that ended in between
@@ -1670,7 +1733,7 @@ def _tick_locked():
     known = {r.get("id") for r in routines}
     defer = st.setdefault("deferred", {})
     retry = st.setdefault("retry", {})
-    gaming = bool(nt.get("noGame", True)) and ctx.setdefault("full", fullscreen_state()) != 0
+    gaming = (bool(nt.get("noGame", True)) and ctx.setdefault("full", fullscreen_state()) != 0) or _profile_calm()
     if not gaming:                         # runs held back while something was in full screen
         for rid, why in list(defer.items()):
             defer.pop(rid)

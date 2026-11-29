@@ -1747,3 +1747,72 @@ def bg_set(pfn, mode):
         else:
             raise ValueError(mode)
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- 3.0.0 Profiles: the power mode, read and set directly
+# The Gaming and Quiet profiles change the power mode (the overlay of the Balanced plan) the same way perf_set does,
+# without powercfg or PowerShell, and read it back to put it as it was. GUIDs in lower case.
+BALANCED_PLAN = "381b4222-f694-41f0-9685-ff5bb260df2e"
+
+
+def _guid_str(g):
+    import uuid
+    return str(uuid.UUID(fields=(g.Data1, g.Data2, g.Data3, g.Data4[0], g.Data4[1],
+                                 int.from_bytes(bytes(g.Data4[2:8]), "big"))))
+
+
+def _overlay_reg(name):
+    v = registry.get_value(winreg.HKEY_LOCAL_MACHINE, _PS_KEY, name)
+    return str(v).lower() if v else _OVERLAY_GUID["balanced"]
+
+
+def overlay_get():
+    """{'ac', 'dc'}: the power mode for each power source, and 'now', the one in effect for the source the PC runs on
+    (PowerGetEffectiveOverlayScheme; the registry value as a fallback)."""
+    out = {"ac": _overlay_reg("ActiveOverlayAcPowerScheme"), "dc": _overlay_reg("ActiveOverlayDcPowerScheme")}
+    src = "ac" if _plugged() else "dc"
+    now = None
+    try:
+        g = _GUID()
+        if ctypes.windll.powrprof.PowerGetEffectiveOverlayScheme(ctypes.byref(g)) == 0:
+            now = _guid_str(g)
+    except (AttributeError, OSError):
+        now = None
+    out["now"] = now or out[src]
+    out[src] = out["now"]
+    out["src"] = src
+    return out
+
+
+def overlay_set(guid, src=None):
+    """Sets the power mode for the source the PC runs on now (no administrator needed), or for the other source (src
+    'ac' / 'dc': its registry value, administrator only, PermissionError otherwise). OSError when Windows refuses."""
+    guid = str(guid).lower()
+    if guid not in _OVERLAY:
+        raise ValueError(guid)
+    if src is None or src == ("ac" if _plugged() else "dc"):
+        r = ctypes.windll.powrprof.PowerSetActiveOverlayScheme(ctypes.byref(_guid(guid)))
+        if r != 0:
+            raise OSError(tr("Windows didn't accept the mode (code {code})", code=r))
+        return True
+    if not _admin():
+        raise PermissionError(src)
+    name = "ActiveOverlayAcPowerScheme" if src == "ac" else "ActiveOverlayDcPowerScheme"
+    with winreg.CreateKeyEx(winreg.HKEY_LOCAL_MACHINE, _PS_KEY, 0, winreg.KEY_SET_VALUE | V64) as k:
+        winreg.SetValueEx(k, name, 0, winreg.REG_SZ, guid)
+    return True
+
+
+def plan_is_balanced():
+    """The power modes (overlays) only apply on the Balanced plan: True when it is the active one
+    (PowerGetActiveScheme). None when Windows can't say."""
+    p = ctypes.POINTER(_GUID)()
+    try:
+        if ctypes.windll.powrprof.PowerGetActiveScheme(None, ctypes.byref(p)) != 0 or not p:
+            return None
+        try:
+            return _guid_str(p.contents) == BALANCED_PLAN
+        finally:
+            ctypes.windll.kernel32.LocalFree(p)
+    except (AttributeError, OSError):
+        return None
