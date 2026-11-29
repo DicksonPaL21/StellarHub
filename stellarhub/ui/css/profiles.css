@@ -1,2 +1,93 @@
-/* StellarHub · Profiles: Normal, Gaming, Quiet (WP3), 3.0.0 (js/profiles.js). Tokens only (var(--shade), var(--scrim)...): no colour literals,
-   so it works in light and dark mode. */
+/* StellarHub · Profiles: Normal, Gaming, Quiet (3.0.0, js/profiles.js): the top bar button, its popover, Settings >
+   Profiles and the app picker. Tokens only (no colour literals), so it works in light and dark mode. */
+
+/* ---------- the top bar button: a round icon in Normal, a pill with the name in Gaming or Quiet ---------- */
+.pf-pill{position:relative;flex:none;height:36px;min-width:36px;display:flex;align-items:center;justify-content:center;gap:7px;padding:0;
+  border-radius:var(--r-pill);border:1px solid transparent;color:var(--mute);font-size:var(--fs-sm);white-space:nowrap;
+  transition:color calc(160ms*var(--f)),background-color calc(160ms*var(--f)),border-color calc(200ms*var(--f)),transform calc(160ms*var(--f))}
+.pf-pill:hover{color:var(--ink);background:var(--raise2)}
+.pf-pill:active{transform:scale(.94)}
+.pf-pill .pf-i{width:19px;height:19px;display:grid;place-items:center;flex:none;transition:color calc(300ms*var(--f)),opacity calc(200ms*var(--f))}
+.pf-pill .pf-i svg{width:19px;height:19px}
+.pf-pill .pf-n{display:none;max-width:12ch;overflow:hidden;text-overflow:ellipsis}
+.pf-pill .pf-dot{display:none;position:absolute;top:5px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 2px var(--void)}
+.pf-pill.on{height:34px;padding:0 13px 0 10px;color:var(--ink);border-color:color-mix(in oklab,var(--accent) 45%,transparent);box-shadow:0 14px 30px -18px color-mix(in srgb,var(--shade) 70%,transparent)}
+.pf-pill.on .pf-i{color:var(--accent)}
+.pf-pill.on .pf-i svg{width:16px;height:16px}
+.pf-pill.on .pf-n{display:block}
+.pf-pill[aria-expanded="true"]{background:var(--raise2);color:var(--ink)}
+.pf-pill.busy .pf-i{opacity:.5}
+/* compact (below 1100 px): it stays an icon; a profile that is on shows as a small coral dot */
+@media (max-width:1099px){
+  .pf-pill.on{width:36px;height:36px;padding:0;border-color:transparent;box-shadow:none}
+  .pf-pill.on .pf-n{display:none}
+  .pf-pill.on .pf-i svg{width:19px;height:19px}
+  .pf-pill.on .pf-dot{display:block}
+}
+html[data-lite="1"] .pf-pill.on{box-shadow:none}
+
+/* ---------- the popover (the look of the administrator note) ---------- */
+.pf-pop{position:fixed;top:56px;left:0;z-index:45;width:min(316px,calc(100vw - 32px));padding:6px;border-radius:var(--r-m);
+  background:var(--sheen),var(--deep);border:1px solid var(--line2);box-shadow:var(--rim),var(--lift-hi);transform-origin:80% 0;visibility:hidden;pointer-events:none}
+.pf-pop.on{visibility:visible;pointer-events:auto}
+.pf-pop.closing{visibility:visible}
+.pf-opt{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:11px;row-gap:1px;align-items:center;width:100%;padding:9px 10px;
+  border-radius:var(--r-s);text-align:left;color:var(--mute);transition:background-color calc(140ms*var(--f)),color calc(140ms*var(--f))}
+.pf-opt:hover,.pf-opt:focus-visible{background:var(--raise2);color:var(--ink)}
+.pf-opt[aria-disabled="true"]{opacity:.55}
+.pf-oi{grid-row:1 / span 3;width:32px;height:32px;border-radius:var(--r-s);display:grid;place-items:center;background:var(--raise2);color:var(--mute);
+  transition:background-color calc(200ms*var(--f)),color calc(200ms*var(--f))}
+.pf-oi svg{width:var(--ic-m);height:var(--ic-m)}
+.pf-opt b{grid-column:2;font-weight:600;font-size:var(--fs-body);color:var(--ink);line-height:1.3}
+.pf-opt small{grid-column:2;font-size:var(--fs-sm);color:var(--mute);line-height:1.4}
+.pf-opt .pf-bat{display:flex;align-items:flex-start;gap:5px;color:var(--warn);margin-top:3px}
+.pf-opt .pf-bat svg{flex:none;width:var(--ic-s);height:var(--ic-s);margin-top:2px}
+.pf-ck{grid-column:3;grid-row:1 / span 3;width:18px;height:18px;display:grid;place-items:center;color:var(--accent);opacity:0;transition:opacity calc(160ms*var(--f))}
+.pf-ck svg{width:var(--ic-m);height:var(--ic-m);stroke-width:var(--ic-w-bold)}
+.pf-opt[aria-checked="true"] .pf-ck{opacity:1}
+.pf-opt[aria-checked="true"] .pf-oi,.pf-opt.run .pf-oi{background:var(--acc-soft);color:var(--accent)}
+.pf-opt.run small{color:var(--accent2)}
+.pf-sep{height:1px;background:var(--line);margin:5px 6px}
+.pf-link{display:flex;align-items:center;gap:9px;width:100%;padding:8px 10px;border-radius:var(--r-s);color:var(--mute);font-size:var(--fs-sm);text-align:left;
+  transition:background-color calc(140ms*var(--f)),color calc(140ms*var(--f))}
+.pf-link span{flex:1;min-width:0}
+.pf-link svg{flex:none;width:var(--ic-m);height:var(--ic-m)}
+.pf-link:hover,.pf-link:focus-visible{background:var(--raise2);color:var(--ink)}
+
+/* ---------- Settings > Profiles: one card per profile ---------- */
+.pf-cards{display:flex;flex-direction:column;gap:var(--sp-md);margin-top:var(--sp-lg)}
+.pf-card{padding:4px 16px 2px;border-radius:var(--r-m);background:var(--raise);border:1px solid var(--line)}
+.pf-card.on{border-color:color-mix(in oklab,var(--accent) 38%,transparent)}
+.pf-ch{display:flex;align-items:center;gap:var(--sp-md);padding:12px 0}
+.pf-ch>div{flex:1;min-width:0}
+.pf-ch b{display:block;font-weight:600;font-size:var(--fs-lg)}
+.pf-ch>div>span{display:block;font-size:var(--fs-sm);color:var(--mute);margin-top:1px}
+.pf-ci{flex:none;width:36px;height:36px;border-radius:var(--r-s);display:grid;place-items:center;background:var(--raise2);color:var(--accent2)}
+.pf-card.on .pf-ci{background:var(--acc-soft);color:var(--accent)}
+.pf-ci svg{width:var(--ic-l);height:var(--ic-l)}
+.pf-card .set{padding:12px 0}
+.pf-apps-set .lbl{margin-bottom:0}
+.pf-apps-set .lbl .btn{flex:none}
+.pf-apps{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pf-app{display:inline-flex;align-items:center;gap:2px;height:28px;max-width:100%;padding:0 3px 0 11px;border-radius:var(--r-pill);background:var(--raise2);border:1px solid var(--line);
+  font-size:var(--fs-sm);color:var(--ink)}
+.pf-app>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-rm{flex:none;width:22px;height:22px;border-radius:50%;display:grid;place-items:center;color:var(--faint);transition:color calc(140ms*var(--f)),background-color calc(140ms*var(--f))}
+.pf-rm svg{width:var(--ic-s);height:var(--ic-s)}
+.pf-rm:hover,.pf-rm:focus-visible{color:var(--ink);background:var(--raise3)}
+
+/* ---------- the picker (a mini sheet) ---------- */
+.pf-cands{display:flex;flex-direction:column;gap:4px}
+.pf-cand{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:12px;align-items:center;width:100%;padding:9px 12px;border-radius:var(--r-m);text-align:left;
+  background:var(--raise);border:1px solid var(--line);transition:background-color calc(140ms*var(--f)),border-color calc(140ms*var(--f))}
+.pf-cand:hover,.pf-cand:focus-visible{background:var(--raise2);border-color:var(--line2)}
+.pf-cand.on{border-color:var(--acc-line)}
+.pf-cand .check{grid-row:1 / span 2}
+.pf-cand b{font-weight:600;font-size:var(--fs-body);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-cand small{font-size:var(--fs-sm);color:var(--faint);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pf-sk{height:50px;border-radius:var(--r-m)}
+.pf-hint{font-size:var(--fs-sm)}
+.pf-will{margin:2px 0}
+
+html[data-corners=sharp] :is(.pf-pop,.pf-opt,.pf-oi,.pf-link,.pf-card,.pf-ci,.pf-cand,.pf-app,.pf-pill.on){border-radius:3px!important}
+html[data-corners=soft] :is(.pf-card){border-radius:22px!important}
