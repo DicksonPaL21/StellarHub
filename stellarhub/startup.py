@@ -419,10 +419,6 @@ def let_windows_shut_down(api):
         print("session end hook:", e)
 
 
-SESSION_END_CANCELLED_AFTER = 60  # s: still running this long after Windows said the session ends, it did not
-_AUTOPILOT_THREADS = ("autopilot", "autopilot-worker")
-
-
 def watch_system_theme(api):
     """Match Windows (light mode, 3.0.0): when Windows switches between light and dark, every window hears it at once
     (SH.emit('systheme', {light}); core.js applies it unless the user chose Light or Dark), with the window shown or
@@ -467,6 +463,10 @@ def system_theme_changed(api, seen, settle=0.3):
 
 def _autopilot_alive():
     return any(t.is_alive() and t.name in _AUTOPILOT_THREADS for t in threading.enumerate())
+
+
+SESSION_END_CANCELLED_AFTER = 60  # s: still running this long after Windows said the session ends, it did not
+_AUTOPILOT_THREADS = ("autopilot", "autopilot-worker")
 
 
 def session_ending(api, after=SESSION_END_CANCELLED_AFTER):
